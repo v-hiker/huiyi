@@ -1,10 +1,14 @@
 using HuiYi.Localization;
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -14,12 +18,233 @@ namespace HuiYi.Setup;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (SetupElevation.TryHandlePrepareArgs(args, out var exitCode))
+        {
+            Environment.ExitCode = exitCode;
+            return;
+        }
         L.SetLanguage("auto");
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new SetupForm());
+    }
+}
+
+internal static class SetupElevation
+{
+    private const string PrepareArg = "--prepare-dir";
+    private const string SidArg = "--grant-sid";
+    private const string ErrorFileArg = "--error-file";
+
+    public static bool IsRunningAsAdmin()
+    {
+        try
+        {
+            using var id = WindowsIdentity.GetCurrent();
+            return new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static string NormalizeFullPath(string raw)
+    {
+        var trimmed = (raw ?? "").Trim();
+        if (trimmed.Length == 2 && char.IsLetter(trimmed[0]) && trimmed[1] == ':')
+            trimmed += "\\";
+        return Path.GetFullPath(trimmed).TrimEnd('\\');
+    }
+
+    public static bool IsSafeDedicatedAppDir(string rawDir)
+    {
+        if (string.IsNullOrWhiteSpace(rawDir) || !Path.IsPathRooted(rawDir)) return false;
+        string full;
+        try { full = NormalizeFullPath(rawDir); }
+        catch { return false; }
+
+        var root = Path.GetPathRoot(full)?.TrimEnd('\\');
+        if (string.IsNullOrEmpty(root) || string.Equals(full, root, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var protectedFolders = new[]
+        {
+            Environment.SpecialFolder.Windows,
+            Environment.SpecialFolder.System,
+            Environment.SpecialFolder.SystemX86,
+            Environment.SpecialFolder.ProgramFiles,
+            Environment.SpecialFolder.ProgramFilesX86,
+            Environment.SpecialFolder.CommonProgramFiles,
+            Environment.SpecialFolder.CommonProgramFilesX86,
+            Environment.SpecialFolder.CommonApplicationData,
+            Environment.SpecialFolder.UserProfile,
+            Environment.SpecialFolder.LocalApplicationData,
+            Environment.SpecialFolder.ApplicationData,
+            Environment.SpecialFolder.Desktop,
+            Environment.SpecialFolder.DesktopDirectory,
+            Environment.SpecialFolder.MyDocuments,
+        };
+
+        foreach (var sf in protectedFolders)
+        {
+            var p = Environment.GetFolderPath(sf);
+            if (string.IsNullOrEmpty(p)) continue;
+            var norm = NormalizeFullPath(p);
+            if (string.Equals(full, norm, StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+
+        // Reject ancestors of Windows or UserProfile (e.g. C:\Users).
+        foreach (var anchorSf in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.UserProfile })
+        {
+            var anchor = Environment.GetFolderPath(anchorSf);
+            if (string.IsNullOrEmpty(anchor)) continue;
+            var normAnchor = NormalizeFullPath(anchor);
+            if (normAnchor.StartsWith(full + "\\", StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+
+        return true;
+    }
+
+    public static string NormalizeInstallDir(string raw)
+    {
+        var full = NormalizeFullPath(raw);
+        return IsSafeDedicatedAppDir(full) ? full : Path.Combine(full + (full.EndsWith(":") ? "\\" : ""), "HuiYi");
+    }
+
+    public static void GrantUserModifyAccess(string dir, SecurityIdentifier sid, bool recursiveIfExistingInstall)
+    {
+        var full = NormalizeFullPath(dir);
+        if (!IsSafeDedicatedAppDir(full))
+            throw new InvalidOperationException("Refusing to modify ACL on a shared or system root directory.");
+
+        Directory.CreateDirectory(full);
+        var dirRule = new FileSystemAccessRule(
+            sid,
+            FileSystemRights.Modify,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+            PropagationFlags.None,
+            AccessControlType.Allow);
+
+        var rootAcl = Directory.GetAccessControl(full);
+        rootAcl.AddAccessRule(dirRule);
+        Directory.SetAccessControl(full, rootAcl);
+
+        if (!recursiveIfExistingInstall) return;
+        var hasExisting = File.Exists(Path.Combine(full, "Update.exe"))
+            || File.Exists(Path.Combine(full, "current", "sq.version"));
+        if (!hasExisting) return;
+
+        foreach (var sub in Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories))
+        {
+            try
+            {
+                var acl = Directory.GetAccessControl(sub);
+                acl.AddAccessRule(dirRule);
+                Directory.SetAccessControl(sub, acl);
+            }
+            catch { }
+        }
+
+        var fileRule = new FileSystemAccessRule(
+            sid,
+            FileSystemRights.Modify,
+            InheritanceFlags.None,
+            PropagationFlags.None,
+            AccessControlType.Allow);
+        foreach (var file in Directory.EnumerateFiles(full, "*", SearchOption.AllDirectories))
+        {
+            try
+            {
+                var acl = File.GetAccessControl(file);
+                acl.AddAccessRule(fileRule);
+                File.SetAccessControl(file, acl);
+            }
+            catch { }
+        }
+    }
+
+    public static bool TryHandlePrepareArgs(string[] args, out int exitCode)
+    {
+        exitCode = 0;
+        if (args == null || Array.IndexOf(args, PrepareArg) < 0) return false;
+
+        string dir = ArgValue(args, PrepareArg);
+        string sidStr = ArgValue(args, SidArg);
+        string errorFile = ArgValue(args, ErrorFileArg);
+        try
+        {
+            if (string.IsNullOrWhiteSpace(dir) || string.IsNullOrWhiteSpace(sidStr))
+                throw new ArgumentException("Missing install directory or user SID.");
+            GrantUserModifyAccess(dir, new SecurityIdentifier(sidStr), recursiveIfExistingInstall: true);
+            exitCode = 0;
+        }
+        catch (Exception ex)
+        {
+            exitCode = 1;
+            if (!string.IsNullOrWhiteSpace(errorFile))
+            {
+                try { File.WriteAllText(errorFile, ex.Message, Encoding.UTF8); } catch { }
+            }
+        }
+        return true;
+    }
+
+    public static bool RequestElevatedPrepare(string dir, out string error, out bool cancelled)
+    {
+        error = null;
+        cancelled = false;
+        var sid = WindowsIdentity.GetCurrent().User?.Value;
+        if (string.IsNullOrWhiteSpace(sid))
+        {
+            error = "Unable to resolve current Windows user SID.";
+            return false;
+        }
+
+        var errFile = Path.Combine(Path.GetTempPath(), $"huiyi-prep-{Guid.NewGuid():N}.txt");
+        var safeDir = NormalizeFullPath(dir);
+        var argLine = $"{PrepareArg} \"{safeDir}\" {SidArg} \"{sid}\" {ErrorFileArg} \"{errFile}\"";
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo(Application.ExecutablePath, argLine)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+            });
+            if (p == null)
+            {
+                error = "Failed to start elevated setup helper.";
+                return false;
+            }
+            p.WaitForExit();
+            if (p.ExitCode == 0) return true;
+            error = File.Exists(errFile) ? File.ReadAllText(errFile, Encoding.UTF8).Trim() : $"Exit code {p.ExitCode}";
+            return false;
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            cancelled = true;
+            return false;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+        finally
+        {
+            try { if (File.Exists(errFile)) File.Delete(errFile); } catch { }
+        }
+    }
+
+    private static string ArgValue(string[] args, string name)
+    {
+        var idx = Array.IndexOf(args, name);
+        return idx >= 0 && idx + 1 < args.Length ? args[idx + 1] : null;
     }
 }
 
@@ -140,7 +365,7 @@ internal sealed class SetupForm : Form
         {
             Text = existing != null
                 ? L.T("已经安装在这里，将覆盖安装为这个版本。要换位置，请先在 Windows「设置 › 应用」里卸载会译。")
-                : L.T("程序约 300 MB；首次启动还会下载约 260 MB 的识别模型。装在当前用户下，不需要管理员权限，之后会自动更新。"),
+                : L.T("程序约 300 MB；首次启动还会下载约 260 MB 的识别模型。自定义受保护目录（如 Program Files）会请求一次管理员授权配置写入权限，之后自动更新无需管理员权限。"),
             ForeColor = Grey, AutoSize = true, Dock = DockStyle.Top, Margin = new Padding(0, 10, 0, 0),
             MaximumSize = new Size(504, 0),
         };
@@ -215,20 +440,24 @@ internal sealed class SetupForm : Form
     {
         using var dialog = new FolderBrowserDialog { Description = L.T("选择安装会译的文件夹"), ShowNewFolderButton = true };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
-        var chosen = dialog.SelectedPath;
-        // A folder with other things in it gets its own 会译 subfolder, so uninstalling never touches them.
-        var name = Path.GetFileName(chosen.TrimEnd('\\'));
-        var empty = !Directory.EnumerateFileSystemEntries(chosen).Any();
-        pathBox.Text = empty || name.Equals("HuiYi", StringComparison.OrdinalIgnoreCase) ? chosen : Path.Combine(chosen, "HuiYi");
+        var chosen = SetupElevation.NormalizeFullPath(dialog.SelectedPath);
+        // A folder with other things in it, or a shared/system/drive root, gets its own 会译 subfolder.
+        var name = Path.GetFileName(chosen);
+        var empty = false;
+        try { empty = !Directory.EnumerateFileSystemEntries(chosen).Any(); }
+        catch { empty = false; }
+        pathBox.Text = SetupElevation.IsSafeDedicatedAppDir(chosen) && (empty || name.Equals("HuiYi", StringComparison.OrdinalIgnoreCase))
+            ? chosen
+            : SetupElevation.NormalizeInstallDir(Path.Combine(chosen + (chosen.EndsWith(":") ? "\\" : ""), "HuiYi"));
     }
 
-    /// Can we write there without administrator rights? (Program Files can't: nor could updates later.)
+    /// Can we write there without administrator rights?
     private static bool Writable(string dir)
     {
         try
         {
             Directory.CreateDirectory(dir);
-            var probe = Path.Combine(dir, ".huiyi-write-test");
+            var probe = Path.Combine(dir, $".huiyi-write-test-{Guid.NewGuid():N}");
             File.WriteAllText(probe, "");
             File.Delete(probe);
             return true;
@@ -247,12 +476,46 @@ internal sealed class SetupForm : Form
             MessageBox.Show(this, L.T("请选择一个完整的文件夹路径，例如 D:\\Apps\\HuiYi。"), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        dir = Path.GetFullPath(dir);
+        dir = SetupElevation.NormalizeInstallDir(dir);
+        if (existing == null && !string.Equals(pathBox.Text.Trim(), dir, StringComparison.OrdinalIgnoreCase))
+            pathBox.Text = dir;
+
+        if (!SetupElevation.IsSafeDedicatedAppDir(dir))
+        {
+            MessageBox.Show(this, L.T("请选择一个独立的安装文件夹，例如 D:\\Apps\\HuiYi。"), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
         if (!Writable(dir))
         {
-            MessageBox.Show(this, L.T("没有权限写入这个文件夹（例如 Program Files 需要管理员权限，以后自动更新也会写不进去）。\n\n请换一个位置，例如 D:\\Apps\\HuiYi。"),
-                Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            var confirm = MessageBox.Show(this,
+                L.F("目标文件夹需要一次性管理员授权来创建目录并配置当前用户的写入权限：\n{0}\n\n授权后将以当前用户身份安装，后续自动更新不再需要管理员权限。是否继续？", dir),
+                Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
+            if (confirm != DialogResult.OK) return;
+
+            if (!SetupElevation.RequestElevatedPrepare(dir, out var prepError, out var cancelled))
+            {
+                if (!cancelled)
+                {
+                    MessageBox.Show(this, L.T("无法获取目标文件夹的写入权限：") + (prepError ?? ""), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                return;
+            }
+            if (!Writable(dir))
+            {
+                MessageBox.Show(this, L.T("授权完成后仍无法写入目标文件夹，请更换安装位置。"), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+        }
+        else if (SetupElevation.IsRunningAsAdmin())
+        {
+            try
+            {
+                var userSid = WindowsIdentity.GetCurrent().User;
+                if (userSid != null) SetupElevation.GrantUserModifyAccess(dir, userSid, recursiveIfExistingInstall: true);
+                SetupElevation.GrantUserModifyAccess(dir, new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null), recursiveIfExistingInstall: true);
+            }
+            catch { }
         }
         var running = Process.GetProcessesByName("HuiYi");
         if (running.Length > 0)
@@ -269,6 +532,16 @@ internal sealed class SetupForm : Form
         progress.Visible = true;
         statusLabel.Text = L.T("正在安装，大约需要半分钟…");
         var (ok, error) = await Task.Run(() => RunVelopack(dir));
+        if (ok && SetupElevation.IsRunningAsAdmin())
+        {
+            try
+            {
+                var userSid = WindowsIdentity.GetCurrent().User;
+                if (userSid != null) SetupElevation.GrantUserModifyAccess(dir, userSid, recursiveIfExistingInstall: true);
+                SetupElevation.GrantUserModifyAccess(dir, new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null), recursiveIfExistingInstall: true);
+            }
+            catch { }
+        }
         progress.Visible = false;
         if (!ok)
         {

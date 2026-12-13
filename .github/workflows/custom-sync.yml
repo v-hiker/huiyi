@@ -1,0 +1,169 @@
+name: custom-sync
+
+on:
+  schedule:
+    # Check upstream LingyiChen-AI/huiyi every 6 hours.
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: Optional upstream release tag to sync (e.g. v0.6.25; defaults to latest)
+        type: string
+        default: ''
+      force_build:
+        description: Build and publish fork release even if this version already exists
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: custom-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync and merge upstream release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.sync.outputs.version }}
+      upstream_tag: ${{ steps.sync.outputs.upstream_tag }}
+      revision: ${{ steps.sync.outputs.revision }}
+      force_build: ${{ inputs.force_build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: custom
+          fetch-depth: 0
+
+      - name: Check and merge latest upstream release
+        id: sync
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.upstream_tag }}
+          FORCE_BUILD: ${{ inputs.force_build == true }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${INPUT_TAG:-}" ]]; then
+            tag="$INPUT_TAG"
+          else
+            tag=$(gh api repos/LingyiChen-AI/huiyi/releases/latest --jq .tag_name)
+          fi
+
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Upstream release tag does not match vX.Y.Z: $tag"
+            exit 1
+          fi
+
+          git fetch --no-tags https://github.com/LingyiChen-AI/huiyi.git "refs/tags/$tag"
+          upstream=$(git rev-parse 'FETCH_HEAD^{commit}')
+
+          if git merge-base --is-ancestor "$upstream" HEAD; then
+            echo "custom branch already includes upstream $tag ($upstream)"
+          else
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            set +e
+            git merge --no-ff -m "Merge upstream $tag" "$upstream"
+            merge_rc=$?
+            set -e
+
+            if [[ "$merge_rc" -ne 0 ]]; then
+              conflicts=$(git diff --name-only --diff-filter=U || true)
+              git merge --abort || true
+              conflicts_inline=$(printf '%s' "$conflicts" | tr '\n' ',' | sed 's/,$//; s/,/, /g')
+              issue_title="Upstream sync conflict: $tag"
+              issue_body=$(cat <<EOF
+          Automated merge of upstream release \`$tag\` ($upstream) into \`custom\` failed due to conflicts in:
+
+          \`\`\`
+          $conflicts
+          \`\`\`
+
+          To resolve locally:
+          \`\`\`bash
+          git fetch upstream --tags
+          git checkout custom
+          git merge --no-ff $tag
+          # keep fork updates repo (v-hiker/huiyi) and custom patches
+          git push origin custom
+          \`\`\`
+          EOF
+              )
+              if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+                printf '## %s\n\n%s\n' "$issue_title" "$issue_body" >> "$GITHUB_STEP_SUMMARY"
+              fi
+              has_issues=$(gh api "repos/$GITHUB_REPOSITORY" --jq '.has_issues' 2>/dev/null || echo "false")
+              if [[ "$has_issues" == "true" ]]; then
+                existing=$(gh issue list --state open --search "\"$issue_title\" in:title" --json number,title --jq "map(select(.title == \"$issue_title\"))[0].number // empty" 2>/dev/null || true)
+                if [[ -n "$existing" ]]; then
+                  gh issue comment "$existing" --body "$issue_body" || true
+                else
+                  gh issue create --title "$issue_title" --body "$issue_body" || true
+                fi
+              fi
+              echo "::error::Merge conflict syncing upstream $tag: $conflicts_inline"
+              exit 1
+            fi
+
+            if ! grep -q "v-hiker/huiyi" src/HuiYi/Updates.cs; then
+              echo "::error::Fork repo URL v-hiker/huiyi missing in src/HuiYi/Updates.cs after merge!"
+              exit 1
+            fi
+            git push origin HEAD:refs/heads/custom
+          fi
+
+          version=${tag#v}
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | [.tag_name, .prerelease] | @tsv')
+          latest=''
+          already_published=false
+          while IFS=$'\t' read -r published prerelease; do
+            [[ -n "${published:-}" ]] || continue
+            published=${published#v}
+            [[ "$published" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+            if [[ "$published" == "$version" ]]; then
+              already_published=true
+              break
+            fi
+            if [[ "$prerelease" == "false" ]]; then
+              latest=$(printf '%s\n' "$latest" "$published" | sort -V | tail -n 1)
+            fi
+          done <<< "$releases"
+
+          if [[ "$already_published" == "true" && "$FORCE_BUILD" != "true" ]]; then
+            echo "Fork release $version is already published."
+            exit 0
+          fi
+
+          if [[ "$FORCE_BUILD" != "true" && -n "$latest" && $(printf '%s\n' "$latest" "$version" | sort -V | tail -n 1) != "$version" ]]; then
+            echo "Upstream $tag is older than latest published fork release $latest."
+            exit 0
+          fi
+
+          revision=$(git rev-list --first-parent --ancestry-path "$upstream..HEAD" | tail -n 1 || true)
+          if [[ -z "$revision" ]] || git merge-base --is-ancestor "$upstream" "$revision^" 2>/dev/null; then
+            revision=$(git rev-parse HEAD)
+          fi
+
+          {
+            echo "version=$version"
+            echo "upstream_tag=$tag"
+            echo "revision=$revision"
+          } >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Build and publish synced Windows release
+    needs: sync
+    if: needs.sync.outputs.version != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/custom-build.yml
+    with:
+      revision: ${{ needs.sync.outputs.revision }}
+      version: ${{ needs.sync.outputs.version }}
+      upstream_tag: ${{ needs.sync.outputs.upstream_tag }}
+      force_publish: ${{ needs.sync.outputs.force_build == 'true' }}
+    secrets: inherit

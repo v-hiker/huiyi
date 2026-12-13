@@ -85,6 +85,7 @@ public partial class SettingsWindow : Window
         Fill(SilenceMinBox, new[] { 5, 10, 15, 30 }.Select(m => (m.ToString(), L.F("{0} 分钟", m))).ToArray(), s.SilenceMinutes.ToString());
         LoginOn.IsChecked = s.LaunchAtLogin;
         TrayStartOn.IsChecked = s.TrayClickStarts;
+        FillUpdateModes();
         UiText.Set(AboutText, "Text", () => L.T("语音识别与发言人区分都在本机完成。开源组件与许可见安装目录里的 NOTICE。"));
         App.Updates.Changed += () => Dispatcher.BeginInvoke(RenderUpdates);
         RenderUpdates();
@@ -239,6 +240,7 @@ public partial class SettingsWindow : Window
         FillTemplates();
         var preset = TagOf(PresetBox);
         Fill(PresetBox, ProviderPreset.All.Select(p => (p.Id, L.T(p.Name))).ToArray(), preset);
+        FillUpdateModes();
         RenderUpdates();
         RenderVoices();
         RenderVoiceClone();
@@ -257,6 +259,7 @@ public partial class SettingsWindow : Window
         var s = model.Settings;
         var oldDisplay = s.Display;
         var oldCapturable = s.HideFromCaptures;
+        var oldUpdateMode = s.UpdateMode;
         s.Target = TagOf(TargetBox);
         s.Display = ModeSubs.IsChecked == true ? DisplayMode.Subtitles : DisplayMode.Notes;
         s.SpeakerVoices = VoicesOn.IsChecked == true;
@@ -282,12 +285,18 @@ public partial class SettingsWindow : Window
         s.SilenceEnd = Enum.TryParse<MeetingEndWatch.Silence>(TagOf(SilenceBox), out var sil) ? sil : MeetingEndWatch.Silence.Prompt;
         s.SilenceMinutes = int.TryParse(TagOf(SilenceMinBox), out var m) ? m : 10;
         s.TrayClickStarts = TrayStartOn.IsChecked == true;
+        if (Enum.TryParse<UpdateCheckMode>(TagOf(UpdateModeBox), out var um)) s.UpdateMode = um;
         if (s.LaunchAtLogin != (LoginOn.IsChecked == true))
         {
             s.LaunchAtLogin = LoginOn.IsChecked == true;
             Native.SetLaunchAtLogin(s.LaunchAtLogin);
         }
         model.SaveSettings();
+        if (oldUpdateMode != s.UpdateMode)
+        {
+            ((App)Application.Current).RefreshUpdateChecks();
+            RenderUpdates();
+        }
         if (oldDisplay != s.Display || oldCapturable != s.HideFromCaptures) ((App)Application.Current).SwitchDisplay();
         if (sender == SpeakTargetBox) RenderVoices();
     }
@@ -1501,6 +1510,13 @@ public partial class SettingsWindow : Window
 
     // MARK: Updates
 
+    private void FillUpdateModes() => Fill(UpdateModeBox,
+    [
+        ("TrayOnly", L.T("仅托盘/设置内提示（不弹窗）")),
+        ("PopupWhenIdle", L.T("空闲时弹窗（全屏/游戏免打扰）")),
+        ("Manual", L.T("仅手动检查")),
+    ], model.Settings.UpdateMode.ToString());
+
     private void RenderUpdates()
     {
         var u = App.Updates;
@@ -1508,8 +1524,12 @@ public partial class SettingsWindow : Window
         var found = u.AvailableVersion;
         UiText.Set(UpdateBtn, "Content", () => found != null ? L.F("查看新版本 {0}", found) : L.T("检查更新"));
         UpdateBtn.Style = (Style)FindResource(found != null ? "PrimaryBtn" : "Btn");
+        var mode = model.Settings.UpdateMode;
         UiText.Set(UpdateText, "Text", () => u.Status.Length > 0 ? u.Status
-            : u.Installed ? L.T("每 6 小时自动检查一次新版本，发现后会问你要不要更新。") : L.T("当前不是安装版（开发版），不能自动更新。"));
+            : !u.Installed ? L.T("当前不是安装版（开发版），不能自动更新。")
+            : mode == UpdateCheckMode.Manual ? L.T("已关闭自动检查更新，需要时可点击「检查更新」。")
+            : mode == UpdateCheckMode.PopupWhenIdle ? L.T("每 6 小时自动检查新版本，全屏或游戏时免打扰。")
+            : L.T("每 6 小时静默检查新版本，仅在托盘菜单和此处提示，不主动弹窗。"));
     }
 
     /// Checks GitHub; a newer version opens the 发现新版本 box, where the user decides.

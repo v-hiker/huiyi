@@ -181,16 +181,31 @@ public partial class App : Application
     private System.Windows.Threading.DispatcherTimer? updateTimer;
     private string? toldAbout;
 
-    /// Half a minute after start, then every six hours: check GitHub, download quietly, say so once.
-    private void StartUpdateChecks()
+    /// Half a minute after start, then every six hours: check GitHub silently according to UpdateMode.
+    private void StartUpdateChecks() => ConfigureUpdateChecks(initialDelay: TimeSpan.FromSeconds(30));
+
+    public void RefreshUpdateChecks() => ConfigureUpdateChecks(initialDelay: TimeSpan.FromHours(6));
+
+    private void ConfigureUpdateChecks(TimeSpan initialDelay)
     {
-        if (!Updates.Installed) return;
-        updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        updateTimer?.Stop();
+        updateTimer = null;
+        if (!Updates.Installed || Model.Settings.UpdateMode == UpdateCheckMode.Manual) return;
+        updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = initialDelay };
         updateTimer.Tick += async (_, _) =>
         {
-            updateTimer.Interval = TimeSpan.FromHours(6);
-            // Found a newer version: ask once per version per run (下次提醒 means "next time I start").
-            if (await Updates.Check() && Updates.AvailableVersion != toldAbout)
+            if (updateTimer != null) updateTimer.Interval = TimeSpan.FromHours(6);
+            if (Model.Settings.UpdateMode == UpdateCheckMode.Manual)
+            {
+                updateTimer?.Stop();
+                return;
+            }
+            if (await Updates.Check() && AppSettings.ShouldAutoPromptUpdate(
+                    Model.Settings.UpdateMode,
+                    Updates.AvailableVersion,
+                    toldAbout,
+                    Model.Settings.SkippedUpdateVersion,
+                    Native.IsUserBusyOrFullscreen()))
             {
                 toldAbout = Updates.AvailableVersion;
                 UpdateWindow.ShowFor(Model, Updates);
@@ -200,14 +215,25 @@ public partial class App : Application
     }
 
     /// Stops everything cleanly, then lets Velopack swap in the new version and start it.
-    public void RestartToUpdate()
+    public bool RestartToUpdate(out string? error)
     {
-        if (Updates.ReadyVersion == null) return;
+        error = null;
+        if (Updates.ReadyVersion == null) return false;
+        if (!WindowsUpdateHelper.PrepareRestartUpdate(Updates.ReadyAsset, out var customLaunch, out error))
+            return false;
         Model.Shutdown();
         tray?.Dispose();
         single?.ReleaseMutex();
         single = null;
-        Updates.ApplyAndRestart();
+        if (customLaunch != null) customLaunch();
+        else Updates.ApplyAndRestart();
+        return true;
+    }
+
+    public void RestartToUpdate()
+    {
+        if (!RestartToUpdate(out var error) && !string.IsNullOrEmpty(error))
+            ShowToast(error);
     }
 
     private void CreateTray()
@@ -479,7 +505,7 @@ public partial class App : Application
         meetingPromptWindow?.Close();
         Model.StopCli();
         Model.Shutdown();
-        Updates.ApplyOnExit();
+        if (WindowsUpdateHelper.CanApplySilentlyOnExit()) Updates.ApplyOnExit();
         tray?.Dispose();
         single?.ReleaseMutex();
         Shutdown();

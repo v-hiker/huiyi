@@ -2,6 +2,7 @@ using HuiYi.Localization;
 using System.Net.Http;
 using System.Text.Json;
 using Velopack;
+using Velopack.Logging;
 using Velopack.Sources;
 
 namespace HuiYi.App;
@@ -12,7 +13,8 @@ namespace HuiYi.App;
 /// itself: a dev build just says so. Shared by the Windows and Mac apps.
 public sealed class Updates
 {
-    public const string Repo = "https://github.com/LingyiChen-AI/huiyi";
+    public const string Repo = "https://github.com/v-hiker/huiyi";
+    private const string RepoSlug = "v-hiker/huiyi";
 
     private readonly UpdateManager? manager;
     private UpdateInfo? available;
@@ -29,10 +31,64 @@ public sealed class Updates
         {
             IUpdateSource source = Environment.GetEnvironmentVariable("HUIYI_UPDATE_FEED") is { Length: > 0 } feed
                 ? new SimpleFileSource(new System.IO.DirectoryInfo(feed))
-                : new GithubSource(Repo, null, false);
+                : new FallbackUpdateSource(Repo);
             manager = new UpdateManager(source);
         }
         catch (Exception e) { Log.Debug($"updates: unavailable {e.Message}"); }
+    }
+
+    private sealed class FallbackUpdateSource(string repoUrl) : IUpdateSource
+    {
+        private readonly string baseRepo = repoUrl.TrimEnd('/');
+        private readonly SimpleWebSource latestWeb = new($"{repoUrl.TrimEnd('/')}/releases/latest/download/");
+        private readonly GithubSource github = new(repoUrl, null, false);
+
+        public async Task<VelopackAssetFeed> GetReleaseFeed(
+            IVelopackLogger logger,
+            string? appId,
+            string channel,
+            Guid? stagingId = null,
+            VelopackAsset? latestLocalRelease = null)
+        {
+            try
+            {
+                return await latestWeb.GetReleaseFeed(logger, appId, channel, stagingId, latestLocalRelease).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                Log.Debug($"updates: direct feed fallback ({e.Message})");
+                return await github.GetReleaseFeed(logger, appId, channel, stagingId, latestLocalRelease).ConfigureAwait(false);
+            }
+        }
+
+        public async Task DownloadReleaseEntry(
+            IVelopackLogger logger,
+            VelopackAsset releaseEntry,
+            string localFile,
+            Action<int> progress,
+            CancellationToken cancelToken)
+        {
+            var tagSource = new SimpleWebSource($"{baseRepo}/releases/download/{releaseEntry.Version}/");
+            try
+            {
+                await tagSource.DownloadReleaseEntry(logger, releaseEntry, localFile, progress, cancelToken).ConfigureAwait(false);
+                return;
+            }
+            catch (Exception e) when (!cancelToken.IsCancellationRequested)
+            {
+                Log.Debug($"updates: tag download fallback ({e.Message})");
+            }
+
+            try
+            {
+                await latestWeb.DownloadReleaseEntry(logger, releaseEntry, localFile, progress, cancelToken).ConfigureAwait(false);
+            }
+            catch (Exception e) when (!cancelToken.IsCancellationRequested)
+            {
+                Log.Debug($"updates: latest download fallback ({e.Message})");
+                await github.DownloadReleaseEntry(logger, releaseEntry, localFile, progress, cancelToken).ConfigureAwait(false);
+            }
+        }
     }
 
     public bool Installed => manager?.IsInstalled == true;
@@ -45,6 +101,8 @@ public sealed class Updates
 
     /// Downloaded and waiting to be applied.
     public string? ReadyVersion => ready?.TargetFullRelease.Version.ToString();
+
+    internal VelopackAsset? ReadyAsset => ready?.TargetFullRelease;
 
     private Func<string> status = () => "";
     public string Status => status();
@@ -106,8 +164,10 @@ public sealed class Updates
         }
         catch (Exception e)
         {
-            Log.Debug($"updates: download failed {e.Message}");
-            SetStatus(() => L.T("下载失败，请检查网络后再试"));
+            Log.Debug($"updates: download failed ({e.GetType().Name}) {e.Message}");
+            SetStatus(() => e is UnauthorizedAccessException
+                ? L.T("下载失败：当前目录没有写入权限")
+                : L.T("下载失败，请检查网络后再试"));
             return false;
         }
         finally
@@ -127,7 +187,17 @@ public sealed class Updates
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("HuiYi-Updater");
-            var json = await http.GetStringAsync($"https://api.github.com/repos/LingyiChen-AI/huiyi/releases/tags/v{AvailableVersion}");
+            string? json = null;
+            foreach (var tag in new[] { $"{AvailableVersion}", $"v{AvailableVersion}" })
+            {
+                try
+                {
+                    json = await http.GetStringAsync($"https://api.github.com/repos/{RepoSlug}/releases/tags/{tag}");
+                    break;
+                }
+                catch { }
+            }
+            if (string.IsNullOrWhiteSpace(json)) return [];
             using var doc = JsonDocument.Parse(json);
             return doc.RootElement.TryGetProperty("body", out var body) ? Bullets(body.GetString()) : [];
         }

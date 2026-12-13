@@ -7,6 +7,8 @@ public enum DisplayMode { Notes, Subtitles }
 public enum SpeakKey { RightCtrl, RightAlt, RightCommand }
 /// How named speakers appear in transcripts, notes and exports.
 public enum SpeakerDisplayMode { Name, NameWithNumber, NumberOnly }
+/// How background update checks notify the user on desktop.
+public enum UpdateCheckMode { TrayOnly, PopupWhenIdle, Manual }
 
 /// Every setting, saved as %APPDATA%\HuiYi\settings.json. Never holds an API key.
 public sealed class AppSettings
@@ -139,6 +141,26 @@ public sealed class AppSettings
     public bool MeetingDetectPrompt { get; set; } = true;
     /// Android floating bilingual subtitle overlay toggle (requires SYSTEM_ALERT_WINDOW on demand).
     public bool AndroidFloatingSubtitles { get; set; }
+    /// How background update checks behave on desktop. Defaults to TrayOnly (silent check, no unsolicited popup).
+    public UpdateCheckMode UpdateMode { get; set; } = UpdateCheckMode.TrayOnly;
+    /// Version skipped by the user in the update dialog, suppressed for automatic prompts.
+    public string? SkippedUpdateVersion { get; set; }
+
+    public static bool ShouldAutoPromptUpdate(
+        UpdateCheckMode mode,
+        string? availableVersion,
+        string? lastPromptedVersion,
+        string? skippedVersion,
+        bool userBusyOrFullscreen)
+    {
+        if (mode != UpdateCheckMode.PopupWhenIdle) return false;
+        if (userBusyOrFullscreen) return false;
+        if (string.IsNullOrWhiteSpace(availableVersion)) return false;
+        if (string.Equals(availableVersion, lastPromptedVersion, StringComparison.OrdinalIgnoreCase)) return false;
+        if (string.Equals(availableVersion, skippedVersion, StringComparison.OrdinalIgnoreCase)) return false;
+        return true;
+    }
+
     public bool OnboardingDone { get; set; }
     /// Optional WebDAV cloud sync configuration (passwords and E2EE passphrases live only in AIKey).
     public Sync.SyncSettings Sync { get; set; } = new();

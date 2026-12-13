@@ -133,4 +133,70 @@ internal static class Native
         try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
         catch (Exception e) { Log.Debug($"open: {e.Message}"); }
     }
+
+    // MARK: Fullscreen / Focus Assist detection
+
+    private const int QUNS_ACCEPTS_NOTIFICATIONS = 5;
+    private const uint MONITOR_DEFAULTTONEAREST = 2;
+    private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MONITORINFO
+    {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
+
+    [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int pquns);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool GetMonitorInfoW(IntPtr hMonitor, ref MONITORINFO lpmi);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassNameW(IntPtr hWnd, char[] lpClassName, int nMaxCount);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out RECT pvAttribute, int cbAttribute);
+
+    /// True when Windows reports DND/fullscreen/busy or the foreground window covers an entire monitor (e.g. borderless fullscreen games).
+    public static bool IsUserBusyOrFullscreen()
+    {
+        try
+        {
+            if (SHQueryUserNotificationState(out var state) == 0 && state != QUNS_ACCEPTS_NOTIFICATIONS)
+                return true;
+
+            var fg = GetForegroundWindow();
+            if (fg == IntPtr.Zero) return false;
+
+            var clsBuf = new char[128];
+            var len = GetClassNameW(fg, clsBuf, clsBuf.Length);
+            var cls = len > 0 ? new string(clsBuf, 0, len) : "";
+            if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "Windows.UI.Core.CoreWindow")
+                return false;
+
+            var monitor = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
+            if (monitor == IntPtr.Zero) return false;
+            var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+            if (!GetMonitorInfoW(monitor, ref mi)) return false;
+
+            RECT rect;
+            if (DwmGetWindowAttribute(fg, DWMWA_EXTENDED_FRAME_BOUNDS, out rect, Marshal.SizeOf<RECT>()) != 0)
+            {
+                if (!GetWindowRect(fg, out rect)) return false;
+            }
+
+            var mon = mi.rcMonitor;
+            return rect.Left <= mon.Left + 2
+                && rect.Top <= mon.Top + 2
+                && rect.Right >= mon.Right - 2
+                && rect.Bottom >= mon.Bottom - 2;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 }

@@ -1,0 +1,266 @@
+name: custom-build
+
+on:
+  push:
+    # Numeric tags (e.g. 0.6.25) trigger the fork Windows release without firing upstream v* release.yml.
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Create or update GitHub Release after build succeeds
+        type: boolean
+        default: false
+      version:
+        description: Optional version override (defaults to HuiYi.csproj Version)
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      revision:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+      upstream_tag:
+        required: false
+        type: string
+        default: ''
+      force_publish:
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: custom-build-${{ inputs.version || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test and package Windows build
+    if: inputs.version != '' || github.event_name == 'workflow_dispatch' || github.event.created == true
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Resolve and verify version
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          [xml]$proj = Get-Content src/HuiYi/HuiYi.csproj
+          $csprojVersion = ($proj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          if (-not $csprojVersion) { throw "Cannot resolve <Version> in src/HuiYi/HuiYi.csproj" }
+
+          $v = if ($env:INPUT_VERSION) { $env:INPUT_VERSION }
+               elseif ($env:EVENT_NAME -eq 'push') { $env:REF_NAME }
+               else { $csprojVersion }
+          $v = $v.TrimStart('v')
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Version must match X.Y.Z, got: $v" }
+
+          if (($env:INPUT_VERSION -or $env:EVENT_NAME -eq 'push') -and ($v -cne $csprojVersion)) {
+            throw "Target version $v must match HuiYi.csproj version $csprojVersion"
+          }
+
+          $upTag = if ($env:INPUT_UPSTREAM_TAG) { $env:INPUT_UPSTREAM_TAG } else { "v$v" }
+          "VERSION=$v" >> $env:GITHUB_ENV
+          "UPSTREAM_TAG=$upTag" >> $env:GITHUB_ENV
+
+      - name: Run unit tests
+        run: dotnet test tests/HuiYi.Tests -c Release
+
+      - name: Publish Windows app and CLI
+        shell: pwsh
+        run: |
+          dotnet publish src/HuiYi/HuiYi.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishReadyToRun=true -p:DebugType=none -p:Version=$env:VERSION -o publish
+          if ($LASTEXITCODE -ne 0) { throw "HuiYi publish failed" }
+
+          dotnet publish src/HuiYi.CommandLine/HuiYi.CommandLine.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=$env:VERSION -o publish/cli
+          if ($LASTEXITCODE -ne 0) { throw "HuiYi.CommandLine publish failed" }
+
+          Copy-Item LICENSE, NOTICE publish
+
+      - name: Install matching vpk tool
+        shell: pwsh
+        run: |
+          [xml]$proj = Get-Content src/HuiYi/HuiYi.csproj
+          $vpkVer = ($proj.Project.ItemGroup.PackageReference | Where-Object { $_.Include -eq 'Velopack' } | Select-Object -First 1).Version
+          if (-not $vpkVer) { throw "Cannot resolve Velopack PackageReference version in src/HuiYi/HuiYi.csproj" }
+          Write-Host "Installing vpk $vpkVer"
+          dotnet tool install -g vpk --version $vpkVer
+          if ($LASTEXITCODE -ne 0) { throw "Failed to install vpk $vpkVer" }
+
+      - name: Generate release notes
+        shell: pwsh
+        run: |
+          $upTag = $env:UPSTREAM_TAG
+          $v = $env:VERSION
+          $curated = "release-notes/$upTag.md"
+          $upstreamBody = @()
+          if (Test-Path $curated) {
+            $upstreamBody = (Get-Content $curated -Raw -Encoding utf8).Trim() -split "`r?`n"
+          } else {
+            $upstreamBody = @("- 同步上游 [$upTag](https://github.com/LingyiChen-AI/huiyi/releases/tag/$upTag)")
+          }
+
+          $customNotes = @(
+            "## 自定义版增强 ($v)",
+            "",
+            "- 支持将软件安装到自定义/受保护目录（一次性请求管理员配置该目录写入权限，后续安装与自动更新均无需管理员权限，并修复跨盘符自动更新失败）",
+            "- 自动更新默认改为「仅托盘/设置内提示（不弹窗）」，新增「空闲时弹窗（全屏/游戏免打扰）」「仅手动检查」及「跳过此版本」选项，避免打游戏时弹窗抢焦点",
+            "- 更新源优先直连 GitHub Release 静态元数据并回退 GitHub API，减少匿名检查 403 限流",
+            ""
+          )
+
+          $downloads = @(
+            "## 下载 (Windows x64)",
+            "",
+            "- **HuiYi-Setup.exe**：Windows 安装包，支持自定义目录（受保护目录自动引导一次授权，之后自动更新）",
+            "- **HuiYi.App-win-Portable.zip**：Windows 免安装版，解压即用，同样支持自动更新",
+            "",
+            "上游版本：[LingyiChen-AI/huiyi $upTag](https://github.com/LingyiChen-AI/huiyi/releases/tag/$upTag)"
+          )
+
+          ($customNotes + $upstreamBody + @("") + $downloads) -join "`n" | Out-File -Encoding utf8 notes.md
+
+          $appNotes = @(
+            "## 自定义版增强",
+            "- 支持自定义/受保护目录安装与免管理员跨盘自动更新",
+            "- 默认静默检查更新，新增全屏/游戏免打扰与跳过版本选项",
+            ""
+          ) + ($upstreamBody | ForEach-Object {
+            $_ -replace '\s*\[[^\]]+\]\([^)]+\)(\s*·\s*\[[^\]]+\]\([^)]+\))*\s*$', '' -replace '\[([^\]]+)\]\([^)]+\)', '$1'
+          })
+          $appNotes -join "`n" | Out-File -Encoding utf8 notes-app.md
+
+      - name: Pack Velopack and custom installer
+        shell: pwsh
+        run: |
+          vpk pack --packId HuiYi.App --packVersion $env:VERSION --packDir publish --mainExe HuiYi.exe `
+            --packTitle "会译" --packAuthors "HuiYi" --icon assets/HuiYi.ico --delta none `
+            --runtime win-x64 --releaseNotes notes-app.md --outputDir releases
+          if ($LASTEXITCODE -ne 0) { throw "vpk pack failed" }
+
+          dotnet build installer/HuiYi.Setup.csproj -c Release -p:Version=$env:VERSION `
+            -p:VelopackSetup="$PWD/releases/HuiYi.App-win-Setup.exe" -o installer-out
+          if ($LASTEXITCODE -ne 0) { throw "HuiYi.Setup build failed" }
+
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item "installer-out/HuiYi-Setup.exe" "dist/HuiYi-Setup.exe" -Force
+
+          $nupkg = Join-Path "releases" "HuiYi.App-$($env:VERSION)-full.nupkg"
+          if (-not (Test-Path $nupkg)) { throw "Missing nupkg: $nupkg" }
+          Copy-Item $nupkg "dist/" -Force
+
+          $portable = Get-ChildItem -Path releases -Filter "HuiYi.App*-Portable.zip" -File | Select-Object -First 1
+          if (-not $portable) { throw "Missing portable zip in releases/" }
+          Copy-Item $portable.FullName "dist/HuiYi.App-win-Portable.zip" -Force
+
+          $feed = Join-Path "releases" "releases.win.json"
+          if (-not (Test-Path $feed)) { throw "Missing releases.win.json" }
+          Copy-Item $feed "dist/releases.win.json" -Force
+
+          Copy-Item "notes.md" "dist-notes.md" -Force
+          Get-ChildItem dist | Select-Object Name, Length | Format-Table -AutoSize
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: huiyi-win64
+          path: |
+            dist/*
+            dist-notes.md
+          retention-days: 14
+          overwrite: true
+          if-no-files-found: error
+
+  release:
+    name: Publish Windows GitHub Release
+    if: inputs.version != '' || (github.event_name == 'push' && github.event.created == true) || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: huiyi-win64
+          path: artifacts
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_REVISION: ${{ inputs.revision }}
+          FORCE_PUBLISH: ${{ inputs.force_publish == true }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${INPUT_VERSION:-}" ]]; then
+            version="$INPUT_VERSION"
+          elif [[ "$EVENT_NAME" == "push" ]]; then
+            version="$REF_NAME"
+          else
+            version=$(grep -oPm1 '(?<=<Version>)[^<]+' <<< "$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/src/HuiYi/HuiYi.csproj?ref=$SHA")")
+          fi
+          version=${version#v}
+          revision="${INPUT_REVISION:-$SHA}"
+
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$version\") | {tag_name, draft}" | jq -cs '.[0]')
+          if [[ "$existing" != "null" && $(jq -r '.draft' <<< "$existing") == "false" && "$FORCE_PUBLISH" != "true" ]]; then
+            echo "Release $version already published."
+            exit 0
+          fi
+
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$version" \
+            --jq ".[] | select(.ref == \"refs/tags/$version\") | .object" || true)
+          if [[ -z "$ref" ]]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$version" -f sha="$revision" --silent
+          else
+            while [[ $(jq -r '.type' <<< "$ref") == "tag" ]]; do
+              obj=$(jq -r '.sha' <<< "$ref")
+              ref=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$obj" --jq '.object')
+            done
+            if [[ $(jq -r '.type' <<< "$ref") != "commit" || $(jq -r '.sha' <<< "$ref") != "$revision" ]]; then
+              echo "::error::Tag $version points to a different commit than $revision"
+              exit 1
+            fi
+          fi
+
+          if [[ "$existing" == "null" ]]; then
+            gh release create "$version" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+              --title "会译 $version (Custom)" --notes-file artifacts/dist-notes.md
+          else
+            gh release edit "$version" --repo "$GITHUB_REPOSITORY" \
+              --title "会译 $version (Custom)" --notes-file artifacts/dist-notes.md
+          fi
+
+          gh release upload "$version" \
+            artifacts/HuiYi-Setup.exe \
+            "artifacts/HuiYi.App-${version}-full.nupkg" \
+            artifacts/HuiYi.App-win-Portable.zip \
+            artifacts/releases.win.json \
+            --repo "$GITHUB_REPOSITORY" --clobber
+
+          gh release edit "$version" --repo "$GITHUB_REPOSITORY" --draft=false --latest

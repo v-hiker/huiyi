@@ -16,6 +16,7 @@ public sealed class UpdateWindow : Window
     private readonly AppModel model;
     private readonly Updates updates;
     private readonly StackPanel notesHost = new();
+    private readonly Button skip;
     private readonly Button later;
     private readonly Button now;
     private readonly ProgressBar bar;
@@ -46,7 +47,7 @@ public sealed class UpdateWindow : Window
         Background = Brushes.Transparent;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = true;
-        Topmost = true;
+        Topmost = false;
         SizeToContent = SizeToContent.Height;
         Width = 460;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -83,11 +84,19 @@ public sealed class UpdateWindow : Window
         status = new TextBlock { FontSize = 12, Foreground = grey, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
         if (model.IsListening) UiText.Set(status, "Text", () => L.T("正在记录会议：更新会先结束本场会议（记录会保存），再重启会译。"));
 
+        skip = UiText.Bind(new Button { Content = L.T("跳过此版本"), Style = (Style)Application.Current.FindResource("GhostBtn"), Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(0, 0, 8, 0) }, ("Content", () => L.T("跳过此版本")));
+        skip.Click += (_, _) =>
+        {
+            model.Settings.SkippedUpdateVersion = next;
+            model.SaveSettings();
+            Close();
+        };
         later = UiText.Bind(new Button { Content = L.T("下次提醒"), Style = (Style)Application.Current.FindResource("Btn"), Padding = new Thickness(20, 7, 20, 7), Margin = new Thickness(0, 0, 10, 0), IsCancel = true }, ("Content", () => L.T("下次提醒")));
         later.Click += (_, _) => Close();
         now = UiText.Bind(new Button { Content = L.T("立即更新"), Style = (Style)Application.Current.FindResource("PrimaryBtn"), Padding = new Thickness(20, 7, 20, 7), IsDefault = true }, ("Content", () => L.T("立即更新")));
         now.Click += async (_, _) => await UpdateNow();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 22, 0, 0) };
+        buttons.Children.Add(skip);
         buttons.Children.Add(later);
         buttons.Children.Add(now);
 
@@ -135,7 +144,7 @@ public sealed class UpdateWindow : Window
 
     private async Task UpdateNow()
     {
-        later.IsEnabled = now.IsEnabled = false;
+        skip.IsEnabled = later.IsEnabled = now.IsEnabled = false;
         UiText.Set(now, "Content", () => L.T("下载中…"));
         bar.Visibility = Visibility.Visible;
         UiText.Set(status, "Text", () => L.T("正在下载新版本… 0%"));
@@ -149,13 +158,19 @@ public sealed class UpdateWindow : Window
             bar.Visibility = Visibility.Collapsed;
             UiText.Set(status, "Text", () => L.T("下载失败，请检查网络后再试。"));
             UiText.Set(now, "Content", () => L.T("重试"));
-            later.IsEnabled = now.IsEnabled = true;
+            skip.IsEnabled = later.IsEnabled = now.IsEnabled = true;
             return;
         }
         bar.Value = 100;
         UiText.Set(status, "Text", () => L.T("下载完成，正在安装，会译会自动重新打开…"));
         await Task.Delay(600);
-        ((App)Application.Current).RestartToUpdate();
+        if (!((App)Application.Current).RestartToUpdate(out var err))
+        {
+            bar.Visibility = Visibility.Collapsed;
+            UiText.Set(status, "Text", () => string.IsNullOrEmpty(err) ? L.T("无法启动更新程序，请稍后重试。") : err);
+            UiText.Set(now, "Content", () => L.T("重试"));
+            skip.IsEnabled = later.IsEnabled = now.IsEnabled = true;
+        }
     }
 
     /// Developer snapshot: the box with sample notes, not shown.

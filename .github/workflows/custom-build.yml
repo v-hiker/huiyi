@@ -178,15 +178,13 @@ jobs:
           if (-not (Test-Path $feed)) { throw "Missing releases.win.json" }
           Copy-Item $feed "dist/releases.win.json" -Force
 
-          Copy-Item "notes.md" "dist-notes.md" -Force
+          Copy-Item "notes.md" "dist/dist-notes.md" -Force
           Get-ChildItem dist | Select-Object Name, Length | Format-Table -AutoSize
 
       - uses: actions/upload-artifact@v4
         with:
           name: huiyi-win64
-          path: |
-            dist/*
-            dist-notes.md
+          path: dist/*
           retention-days: 14
           overwrite: true
           if-no-files-found: error

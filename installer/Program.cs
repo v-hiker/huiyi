@@ -25,6 +25,11 @@ internal static class Program
             Environment.ExitCode = exitCode;
             return;
         }
+        if (SetupForm.TryHandleSilentArgs(args, out var silentExitCode))
+        {
+            Environment.ExitCode = silentExitCode;
+            return;
+        }
         L.SetLanguage("auto");
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -241,7 +246,7 @@ internal static class SetupElevation
         }
     }
 
-    private static string ArgValue(string[] args, string name)
+    public static string ArgValue(string[] args, string name)
     {
         var idx = Array.IndexOf(args, name);
         return idx >= 0 && idx + 1 < args.Length ? args[idx + 1] : null;
@@ -468,6 +473,154 @@ internal sealed class SetupForm : Form
         }
     }
 
+    private static bool IsExistingInstallWritable(string dir)
+    {
+        if (!Writable(dir)) return false;
+        foreach (var subName in new[] { "current", "packages" })
+        {
+            var sub = Path.Combine(dir, subName);
+            if (Directory.Exists(sub) && !Writable(sub)) return false;
+        }
+        return true;
+    }
+
+    private static bool HasEntries(string dir)
+    {
+        try { return Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any(); }
+        catch { return true; }
+    }
+
+    private static bool WritableParent(string dir)
+    {
+        try
+        {
+            var parent = Path.GetDirectoryName(SetupElevation.NormalizeFullPath(dir));
+            return !string.IsNullOrEmpty(parent) && Writable(parent);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static void CopyDirectoryContents(string srcDir, string dstDir)
+    {
+        Directory.CreateDirectory(dstDir);
+        foreach (var file in Directory.EnumerateFiles(srcDir))
+        {
+            var dest = Path.Combine(dstDir, Path.GetFileName(file));
+            File.Copy(file, dest, overwrite: true);
+        }
+        foreach (var sub in Directory.EnumerateDirectories(srcDir))
+        {
+            var destSub = Path.Combine(dstDir, Path.GetFileName(sub));
+            CopyDirectoryContents(sub, destSub);
+        }
+    }
+
+    private static void ClearDirectoryContents(string targetDir)
+    {
+        if (!Directory.Exists(targetDir)) return;
+        foreach (var file in Directory.EnumerateFiles(targetDir))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+            File.Delete(file);
+        }
+        foreach (var sub in Directory.EnumerateDirectories(targetDir))
+        {
+            ClearDirectoryContents(sub);
+            File.SetAttributes(sub, FileAttributes.Normal);
+            Directory.Delete(sub, recursive: false);
+        }
+    }
+
+    public static bool TryHandleSilentArgs(string[] args, out int exitCode)
+    {
+        exitCode = 0;
+        if (args == null || Array.IndexOf(args, "--silent") < 0) return false;
+
+        L.SetLanguage("auto");
+        var logPath = SetupElevation.ArgValue(args, "--log");
+        void WriteErr(string msg)
+        {
+            try { Console.Error.WriteLine(msg); } catch { }
+            if (!string.IsNullOrWhiteSpace(logPath))
+            {
+                try { File.AppendAllText(logPath, msg + Environment.NewLine, Encoding.UTF8); } catch { }
+            }
+        }
+
+        try
+        {
+            var rawDir = SetupElevation.ArgValue(args, "--dir")
+                ?? InstalledAt()
+                ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), PackId);
+            if (string.IsNullOrWhiteSpace(rawDir) || !Path.IsPathRooted(rawDir))
+            {
+                WriteErr("Invalid install directory.");
+                exitCode = 1;
+                return true;
+            }
+            var dir = SetupElevation.NormalizeInstallDir(rawDir);
+            if (!SetupElevation.IsSafeDedicatedAppDir(dir))
+            {
+                WriteErr("Refusing unsafe install directory: " + dir);
+                exitCode = 1;
+                return true;
+            }
+
+            foreach (var p in Process.GetProcessesByName("HuiYi"))
+            {
+                try { p.Kill(); p.WaitForExit(5000); } catch { }
+            }
+
+            if (SetupElevation.IsRunningAsAdmin())
+            {
+                try
+                {
+                    var userSid = WindowsIdentity.GetCurrent().User;
+                    if (userSid != null) SetupElevation.GrantUserModifyAccess(dir, userSid, recursiveIfExistingInstall: true);
+                    SetupElevation.GrantUserModifyAccess(dir, new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null), recursiveIfExistingInstall: true);
+                }
+                catch { }
+            }
+
+            if (!IsExistingInstallWritable(dir))
+            {
+                WriteErr("Target directory is not writable in silent mode: " + dir);
+                exitCode = 1;
+                return true;
+            }
+
+            var (ok, error) = RunVelopack(dir);
+            if (ok && SetupElevation.IsRunningAsAdmin())
+            {
+                try
+                {
+                    var userSid = WindowsIdentity.GetCurrent().User;
+                    if (userSid != null) SetupElevation.GrantUserModifyAccess(dir, userSid, recursiveIfExistingInstall: true);
+                    SetupElevation.GrantUserModifyAccess(dir, new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null), recursiveIfExistingInstall: true);
+                }
+                catch { }
+            }
+            if (!ok)
+            {
+                WriteErr("Silent install failed: " + (error ?? "unknown error"));
+                exitCode = 1;
+                return true;
+            }
+
+            exitCode = 0;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            WriteErr("Silent install exception: " + ex.Message);
+            exitCode = 1;
+            return true;
+        }
+    }
+
     private async Task Install()
     {
         var dir = pathBox.Text.Trim();
@@ -486,7 +639,7 @@ internal sealed class SetupForm : Form
             return;
         }
 
-        if (!Writable(dir))
+        if (!IsExistingInstallWritable(dir))
         {
             var confirm = MessageBox.Show(this,
                 L.F("目标文件夹需要一次性管理员授权来创建目录并配置当前用户的写入权限：\n{0}\n\n授权后将以当前用户身份安装，后续自动更新不再需要管理员权限。是否继续？", dir),
@@ -501,7 +654,7 @@ internal sealed class SetupForm : Form
                 }
                 return;
             }
-            if (!Writable(dir))
+            if (!IsExistingInstallWritable(dir))
             {
                 MessageBox.Show(this, L.T("授权完成后仍无法写入目标文件夹，请更换安装位置。"), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -562,6 +715,7 @@ internal sealed class SetupForm : Form
     private static (bool Ok, string Error) RunVelopack(string dir)
     {
         var temp = Path.Combine(Path.GetTempPath(), "HuiYi-setup-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        string backupDir = null;
         try
         {
             using var payload = Assembly.GetExecutingAssembly().GetManifestResourceStream("VelopackSetup.exe");
@@ -569,6 +723,26 @@ internal sealed class SetupForm : Form
             Directory.CreateDirectory(temp);
             var setup = Path.Combine(temp, "Setup.exe");
             using (var file = File.Create(setup)) payload.CopyTo(file);
+
+            // When overwriting inside a read-only parent folder (e.g. Program Files), Velopack cannot
+            // rename the root folder itself to a sibling rollback name; empty its contents in place
+            // while keeping the folder and its ACL intact.
+            if (HasEntries(dir) && !WritableParent(dir))
+            {
+                backupDir = Path.Combine(Path.GetTempPath(), "HuiYi-rollback-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                CopyDirectoryContents(dir, backupDir);
+                try
+                {
+                    ClearDirectoryContents(dir);
+                }
+                catch (Exception clearEx)
+                {
+                    try { ClearDirectoryContents(dir); } catch { }
+                    try { CopyDirectoryContents(backupDir, dir); } catch { }
+                    return (false, L.F("无法清理旧版文件，请确认没有程序占用目录：{0}", clearEx.Message));
+                }
+            }
+
             var log = Path.Combine(temp, "setup.log");
             using var p = Process.Start(new ProcessStartInfo(setup, $"--silent --installto \"{dir}\" --log \"{log}\"")
             {
@@ -576,16 +750,28 @@ internal sealed class SetupForm : Form
             });
             p.WaitForExit();
             if (p.ExitCode == 0 && File.Exists(Path.Combine(dir, "Update.exe"))) return (true, null);
+
+            if (backupDir != null)
+            {
+                try { ClearDirectoryContents(dir); } catch { }
+                try { CopyDirectoryContents(backupDir, dir); } catch { }
+            }
             var tail = File.Exists(log) ? string.Join("\n", File.ReadAllLines(log).Reverse().Take(4).Reverse()) : "";
             return (false, L.F("安装程序返回 {0}。{1}", p.ExitCode, tail));
         }
         catch (Exception e)
         {
+            if (backupDir != null)
+            {
+                try { ClearDirectoryContents(dir); } catch { }
+                try { CopyDirectoryContents(backupDir, dir); } catch { }
+            }
             return (false, e.Message);
         }
         finally
         {
             try { Directory.Delete(temp, true); } catch { }
+            if (backupDir != null) { try { Directory.Delete(backupDir, true); } catch { } }
         }
     }
 }

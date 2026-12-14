@@ -143,9 +143,13 @@ jobs:
             exit 0
           fi
 
-          revision=$(git rev-list --first-parent --ancestry-path "$upstream..HEAD" | tail -n 1 || true)
-          if [[ -z "$revision" ]] || git merge-base --is-ancestor "$upstream" "$revision^" 2>/dev/null; then
+          if [[ "$FORCE_BUILD" == "true" ]]; then
             revision=$(git rev-parse HEAD)
+          else
+            revision=$(git rev-list --first-parent --ancestry-path "$upstream..HEAD" | tail -n 1 || true)
+            if [[ -z "$revision" ]] || git merge-base --is-ancestor "$upstream" "$revision^" 2>/dev/null; then
+              revision=$(git rev-parse HEAD)
+            fi
           fi
 
           {

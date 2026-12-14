@@ -241,8 +241,13 @@ jobs:
               ref=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$obj" --jq '.object')
             done
             if [[ $(jq -r '.type' <<< "$ref") != "commit" || $(jq -r '.sha' <<< "$ref") != "$revision" ]]; then
-              echo "::error::Tag $version points to a different commit than $revision"
-              exit 1
+              if [[ "$FORCE_PUBLISH" == "true" ]]; then
+                gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$version" \
+                  -f sha="$revision" -F force=true --silent
+              else
+                echo "::error::Tag $version points to a different commit than $revision"
+                exit 1
+              fi
             fi
           fi
 

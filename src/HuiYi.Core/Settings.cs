@@ -84,6 +84,17 @@ public sealed class AppSettings
     public SpeakKey SpeakKey { get; set; } = SpeakKey.RightCtrl;
     /// What I speak into the room: "auto" is the language the other side last spoke.
     public string SpeakTarget { get; set; } = "auto";
+    /// Playback speed level for simultaneous interpretation / face-to-face TTS (1 = slowest .. 5 = fastest, default 3 = 1.0x).
+    public int SpeakSpeed { get; set; } = 3;
+    public static int ClampSpeakSpeed(int level) => level <= 0 ? 3 : Math.Clamp(level, 1, 5);
+    public static double SpeakSpeedRate(int level) => ClampSpeakSpeed(level) switch
+    {
+        1 => 0.75,
+        2 => 0.88,
+        3 => 1.0,
+        4 => 1.15,
+        _ => 1.30,
+    };
     /// The Windows voice for speak-back, per language code; empty picks the first that fits.
     public Dictionary<string, string> Voices { get; set; } = new();
     /// Also play what is spoken into the room on my own speakers.

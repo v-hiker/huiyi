@@ -151,13 +151,16 @@ public func hy_tts_voices_json() -> UnsafeMutablePointer<CChar>? {
 /// Blocks until done (up to a minute): never on the main thread, which delivers the buffers.
 @_cdecl("hy_tts_synthesize")
 public func hy_tts_synthesize(_ text: UnsafePointer<CChar>, _ voiceId: UnsafePointer<CChar>?, _ language: UnsafePointer<CChar>,
-                              _ frames: UnsafeMutablePointer<Int32>) -> UnsafeMutablePointer<Int16>? {
+                              _ rate: Float, _ frames: UnsafeMutablePointer<Int32>) -> UnsafeMutablePointer<Int16>? {
     frames.pointee = 0
     let utterance = AVSpeechUtterance(string: String(cString: text))
     let voice = voiceId.flatMap { AVSpeechSynthesisVoice(identifier: String(cString: $0)) }
         ?? AVSpeechSynthesisVoice(language: String(cString: language))
     guard let voice else { return nil }
     utterance.voice = voice
+    let clampedRate = rate > 0 ? rate : 1.0
+    utterance.rate = min(max(AVSpeechUtteranceDefaultSpeechRate * clampedRate, AVSpeechUtteranceMinimumSpeechRate),
+                         AVSpeechUtteranceMaximumSpeechRate)
     guard let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 24000, channels: 1, interleaved: true) else { return nil }
 
     var samples: [Int16] = []

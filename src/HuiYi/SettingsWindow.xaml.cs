@@ -73,6 +73,12 @@ public partial class SettingsWindow : Window
         KeyCtrl.IsChecked = s.SpeakKey == SpeakKey.RightCtrl;
         KeyAlt.IsChecked = s.SpeakKey == SpeakKey.RightAlt;
         Fill(SpeakTargetBox, [("auto", L.T("自动（对方用的语言）")), .. Languages.Target.Select(l => (l.Code, l.Name))], s.SpeakTarget);
+        var speedLevel = AppSettings.ClampSpeakSpeed(s.SpeakSpeed);
+        Speed1.IsChecked = speedLevel == 1;
+        Speed2.IsChecked = speedLevel == 2;
+        Speed3.IsChecked = speedLevel == 3;
+        Speed4.IsChecked = speedLevel == 4;
+        Speed5.IsChecked = speedLevel == 5;
         MonitorOn.IsChecked = s.SpeakMonitor;
         RouteOn.IsChecked = s.SpeakRouteMic;
         FillMics();
@@ -274,6 +280,11 @@ public partial class SettingsWindow : Window
         s.SpeakEnabled = SpeakOn.IsChecked == true;
         s.SpeakKey = KeyAlt.IsChecked == true ? SpeakKey.RightAlt : SpeakKey.RightCtrl;
         s.SpeakTarget = TagOf(SpeakTargetBox);
+        s.SpeakSpeed = Speed1.IsChecked == true ? 1
+            : Speed2.IsChecked == true ? 2
+            : Speed4.IsChecked == true ? 4
+            : Speed5.IsChecked == true ? 5
+            : 3;
         s.SpeakMonitor = MonitorOn.IsChecked == true;
         s.SpeakRouteMic = RouteOn.IsChecked == true;
         s.SpeakMicId = TagOf(MicBox) is { Length: > 0 } mic ? mic : null;

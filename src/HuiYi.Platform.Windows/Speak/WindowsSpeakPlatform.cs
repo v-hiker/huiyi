@@ -85,11 +85,12 @@ public sealed class WindowsSpeakPlatform : ISpeakPlatform
     public string MissingVoice(string language) =>
         L.F("系统里没有{0}语音，这句没有播报：在「设置 › 同声传译 › 播报声音」里一键安装", Languages.ChineseName(language));
 
-    public async Task<byte[]?> Synthesize(string text, string language, string? preferredVoice)
+    public async Task<byte[]?> Synthesize(string text, string language, string? preferredVoice, double speed = 1.0)
     {
         var voice = Voices.For(language, preferredVoice);
         if (voice == null) return null;
         using var synth = new SpeechSynthesizer { Voice = voice };
+        synth.Options.SpeakingRate = Math.Clamp(speed, 0.5, 2.0);
         using var stream = await synth.SynthesizeTextToStreamAsync(text);
         var bytes = new byte[stream.Size];
         using (var reader = new Windows.Storage.Streams.DataReader(stream.GetInputStreamAt(0)))

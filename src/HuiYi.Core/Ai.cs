@@ -480,6 +480,7 @@ public sealed class AiClient
     /// Ming's voice for `text` (Ant Ling only) as raw 24 kHz mono 16-bit PCM chunks, streamed.
     /// `language` is Ming's `language_id`, needed for Japanese, Korean, German, French and Spanish.
     public async IAsyncEnumerable<byte[]> Speech(string text, string voice, string? language,
+        double speed = 1.0,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
     {
         if (Current is not { Info.HasMingVoices: true } p || AIKey.Read(p.Id) is not { } key) throw new AiException(AiFailure.NoKey);
@@ -487,11 +488,13 @@ public sealed class AiClient
         await Acquire(Priority.Speak, p.Info.Spacing, ct);
         try
         {
+        var clampedSpeed = Math.Round(Math.Clamp(speed, 0.5, 2.0), 2);
         var body = new JsonObject
         {
             ["model"] = "Ming-3.0-tts-0.5B", ["input"] = text, ["voice"] = voice,
             ["response_format"] = "pcm", ["sample_rate"] = 24000, ["stream"] = true, ["stream_format"] = "sse",
         };
+        if (Math.Abs(clampedSpeed - 1.0) > 0.01) body["speed"] = clampedSpeed;
         if (language != null) body["language_id"] = language;
         using var req = new HttpRequestMessage(HttpMethod.Post, new Uri(BaseOf(p), "audio/speech"));
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
@@ -550,6 +553,7 @@ public sealed class AiClient
         string text,
         string language,
         bool requireEnabled = true,
+        double speed = 1.0,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
     {
         var settings = Settings();
@@ -563,7 +567,7 @@ public sealed class AiClient
         await Acquire(Priority.Speak, ProviderPreset.Find(info.Id).Spacing, ct);
         try
         {
-            await foreach (var chunk in VoiceClone.SynthesizeAsync(info.Id, creds.Key, creds.BaseUrl, model, voiceId, text, language, ct))
+            await foreach (var chunk in VoiceClone.SynthesizeAsync(info.Id, creds.Key, creds.BaseUrl, model, voiceId, text, language, speed, ct))
             {
                 yield return chunk;
             }

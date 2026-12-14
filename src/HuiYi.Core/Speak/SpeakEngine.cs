@@ -23,7 +23,11 @@ public interface ISpeakPlatform
     /// The system has a voice for the language (the preferred one, or any).
     bool HasVoice(string language, string? preferredVoice);
     /// The text in the system's voice for the language, as a WAV; null when it has none.
-    Task<byte[]?> Synthesize(string text, string language, string? preferredVoice);
+    Task<byte[]?> Synthesize(string text, string language, string? preferredVoice, double speed = 1.0);
+    /// Optional direct streaming TTS playback (e.g., Android TextToSpeech.Speak) that avoids synthesizing a
+    /// full WAV file to disk first. Returns true when handled; default false falls back to Synthesize + PlayWav.
+    Task<bool> SpeakDirectAsync(string text, string language, string? preferredVoice, double speed, bool intoRoom, bool monitor, CancellationToken ct = default) =>
+        Task.FromResult(false);
     /// What to tell the user when the system has no voice for the language.
     string MissingVoice(string language);
 }
@@ -125,7 +129,7 @@ public sealed class SpeakEngine
     public void Release()
     {
         if (Status != State.Recording) return;
-        mic?.Dispose();
+        var activeMic = mic;
         mic = null;
         float[] audio;
         lock (gate) audio = recorded.ToArray();
@@ -134,10 +138,22 @@ public sealed class SpeakEngine
         if (held < TimeSpan.FromMilliseconds(400) || audio.Length < Recognizer.SampleRate / 3)
         {
             Set(State.Idle);
+            if (activeMic != null) _ = Task.Run(() => { try { activeMic.Dispose(); } catch { } });
             return;
         }
         Set(State.Working);
-        _ = Task.Run(() => Process(audio));
+        _ = Task.Run(async () =>
+        {
+            // Dispose the microphone off the UI thread so stopping AudioRecord/WASAPI never stutters the button release.
+            if (activeMic != null)
+            {
+                try { activeMic.Dispose(); } catch { }
+            }
+            // Grab any tail samples pushed right as the capture loop unwound.
+            float[] fullAudio;
+            lock (gate) fullAudio = recorded.Count > audio.Length ? recorded.ToArray() : audio;
+            await Process(fullAudio);
+        });
     }
 
     /// Translates typed text and speaks it into the virtual microphone using the exact same
@@ -159,11 +175,49 @@ public sealed class SpeakEngine
         return true;
     }
 
+    /// Trims leading and trailing near-silence from a push-to-talk recording (keeping a short margin)
+    /// so on-device ASR spends less time decoding button-press silence, especially on mobile CPUs.
+    internal static float[] TrimSilence(float[] audio, int sampleRate = Recognizer.SampleRate)
+    {
+        const int windowMs = 20;
+        const int marginMs = 120;
+        const float rmsThreshold = 0.012f;
+        var win = sampleRate * windowMs / 1000;
+        if (audio.Length <= win * 12) return audio;
+
+        int firstVoice = -1, lastVoice = -1;
+        for (var start = 0; start + win <= audio.Length; start += win)
+        {
+            double sum = 0;
+            for (var i = 0; i < win; i++)
+            {
+                var s = audio[start + i];
+                sum += s * s;
+            }
+            if (Math.Sqrt(sum / win) >= rmsThreshold)
+            {
+                if (firstVoice < 0) firstVoice = start;
+                lastVoice = start + win;
+            }
+        }
+        if (firstVoice < 0) return audio;
+        var margin = sampleRate * marginMs / 1000;
+        var from = Math.Max(0, firstVoice - margin);
+        var to = Math.Min(audio.Length, lastVoice + margin);
+        if (from == 0 && to == audio.Length) return audio;
+        if (to - from < sampleRate / 4) return audio;
+        return audio[from..to];
+    }
+
     private async Task Process(float[] audio)
     {
         try
         {
-            var r = recognizer.Recognize(audio);
+            var trimmed = TrimSilence(audio);
+            var asrSw = System.Diagnostics.Stopwatch.StartNew();
+            var r = recognizer.Recognize(trimmed);
+            asrSw.Stop();
+            Log.Debug($"speak: asr {asrSw.ElapsedMilliseconds} ms ({audio.Length}->{trimmed.Length} samples, lang={r.Lang})");
             var text = HeardText.Clean(r.Text);
             if (!text.Any(char.IsLetter))
             {
@@ -267,12 +321,13 @@ public sealed class SpeakEngine
     /// with an Ant Ling service (natural voices, every language it has), else a system voice.
     public async Task SayIntoRoom(string text, string language, bool intoRoom = true)
     {
+        var speed = AppSettings.SpeakSpeedRate(settings.SpeakSpeed);
         if (settings.VoiceClone.Enabled && ai?.CanUseVoiceClone == true)
         {
             try
             {
-                await PlayChunks(ai.CloneSpeech(text, language), intoRoom);
-                Log.Debug("speak: voiced by voice-clone");
+                await PlayChunks(ai.CloneSpeech(text, language, speed: speed), intoRoom);
+                Log.Debug($"speak: voiced by voice-clone (speed={speed:0.00})");
                 return;
             }
             catch (Exception e)
@@ -286,8 +341,8 @@ public sealed class SpeakEngine
         {
             try
             {
-                await PlayChunks(ai.Speech(text, ming.Voice, ming.Language), intoRoom);
-                Log.Debug("speak: voiced by ming");
+                await PlayChunks(ai.Speech(text, ming.Voice, ming.Language, speed), intoRoom);
+                Log.Debug($"speak: voiced by ming (speed={speed:0.00})");
                 return;
             }
             catch (Exception e)
@@ -295,7 +350,20 @@ public sealed class SpeakEngine
                 Log.Debug($"speak: ming failed {e.Message}, using a system voice");
             }
         }
-        var wav = platform == null ? null : await platform.Synthesize(text, language, chosen);
+        if (platform != null)
+        {
+            var spokenDirect = false;
+            await RunWithMonitorGuard(intoRoom, async () =>
+            {
+                spokenDirect = await platform.SpeakDirectAsync(text, language, chosen, speed, intoRoom, Monitor(intoRoom));
+            });
+            if (spokenDirect)
+            {
+                Log.Debug($"speak: voiced by direct system tts (speed={speed:0.00})");
+                return;
+            }
+        }
+        var wav = platform == null ? null : await platform.Synthesize(text, language, chosen, speed);
         if (wav == null)
         {
             Problem?.Invoke(platform?.MissingVoice(language)
@@ -303,13 +371,14 @@ public sealed class SpeakEngine
             return;
         }
         await RunWithMonitorGuard(intoRoom, () => platform!.PlayWav(wav, intoRoom, Monitor(intoRoom)));
-        Log.Debug("speak: voiced by a system voice");
+        Log.Debug($"speak: voiced by a system voice (speed={speed:0.00})");
     }
 
     /// Streams the enrolled cloned voice directly to local speakers for Settings preview without silent fallback.
     public async Task PreviewClonedVoiceAsync(string text, string language, CancellationToken ct = default)
     {
         if (ai == null) throw new InvalidOperationException("AI client is not configured.");
-        await PlayChunks(ai.CloneSpeech(text, language, requireEnabled: false, ct), intoRoom: false, ct);
+        var speed = AppSettings.SpeakSpeedRate(settings.SpeakSpeed);
+        await PlayChunks(ai.CloneSpeech(text, language, requireEnabled: false, speed: speed, ct: ct), intoRoom: false, ct);
     }
 }

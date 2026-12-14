@@ -5192,4 +5192,44 @@
   <data name="我 · {0}" xml:space="preserve">
     <value>我 · {0}</value>
   </data>
+
+  <data name="语速" xml:space="preserve">
+    <value>语速</value>
+  </data>
+  <data name="很慢" xml:space="preserve">
+    <value>很慢</value>
+  </data>
+  <data name="较慢" xml:space="preserve">
+    <value>较慢</value>
+  </data>
+  <data name="标准" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="较快" xml:space="preserve">
+    <value>较快</value>
+  </data>
+  <data name="很快" xml:space="preserve">
+    <value>很快</value>
+  </data>
+  <data name="播报语速" xml:space="preserve">
+    <value>播报语速</value>
+  </data>
+  <data name="播报语速：{0}" xml:space="preserve">
+    <value>播报语速：{0}</value>
+  </data>
+  <data name="1 档 · 很慢 (0.75x)" xml:space="preserve">
+    <value>1 档 · 很慢 (0.75x)</value>
+  </data>
+  <data name="2 档 · 较慢 (0.88x)" xml:space="preserve">
+    <value>2 档 · 较慢 (0.88x)</value>
+  </data>
+  <data name="3 档 · 标准 (1.0x)" xml:space="preserve">
+    <value>3 档 · 标准 (1.0x)</value>
+  </data>
+  <data name="4 档 · 较快 (1.15x)" xml:space="preserve">
+    <value>4 档 · 较快 (1.15x)</value>
+  </data>
+  <data name="5 档 · 很快 (1.30x)" xml:space="preserve">
+    <value>5 档 · 很快 (1.30x)</value>
+  </data>
 </root>

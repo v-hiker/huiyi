@@ -158,7 +158,7 @@ internal static unsafe partial class MacNative
     internal static partial IntPtr hy_tts_voices_json();
 
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial short* hy_tts_synthesize(string text, string? voiceId, string language, out int frames);
+    internal static partial short* hy_tts_synthesize(string text, string? voiceId, string language, float rate, out int frames);
 
     [LibraryImport(Lib)]
     internal static partial int hy_listen_permission();

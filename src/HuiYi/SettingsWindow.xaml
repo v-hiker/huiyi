@@ -399,6 +399,18 @@
                                 <ComboBox x:Name="VoiceBox" DockPanel.Dock="Right" MinWidth="220" SelectionChanged="Voice_Changed"/>
                                 <TextBlock Text="{local:Loc Key='声音'}" VerticalAlignment="Center"/>
                             </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <Border DockPanel.Dock="Right" Background="#E8EBF2" CornerRadius="5" Padding="2">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="Speed1" Content="{local:Loc Key='很慢'}" GroupName="speakspeed" Style="{StaticResource Seg}" Checked="Changed"/>
+                                        <RadioButton x:Name="Speed2" Content="{local:Loc Key='较慢'}" GroupName="speakspeed" Style="{StaticResource Seg}" Checked="Changed"/>
+                                        <RadioButton x:Name="Speed3" Content="{local:Loc Key='标准'}" GroupName="speakspeed" Style="{StaticResource Seg}" Checked="Changed"/>
+                                        <RadioButton x:Name="Speed4" Content="{local:Loc Key='较快'}" GroupName="speakspeed" Style="{StaticResource Seg}" Checked="Changed"/>
+                                        <RadioButton x:Name="Speed5" Content="{local:Loc Key='很快'}" GroupName="speakspeed" Style="{StaticResource Seg}" Checked="Changed"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="{local:Loc Key='语速'}" VerticalAlignment="Center"/>
+                            </DockPanel>
                             <!-- No Windows voice for the language: offer to add Windows' own voice pack. -->
                             <DockPanel x:Name="VoiceMissing" Style="{StaticResource Row}" Visibility="Collapsed">
                                 <Button x:Name="VoiceInstallBtn" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Click="VoiceInstall_Click"/>

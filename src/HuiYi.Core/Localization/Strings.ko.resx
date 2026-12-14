@@ -5192,4 +5192,44 @@ D:\Apps\HuiYi 등 다른 위치를 선택하세요.</value>
   <data name="我 · {0}" xml:space="preserve">
     <value>나 · {0}</value>
   </data>
+
+  <data name="语速" xml:space="preserve">
+    <value>말하기 속도</value>
+  </data>
+  <data name="很慢" xml:space="preserve">
+    <value>매우 느리게</value>
+  </data>
+  <data name="较慢" xml:space="preserve">
+    <value>느리게</value>
+  </data>
+  <data name="标准" xml:space="preserve">
+    <value>보통</value>
+  </data>
+  <data name="较快" xml:space="preserve">
+    <value>빠르게</value>
+  </data>
+  <data name="很快" xml:space="preserve">
+    <value>매우 빠르게</value>
+  </data>
+  <data name="播报语速" xml:space="preserve">
+    <value>음성 재생 속도</value>
+  </data>
+  <data name="播报语速：{0}" xml:space="preserve">
+    <value>재생 속도: {0}</value>
+  </data>
+  <data name="1 档 · 很慢 (0.75x)" xml:space="preserve">
+    <value>1단계 · 매우 느리게 (0.75x)</value>
+  </data>
+  <data name="2 档 · 较慢 (0.88x)" xml:space="preserve">
+    <value>2단계 · 느리게 (0.88x)</value>
+  </data>
+  <data name="3 档 · 标准 (1.0x)" xml:space="preserve">
+    <value>3단계 · 보통 (1.0x)</value>
+  </data>
+  <data name="4 档 · 较快 (1.15x)" xml:space="preserve">
+    <value>4단계 · 빠르게 (1.15x)</value>
+  </data>
+  <data name="5 档 · 很快 (1.30x)" xml:space="preserve">
+    <value>5단계 · 매우 빠르게 (1.30x)</value>
+  </data>
 </root>

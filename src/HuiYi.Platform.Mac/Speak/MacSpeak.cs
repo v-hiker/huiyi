@@ -160,14 +160,14 @@ public sealed class MacSpeakPlatform : ISpeakPlatform
     public string MissingVoice(string language) =>
         L.F("系统里没有{0}语音，这句没有播报：在「系统设置 › 辅助功能 › 朗读内容 › 系统声音」里添加", Languages.ChineseName(language));
 
-    public Task<byte[]?> Synthesize(string text, string language, string? preferredVoice) => Task.Run(() =>
-        MacVoices.For(language, preferredVoice) is { } voice ? Speak(text, voice) : null);
+    public Task<byte[]?> Synthesize(string text, string language, string? preferredVoice, double speed = 1.0) => Task.Run(() =>
+        MacVoices.For(language, preferredVoice) is { } voice ? Speak(text, voice, (float)Math.Clamp(speed, 0.5, 2.0)) : null);
 
     /// The voice's speech as a 24 kHz WAV (the synthesizer hands its buffers over on the main thread:
     /// never called on it).
-    private static unsafe byte[]? Speak(string text, MacVoice voice)
+    private static unsafe byte[]? Speak(string text, MacVoice voice, float rate)
     {
-        var samples = MacNative.hy_tts_synthesize(text, voice.Id, voice.Language, out var frames);
+        var samples = MacNative.hy_tts_synthesize(text, voice.Id, voice.Language, rate, out var frames);
         if (samples == null) return null;
         try { return Wav.Build(new ReadOnlySpan<byte>(samples, frames * 2), Rate); }
         finally { MacNative.hy_free((IntPtr)samples); }

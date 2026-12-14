@@ -98,6 +98,13 @@ public sealed partial class SettingsWindow
         var tryVoice = Btn(L.T("▶ 试听"), null, () => _ = TryVoice());
         tryVoice.Margin = new Thickness(8, 0, 0, 0);
         voiceRow = Row(L.T("声音"), new StackPanel { Orientation = Orientation.Horizontal, Children = { voiceBox, tryVoice } });
+        var speedLevel = AppSettings.ClampSpeakSpeed(s.SpeakSpeed);
+        var speeds = SegBar(
+            Seg(L.T("很慢"), "speak-speed", speedLevel == 1, () => { if (!loading) { s.SpeakSpeed = 1; Save(); } }),
+            Seg(L.T("较慢"), "speak-speed", speedLevel == 2, () => { if (!loading) { s.SpeakSpeed = 2; Save(); } }),
+            Seg(L.T("标准"), "speak-speed", speedLevel == 3, () => { if (!loading) { s.SpeakSpeed = 3; Save(); } }),
+            Seg(L.T("较快"), "speak-speed", speedLevel == 4, () => { if (!loading) { s.SpeakSpeed = 4; Save(); } }),
+            Seg(L.T("很快"), "speak-speed", speedLevel == 5, () => { if (!loading) { s.SpeakSpeed = 5; Save(); } }));
         voiceMissingText = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap };
         voiceMissing = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Children = { voiceMissingText } };
         voiceHelp = Helper();
@@ -106,7 +113,7 @@ public sealed partial class SettingsWindow
         openVoices.Margin = new Thickness(-6, 2, 0, 0);
         var voices = Panel(Overline(L.T("播报声音")), cloneOn, clonePanel,
             new Border { Height = 1, Background = Palette.Solid(0xEE, 0xF0, 0xF5), Margin = new Thickness(0, 12, 0, 2) },
-            voiceRow, voiceMissing, voiceHelp, openVoices,
+            voiceRow, Row(L.T("语速"), speeds), voiceMissing, voiceHelp, openVoices,
             Switch(L.T("播报时自己的耳机里也放一遍"), s.SpeakMonitor, on => { s.SpeakMonitor = on; Save(); }, 10));
         RenderVoiceClone(reloadFields: true);
         RenderVoices();

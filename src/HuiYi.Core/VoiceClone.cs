@@ -239,6 +239,7 @@ public sealed class VoiceCloneClient
         string voiceId,
         string text,
         string? language = null,
+        double speed = 1.0,
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(voiceId))
@@ -246,15 +247,16 @@ public sealed class VoiceCloneClient
 
         var info = VoiceCloneProvider.Find(provider);
         var resolvedModel = string.IsNullOrWhiteSpace(model) ? info.Models[0] : model.Trim();
+        var clampedSpeed = Math.Round(Math.Clamp(speed, 0.5, 2.0), 2);
 
         return info.Id switch
         {
             VoiceCloneProvider.SiliconFlow => SynthesizeSiliconFlowAsync(
-                apiKey, NormalizeBaseUrl(baseUrl, info.DefaultBaseUrl), resolvedModel, voiceId, text, ct),
+                apiKey, NormalizeBaseUrl(baseUrl, info.DefaultBaseUrl), resolvedModel, voiceId, text, clampedSpeed, ct),
             VoiceCloneProvider.Bailian => SynthesizeBailianAsync(
-                apiKey, ExtractOrigin(baseUrl, info.DefaultBaseUrl), resolvedModel, voiceId, text, language, ct),
+                apiKey, ExtractOrigin(baseUrl, info.DefaultBaseUrl), resolvedModel, voiceId, text, language, clampedSpeed, ct),
             VoiceCloneProvider.MiniMax => SynthesizeMiniMaxAsync(
-                apiKey, NormalizeBaseUrl(baseUrl, info.DefaultBaseUrl), resolvedModel, voiceId, text, ct),
+                apiKey, NormalizeBaseUrl(baseUrl, info.DefaultBaseUrl), resolvedModel, voiceId, text, clampedSpeed, ct),
             _ => throw new NotSupportedException($"Unsupported voice clone provider: {provider}"),
         };
     }
@@ -361,6 +363,7 @@ public sealed class VoiceCloneClient
         string model,
         string voiceId,
         string text,
+        double speed,
         [EnumeratorCancellation] CancellationToken ct)
     {
         var body = new JsonObject
@@ -372,6 +375,7 @@ public sealed class VoiceCloneClient
             ["sample_rate"] = 24000,
             ["stream"] = true,
         };
+        if (Math.Abs(speed - 1.0) > 0.01) body["speed"] = speed;
 
         using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/audio/speech");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
@@ -575,11 +579,12 @@ public sealed class VoiceCloneClient
         string voiceId,
         string text,
         string? language,
+        double speed,
         [EnumeratorCancellation] CancellationToken ct)
     {
         if (VoiceCloneProvider.IsBailianMiniMaxModel(model))
         {
-            await foreach (var chunk in SynthesizeBailianMiniMaxAsync(apiKey, origin, model, voiceId, text, ct))
+            await foreach (var chunk in SynthesizeBailianMiniMaxAsync(apiKey, origin, model, voiceId, text, speed, ct))
                 yield return chunk;
             yield break;
         }
@@ -698,6 +703,7 @@ public sealed class VoiceCloneClient
         string model,
         string voiceId,
         string text,
+        double speed,
         [EnumeratorCancellation] CancellationToken ct)
     {
         var body = new JsonObject
@@ -709,7 +715,7 @@ public sealed class VoiceCloneClient
                 ["voice_setting"] = new JsonObject
                 {
                     ["voice_id"] = voiceId,
-                    ["speed"] = 1.0,
+                    ["speed"] = speed,
                     ["vol"] = 1.0,
                     ["pitch"] = 0,
                 },
@@ -945,6 +951,7 @@ public sealed class VoiceCloneClient
         string model,
         string voiceId,
         string text,
+        double speed,
         [EnumeratorCancellation] CancellationToken ct)
     {
         var body = new JsonObject
@@ -955,7 +962,7 @@ public sealed class VoiceCloneClient
             ["voice_setting"] = new JsonObject
             {
                 ["voice_id"] = voiceId,
-                ["speed"] = 1.0,
+                ["speed"] = speed,
                 ["vol"] = 1.0,
                 ["pitch"] = 0,
             },

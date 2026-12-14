@@ -102,13 +102,14 @@ public sealed class FaceToFaceActivity : AppCompatActivity
     private readonly List<Turn> turns = [];
     private bool splitMode;
     private bool held;
+    private bool warmingUp;
     private bool turnIsMine;
     private AnimatorSet? pulseAnim;
     private View? pulsedHalo;
 
     // Shared header & banner
     private View? topBar;
-    private TextView? titleText, splitToggleText, modelHint;
+    private TextView? titleText, speedBtn, splitToggleText, modelHint;
     private ImageView? splitToggleIcon;
     private ImageButton? backBtn, clearBtn;
     private View? splitToggle, modelHintCard;
@@ -156,9 +157,26 @@ public sealed class FaceToFaceActivity : AppCompatActivity
         ApplyStaticVisuals();
         ApplyMode();
         RenderLanguages();
+        RenderSpeed();
         RenderEmptyAndClear();
         RenderSplitPanels();
         RenderStatus();
+        _ = WarmUpEnginesAsync();
+    }
+
+    /// Pre-loads on-device ASR and initializes Android TextToSpeech on page entry so the first press has zero cold-start delay.
+    private async Task WarmUpEnginesAsync()
+    {
+        if (Model.Speak != null || !Model.ModelsReady || IsFinishing || IsDestroyed) return;
+        warmingUp = true;
+        RenderStatus();
+        try { await Model.EnsureEnginesAsync(); }
+        catch { }
+        finally
+        {
+            warmingUp = false;
+            if (!IsFinishing && !IsDestroyed) RenderStatus();
+        }
     }
 
     protected override void OnStart()
@@ -215,6 +233,7 @@ public sealed class FaceToFaceActivity : AppCompatActivity
         topBar = FindViewById(Resource.Id.f2fTopBar);
         backBtn = FindViewById<ImageButton>(Resource.Id.f2fBackBtn);
         titleText = FindViewById<TextView>(Resource.Id.f2fTitle);
+        speedBtn = FindViewById<TextView>(Resource.Id.f2fSpeedBtn);
         splitToggle = FindViewById(Resource.Id.f2fSplitToggle);
         splitToggleIcon = FindViewById<ImageView>(Resource.Id.f2fSplitToggleIcon);
         splitToggleText = FindViewById<TextView>(Resource.Id.f2fSplitToggleText);
@@ -300,6 +319,7 @@ public sealed class FaceToFaceActivity : AppCompatActivity
     private void WireEvents()
     {
         backBtn!.Click += (_, _) => Finish();
+        speedBtn!.Click += (_, _) => PickSpeed();
         clearBtn!.Click += (_, _) => ClearConversation();
         splitToggle!.Click += (_, _) => ToggleSplitMode();
 
@@ -412,6 +432,46 @@ public sealed class FaceToFaceActivity : AppCompatActivity
         modelHintCard!.Visibility = hears ? ViewStates.Gone : ViewStates.Visible;
 
         RenderSplitPanels();
+    }
+
+    private void RenderSpeed()
+    {
+        if (speedBtn == null) return;
+        var level = AppSettings.ClampSpeakSpeed(Model.Settings.SpeakSpeed);
+        var rate = AppSettings.SpeakSpeedRate(level);
+        speedBtn.Text = $"{rate:0.##}x";
+        speedBtn.ContentDescription = L.F("播报语速：{0}", $"{rate:0.##}x");
+        speedBtn.Background = level == 3
+            ? Round(Color.White, Dp(18), Dp(1), ColorLine)
+            : Round(ColorPrimarySoft, Dp(18));
+        speedBtn.SetTextColor(new Color(level == 3 ? ColorMuted : ColorPrimary));
+    }
+
+    private void PickSpeed()
+    {
+        var current = AppSettings.ClampSpeakSpeed(Model.Settings.SpeakSpeed);
+        string[] labels =
+        [
+            L.T("1 档 · 很慢 (0.75x)"),
+            L.T("2 档 · 较慢 (0.88x)"),
+            L.T("3 档 · 标准 (1.0x)"),
+            L.T("4 档 · 较快 (1.15x)"),
+            L.T("5 档 · 很快 (1.30x)"),
+        ];
+        new AlertDialog.Builder(this)
+            .SetTitle(L.T("播报语速"))!
+            .SetSingleChoiceItems(labels, current - 1, (sender, e) =>
+            {
+                if (e.Which >= 0 && e.Which < 5)
+                {
+                    Model.Settings.SpeakSpeed = e.Which + 1;
+                    Model.Settings.Save();
+                    RenderSpeed();
+                }
+                (sender as IDialogInterface)?.Dismiss();
+            })!
+            .SetNegativeButton(L.T("取消"), (_, _) => { })!
+            .Show();
     }
 
     private void PickTheirLanguage()
@@ -589,6 +649,10 @@ public sealed class FaceToFaceActivity : AppCompatActivity
                 if (held)
                 {
                     SetStatusDisplay(turnIsMine ? ColorPrimary : ColorGreen, L.T("正在准备…"), emphasize: true);
+                }
+                else if (warmingUp)
+                {
+                    SetStatusDisplay(ColorPrimary, L.T("正在准备识别模型…"), emphasize: true);
                 }
                 else
                 {

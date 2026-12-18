@@ -1,3 +1,4 @@
+using NAudio.CoreAudioApi;
 using NAudio.MediaFoundation;
 using NAudio.Wave;
 
@@ -15,6 +16,7 @@ public static class WindowsAudioArchive
     {
         Directory.CreateDirectory(sessionFolder);
         var tempWav = Path.Combine(sessionFolder, "audio.tmp.wav");
+        var tempM4a = Path.Combine(sessionFolder, "audio.tmp.m4a");
         try
         {
             if (!AudioArchive.MixWavsToMonoPcm16(wavPaths, tempWav)) return null;
@@ -22,16 +24,21 @@ public static class WindowsAudioArchive
             try
             {
                 EnsureMediaFoundation();
-                using var reader = new WaveFileReader(tempWav);
-                // 48 kbps mono AAC gives crystal-clear voice quality at ~21 MB/hour.
-                MediaFoundationEncoder.EncodeToAac(reader, m4aPath, desiredBitRate: 48_000);
-                if (File.Exists(m4aPath) && new FileInfo(m4aPath).Length > 128)
+                using (var reader = new WaveFileReader(tempWav))
+                {
+                    // 48 kbps mono AAC gives crystal-clear voice quality at ~21 MB/hour.
+                    MediaFoundationEncoder.EncodeToAac(reader, tempM4a, desiredBitRate: 48_000);
+                }
+                if (File.Exists(tempM4a) && new FileInfo(tempM4a).Length > 128)
+                {
+                    File.Move(tempM4a, m4aPath, overwrite: true);
                     return m4aPath;
+                }
             }
             catch (Exception ex)
             {
                 Log.Debug($"audio: AAC encode unavailable ({ex.GetType().Name}), keeping WAV fallback");
-                try { if (File.Exists(m4aPath)) File.Delete(m4aPath); } catch { }
+                try { if (File.Exists(tempM4a)) File.Delete(tempM4a); } catch { }
             }
 
             var wavOut = Path.Combine(sessionFolder, "audio.wav");
@@ -41,6 +48,7 @@ public static class WindowsAudioArchive
         finally
         {
             try { if (File.Exists(tempWav)) File.Delete(tempWav); } catch { }
+            try { if (File.Exists(tempM4a)) File.Delete(tempM4a); } catch { }
         }
     }
 
@@ -205,88 +213,267 @@ public static class WindowsAudioArchive
 }
 
 /// Lightweight seekable local audio player backed by NAudio (supports .m4a and .wav).
+/// Binds the OS playback device lazily on Play() and releases it on Pause()/Unload() so Bluetooth
+/// headset mode changes and default-device switches never leave a silent or dead audio handle.
 public sealed class LocalAudioPlayer : IDisposable
 {
-    private WaveOutEvent? output;
+    private const string LoadErrorText = "无法加载本场本地录音，请稍后重试。";
+    private const string PlayErrorText = "无法播放本场录音，请检查系统播放设备后重试。";
+
+    private readonly object gate = new();
+    private IWavePlayer? output;
     private AudioFileReader? reader;
     private string? loadedPath;
 
     public event Action? StateChanged;
 
-    public string? LoadedPath => loadedPath;
-    public bool IsLoaded => reader != null;
-    public bool IsPlaying => output?.PlaybackState == PlaybackState.Playing;
-    public double PositionSeconds => reader?.CurrentTime.TotalSeconds ?? 0;
-    public double DurationSeconds => reader?.TotalTime.TotalSeconds ?? 0;
+    public string? LastError { get; private set; }
+    public void ClearError() { lock (gate) LastError = null; }
+
+    public string? LoadedPath { get { lock (gate) return loadedPath; } }
+    public bool IsLoaded { get { lock (gate) return reader != null; } }
+    public bool IsPlaying { get { lock (gate) return output?.PlaybackState == PlaybackState.Playing; } }
+    public double PositionSeconds { get { lock (gate) return reader?.CurrentTime.TotalSeconds ?? 0; } }
+    public double DurationSeconds { get { lock (gate) return reader?.TotalTime.TotalSeconds ?? 0; } }
 
     public bool Load(string path)
     {
-        if (string.Equals(loadedPath, path, StringComparison.OrdinalIgnoreCase) && reader != null)
-            return true;
-        Unload();
+        IWavePlayer? oldOutput = null;
+        AudioFileReader? oldReader = null;
+        lock (gate)
+        {
+            if (string.Equals(loadedPath, path, StringComparison.OrdinalIgnoreCase) && reader != null)
+                return true;
+            oldOutput = DetachOutputLocked();
+            oldReader = reader;
+            reader = null;
+            loadedPath = null;
+            LastError = null;
+        }
+        DisposePlayer(oldOutput);
+        try { oldReader?.Dispose(); } catch { }
+
         if (!File.Exists(path)) return false;
         try
         {
-            reader = new AudioFileReader(path);
-            output = new WaveOutEvent();
-            output.PlaybackStopped += (_, _) => StateChanged?.Invoke();
-            output.Init(reader);
-            loadedPath = path;
+            var opened = new AudioFileReader(path);
+            lock (gate)
+            {
+                reader = opened;
+                loadedPath = path;
+                LastError = null;
+            }
             StateChanged?.Invoke();
             return true;
         }
         catch (Exception ex)
         {
             Log.Debug($"audio: load failed ({ex.GetType().Name})");
-            Unload();
+            lock (gate) LastError = LoadErrorText;
             return false;
         }
     }
 
-    public void PlayFrom(string path, double seconds)
+    public bool PlayFrom(string path, double seconds)
     {
-        if (!Load(path)) return;
+        if (!Load(path)) return false;
         Seek(seconds);
-        Play();
+        return Play();
     }
 
     public void Seek(double seconds)
     {
-        if (reader == null) return;
-        var clamped = Math.Clamp(seconds, 0, Math.Max(0, reader.TotalTime.TotalSeconds - 0.05));
-        reader.CurrentTime = TimeSpan.FromSeconds(clamped);
+        IWavePlayer? staleOutput = null;
+        lock (gate)
+        {
+            if (reader == null) return;
+            var clamped = Math.Clamp(seconds, 0, Math.Max(0, reader.TotalTime.TotalSeconds - 0.05));
+            try
+            {
+                reader.CurrentTime = TimeSpan.FromSeconds(clamped);
+            }
+            catch (Exception ex) when (loadedPath != null)
+            {
+                Log.Debug($"audio: seek reopen ({ex.GetType().Name})");
+                staleOutput = DetachOutputLocked();
+                try { reader.Dispose(); } catch { }
+                try
+                {
+                    reader = new AudioFileReader(loadedPath);
+                    var nextClamped = Math.Clamp(seconds, 0, Math.Max(0, reader.TotalTime.TotalSeconds - 0.05));
+                    reader.CurrentTime = TimeSpan.FromSeconds(nextClamped);
+                }
+                catch (Exception reopenEx)
+                {
+                    Log.Debug($"audio: seek failed ({reopenEx.GetType().Name})");
+                    reader = null;
+                    LastError = LoadErrorText;
+                }
+            }
+        }
+        DisposePlayer(staleOutput);
     }
 
-    public void Play()
+    public bool Play()
     {
-        if (output == null || reader == null) return;
-        if (reader.CurrentTime >= reader.TotalTime - TimeSpan.FromMilliseconds(150))
-            reader.CurrentTime = TimeSpan.Zero;
-        output.Play();
+        IWavePlayer? oldOutput = null;
+        var started = false;
+        lock (gate)
+        {
+            if (reader == null && loadedPath != null && File.Exists(loadedPath))
+            {
+                try { reader = new AudioFileReader(loadedPath); }
+                catch (Exception ex) { Log.Debug($"audio: reopen failed ({ex.GetType().Name})"); }
+            }
+            if (reader == null)
+            {
+                LastError = LoadErrorText;
+                return false;
+            }
+            if (output?.PlaybackState == PlaybackState.Playing)
+                return true;
+
+            if (reader.CurrentTime >= reader.TotalTime - TimeSpan.FromMilliseconds(150))
+                reader.CurrentTime = TimeSpan.Zero;
+
+            LastError = null;
+            oldOutput = DetachOutputLocked();
+
+            started = TryStartOutputLocked(reader);
+            if (!started && loadedPath != null)
+            {
+                var pos = reader.CurrentTime;
+                try { reader.Dispose(); } catch { }
+                reader = null;
+                try
+                {
+                    reader = new AudioFileReader(loadedPath);
+                    var clamped = Math.Clamp(pos.TotalSeconds, 0, Math.Max(0, reader.TotalTime.TotalSeconds - 0.05));
+                    reader.CurrentTime = TimeSpan.FromSeconds(clamped);
+                    started = TryStartOutputLocked(reader);
+                }
+                catch (Exception ex)
+                {
+                    Log.Debug($"audio: play recovery failed ({ex.GetType().Name})");
+                    reader = null;
+                }
+            }
+
+            if (!started)
+                LastError = PlayErrorText;
+        }
+        DisposePlayer(oldOutput);
         StateChanged?.Invoke();
+        return started;
     }
 
     public void Pause()
     {
-        output?.Pause();
+        IWavePlayer? oldOutput;
+        lock (gate)
+        {
+            oldOutput = DetachOutputLocked();
+        }
+        DisposePlayer(oldOutput);
         StateChanged?.Invoke();
     }
 
-    public void Toggle()
+    public bool Toggle()
     {
-        if (IsPlaying) Pause();
-        else Play();
+        if (IsPlaying)
+        {
+            Pause();
+            return true;
+        }
+        return Play();
     }
 
     public void Unload()
     {
-        loadedPath = null;
-        try { output?.Stop(); } catch { }
-        try { output?.Dispose(); } catch { }
-        try { reader?.Dispose(); } catch { }
-        output = null;
-        reader = null;
+        IWavePlayer? oldOutput;
+        AudioFileReader? oldReader;
+        lock (gate)
+        {
+            loadedPath = null;
+            LastError = null;
+            oldOutput = DetachOutputLocked();
+            oldReader = reader;
+            reader = null;
+        }
+        DisposePlayer(oldOutput);
+        try { oldReader?.Dispose(); } catch { }
     }
 
     public void Dispose() => Unload();
+
+    private IWavePlayer? DetachOutputLocked()
+    {
+        var old = output;
+        output = null;
+        return old;
+    }
+
+    private bool TryStartOutputLocked(AudioFileReader target)
+    {
+        // Prefer WASAPI Shared so Windows handles Bluetooth / default playback device routing and resampling cleanly.
+        WasapiOut? wasapi = null;
+        try
+        {
+            wasapi = new WasapiOut(AudioClientShareMode.Shared, useEventSync: true, latency: 100);
+            wasapi.PlaybackStopped += OnPlaybackStopped;
+            wasapi.Init(target);
+            output = wasapi;
+            wasapi.Play();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"audio: WASAPI playback fallback ({ex.GetType().Name})");
+            output = null;
+            try { wasapi?.Dispose(); } catch { }
+        }
+
+        WaveOutEvent? waveOut = null;
+        try
+        {
+            waveOut = new WaveOutEvent();
+            waveOut.PlaybackStopped += OnPlaybackStopped;
+            waveOut.Init(target);
+            output = waveOut;
+            waveOut.Play();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"audio: WaveOut playback failed ({ex.GetType().Name})");
+            output = null;
+            try { waveOut?.Dispose(); } catch { }
+            return false;
+        }
+    }
+
+    private void OnPlaybackStopped(object? sender, StoppedEventArgs e)
+    {
+        IWavePlayer? stopped;
+        lock (gate)
+        {
+            if (!ReferenceEquals(sender, output)) return;
+            stopped = output;
+            output = null;
+            if (e.Exception != null)
+            {
+                LastError = PlayErrorText;
+                Log.Debug($"audio: playback stopped ({e.Exception.GetType().Name})");
+            }
+        }
+        try { stopped?.Dispose(); } catch { }
+        StateChanged?.Invoke();
+    }
+
+    private static void DisposePlayer(IWavePlayer? player)
+    {
+        if (player == null) return;
+        try { player.Stop(); } catch { }
+        try { player.Dispose(); } catch { }
+    }
 }

@@ -5610,4 +5610,10 @@
   <data name="录音文件正被其他程序占用，请关闭后重试。" xml:space="preserve">
     <value>錄音檔案正被其他程式佔用，請關閉後重試。</value>
   </data>
+  <data name="无法加载本场本地录音，请稍后重试。" xml:space="preserve">
+    <value>無法載入本場本地錄音，請稍後重試。</value>
+  </data>
+  <data name="无法播放本场录音，请检查系统播放设备后重试。" xml:space="preserve">
+    <value>無法播放本場錄音，請檢查系統播放裝置後重試。</value>
+  </data>
 </root>

@@ -5610,4 +5610,10 @@ D:\Apps\HuiYi 등 다른 위치를 선택하세요.</value>
   <data name="录音文件正被其他程序占用，请关闭后重试。" xml:space="preserve">
     <value>녹음 파일이 다른 프로그램에서 사용 중입니다. 닫은 후 다시 시도하세요.</value>
   </data>
+  <data name="无法加载本场本地录音，请稍后重试。" xml:space="preserve">
+    <value>로컬 녹음을 불러오지 못했습니다. 잠시 후 다시 시도하세요.</value>
+  </data>
+  <data name="无法播放本场录音，请检查系统播放设备后重试。" xml:space="preserve">
+    <value>녹음을 재생할 수 없습니다. 시스템 재생 장치를 확인한 뒤 다시 시도하세요.</value>
+  </data>
 </root>

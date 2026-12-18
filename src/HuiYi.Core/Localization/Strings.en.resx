@@ -5610,4 +5610,10 @@ Merge misheard forms and keep the target translations and note if they conflict.
   <data name="录音文件正被其他程序占用，请关闭后重试。" xml:space="preserve">
     <value>Recording file is in use by another app. Close it and try again.</value>
   </data>
+  <data name="无法加载本场本地录音，请稍后重试。" xml:space="preserve">
+    <value>Couldn't load the local recording. Please try again.</value>
+  </data>
+  <data name="无法播放本场录音，请检查系统播放设备后重试。" xml:space="preserve">
+    <value>Couldn't play the recording. Check your audio output device and try again.</value>
+  </data>
 </root>

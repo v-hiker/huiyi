@@ -1321,13 +1321,26 @@ public partial class MainWindow : Window
         AudioFileMissing.Visibility = path == null && selected != model.Store.LiveId ? Visibility.Visible : Visibility.Collapsed;
         if (path != null)
         {
-            audioPlayer.Load(path);
-            RefreshAudioBar();
+            if (audioPlayer.Load(path))
+            {
+                RefreshAudioBar();
+            }
+            else
+            {
+                AudioPlayBtn.Content = "▶";
+                AudioClockText.Text = "00:00 / 00:00";
+                AudioSlider.Value = 0;
+            }
         }
     }
 
     private void RefreshAudioBar()
     {
+        if (audioPlayer.LastError is { } audioErr)
+        {
+            audioPlayer.ClearError();
+            model.Say(L.T(audioErr));
+        }
         if (currentAudioPath == null || !audioPlayer.IsLoaded)
         {
             audioTimer.Stop();
@@ -1364,15 +1377,32 @@ public partial class MainWindow : Window
             model.Say(L.T("本场会议未保留本地录音，可在「设置 › 会议」开启录音回听"));
             return;
         }
-        audioPlayer.PlayFrom(path, Math.Max(0, t - 0.3));
+        if (!audioPlayer.PlayFrom(path, Math.Max(0, t - 0.3)))
+        {
+            var err = audioPlayer.LastError;
+            audioPlayer.ClearError();
+            model.Say(L.T(err ?? "无法播放本场录音，请检查系统播放设备后重试。"));
+        }
         RefreshAudioBar();
     }
 
     private void AudioPlay_Click(object sender, RoutedEventArgs e)
     {
         if (currentAudioPath == null) return;
-        if (!audioPlayer.IsLoaded) audioPlayer.Load(currentAudioPath);
-        audioPlayer.Toggle();
+        if (!audioPlayer.IsLoaded && !audioPlayer.Load(currentAudioPath))
+        {
+            var loadErr = audioPlayer.LastError;
+            audioPlayer.ClearError();
+            model.Say(L.T(loadErr ?? "无法加载本场本地录音，请稍后重试。"));
+            RefreshAudioBar();
+            return;
+        }
+        if (!audioPlayer.Toggle())
+        {
+            var playErr = audioPlayer.LastError;
+            audioPlayer.ClearError();
+            model.Say(L.T(playErr ?? "无法播放本场录音，请检查系统播放设备后重试。"));
+        }
         RefreshAudioBar();
     }
 

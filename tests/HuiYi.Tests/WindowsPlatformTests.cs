@@ -177,4 +177,43 @@ public sealed class WindowsPlatformTests : IDisposable
         Assert.Equal(wavDirect, wavRes.AudioPath);
         Assert.Equal(44 + 24000 * 2, new FileInfo(wavDirect).Length);
     }
+
+    [Fact]
+    public void LocalAudioPlayer_LoadsSeeksPausesAndResumesCleanly()
+    {
+        var sessionDir = Path.Combine(tempDir, "session-player");
+        Directory.CreateDirectory(sessionDir);
+        var wavSrc = Path.Combine(tempDir, "src-2s.wav");
+        using (var w = new Pcm16WavWriter(wavSrc, 16000))
+        {
+            w.Write(Enumerable.Range(0, 16000 * 2).Select(i => MathF.Sin(i * 0.04f) * 0.2f).ToArray());
+        }
+
+        var archived = WindowsAudioArchive.CompressToLocalArchive(sessionDir, [wavSrc]);
+        Assert.NotNull(archived);
+        Assert.EndsWith(".m4a", archived!, StringComparison.OrdinalIgnoreCase);
+        Assert.False(File.Exists(Path.Combine(sessionDir, "audio.tmp.m4a")));
+
+        using var player = new LocalAudioPlayer();
+        Assert.True(player.Load(archived!));
+        Assert.True(player.IsLoaded);
+        Assert.False(player.IsPlaying);
+        Assert.True(player.DurationSeconds > 1.5);
+
+        player.Seek(0.8);
+        Assert.InRange(player.PositionSeconds, 0.7, 0.95);
+
+        Assert.True(player.Play(), player.LastError);
+        Assert.True(player.IsPlaying);
+        Thread.Sleep(250);
+        Assert.True(player.PositionSeconds > 0.85);
+
+        player.Pause();
+        Assert.False(player.IsPlaying);
+
+        Assert.True(player.PlayFrom(archived!, 0.2), player.LastError);
+        Assert.True(player.IsPlaying);
+        Thread.Sleep(250);
+        Assert.True(player.PositionSeconds > 0.25);
+    }
 }

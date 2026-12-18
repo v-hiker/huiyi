@@ -433,7 +433,7 @@
                                             VerticalAlignment="Center" Click="AudioPlay_Click" ToolTip="{local:Loc Key='播放 / 暂停本场录音'}"/>
                                     <TextBlock x:Name="AudioClockText" Grid.Column="1" Text="00:00 / 00:00" FontSize="12" Foreground="{DynamicResource Muted}"
                                                VerticalAlignment="Center" Margin="12,0,12,0"/>
-                                    <Slider x:Name="AudioSlider" Grid.Column="2" Minimum="0" Maximum="100" VerticalAlignment="Center"
+                                    <Slider x:Name="AudioSlider" Grid.Column="2" Minimum="0" Maximum="100" VerticalAlignment="Center" IsMoveToPointEnabled="True"
                                             PreviewMouseLeftButtonDown="AudioSlider_Down" PreviewMouseLeftButtonUp="AudioSlider_Up" ValueChanged="AudioSlider_ValueChanged"/>
                                     <Button x:Name="AudioTrimBtn" Grid.Column="3" Content="{local:Loc Key='截断后续…'}" Style="{StaticResource GhostBtn}" FontSize="11.5" Padding="8,3"
                                             Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Click="AudioTrimAfter_Click"

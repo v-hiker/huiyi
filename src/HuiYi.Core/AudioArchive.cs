@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 namespace HuiYi;
 
 /// Local-only meeting audio archival helpers (mixes dual-channel recordings, resolves audio files,
@@ -118,15 +120,108 @@ public static class AudioArchive
         return pruned;
     }
 
-    private static int ReadFull(Stream s, byte[] buffer)
+    /// Trims a WAV file cleanly at `cutoffSeconds` (walking RIFF chunks) and writes a canonical PCM WAV.
+    public static bool TrimWavAfter(string inputWavPath, string outputWavPath, double cutoffSeconds)
+    {
+        if (string.IsNullOrWhiteSpace(inputWavPath) || !File.Exists(inputWavPath) || cutoffSeconds <= 0)
+            return false;
+
+        using var input = new FileStream(inputWavPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (input.Length < 44) return false;
+
+        Span<byte> header = stackalloc byte[12];
+        if (ReadFull(input, header) != 12) return false;
+        if (!header[0..4].SequenceEqual("RIFF"u8) || !header[8..12].SequenceEqual("WAVE"u8))
+            return false;
+
+        byte[]? fmtChunk = null;
+        long dataOffset = -1;
+        long dataSize = 0;
+        Span<byte> chunkHeader = stackalloc byte[8];
+        while (input.Position + 8 <= input.Length)
+        {
+            if (ReadFull(input, chunkHeader) != 8) break;
+            var chunkSize = (long)BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader[4..8]);
+            var payloadPos = input.Position;
+            if (payloadPos + chunkSize > input.Length)
+                chunkSize = Math.Max(0, input.Length - payloadPos);
+
+            if (chunkHeader[0..4].SequenceEqual("fmt "u8) && chunkSize >= 16)
+            {
+                fmtChunk = new byte[chunkSize];
+                if (ReadFull(input, fmtChunk) != fmtChunk.Length) return false;
+            }
+            else if (chunkHeader[0..4].SequenceEqual("data"u8))
+            {
+                dataOffset = payloadPos;
+                dataSize = chunkSize;
+                break;
+            }
+
+            var padded = chunkSize + (chunkSize & 1);
+            var nextPos = payloadPos + padded;
+            if (nextPos > input.Length) break;
+            input.Position = nextPos;
+        }
+
+        if (fmtChunk == null || fmtChunk.Length < 16 || dataOffset < 0 || dataSize <= 0)
+            return false;
+
+        var byteRate = BinaryPrimitives.ReadUInt32LittleEndian(fmtChunk.AsSpan(8, 4));
+        var blockAlign = BinaryPrimitives.ReadUInt16LittleEndian(fmtChunk.AsSpan(12, 2));
+        if (byteRate == 0 || blockAlign == 0) return false;
+
+        var maxDataBytes = (long)Math.Floor(cutoffSeconds * byteRate);
+        maxDataBytes -= maxDataBytes % blockAlign;
+        maxDataBytes = Math.Clamp(maxDataBytes, 0, dataSize);
+        if (maxDataBytes <= 0) return false;
+
+        var dir = Path.GetDirectoryName(outputWavPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+        using var output = new FileStream(outputWavPath, FileMode.Create, FileAccess.Write, FileShare.None);
+        Span<byte> riffHeader = stackalloc byte[12];
+        "RIFF"u8.CopyTo(riffHeader[0..4]);
+        var riffPayloadSize = checked((uint)(4 + 8 + fmtChunk.Length + 8 + maxDataBytes));
+        BinaryPrimitives.WriteUInt32LittleEndian(riffHeader[4..8], riffPayloadSize);
+        "WAVE"u8.CopyTo(riffHeader[8..12]);
+        output.Write(riffHeader);
+
+        Span<byte> subHeader = stackalloc byte[8];
+        "fmt "u8.CopyTo(subHeader[0..4]);
+        BinaryPrimitives.WriteUInt32LittleEndian(subHeader[4..8], (uint)fmtChunk.Length);
+        output.Write(subHeader);
+        output.Write(fmtChunk);
+
+        "data"u8.CopyTo(subHeader[0..4]);
+        BinaryPrimitives.WriteUInt32LittleEndian(subHeader[4..8], (uint)maxDataBytes);
+        output.Write(subHeader);
+
+        input.Position = dataOffset;
+        var buf = new byte[64 * 1024];
+        var remaining = maxDataBytes;
+        while (remaining > 0)
+        {
+            var toRead = (int)Math.Min(buf.Length, remaining);
+            var n = input.Read(buf, 0, toRead);
+            if (n <= 0) break;
+            output.Write(buf, 0, n);
+            remaining -= n;
+        }
+        return true;
+    }
+
+    private static int ReadFull(Stream s, Span<byte> buffer)
     {
         var total = 0;
         while (total < buffer.Length)
         {
-            var n = s.Read(buffer, total, buffer.Length - total);
+            var n = s.Read(buffer[total..]);
             if (n <= 0) break;
             total += n;
         }
         return total;
     }
+
+    private static int ReadFull(Stream s, byte[] buffer) => ReadFull(s, buffer.AsSpan());
 }

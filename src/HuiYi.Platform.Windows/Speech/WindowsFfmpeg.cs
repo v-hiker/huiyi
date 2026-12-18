@@ -174,6 +174,46 @@ internal sealed class WindowsFfmpeg(string cache, HttpClient http, WindowsFfmpeg
         public void Dispose() => lockedFile.Dispose();
     }
 
+    internal async Task<VerifiedExecutable?> TryOpenExistingAsync(CancellationToken token)
+    {
+        var executable = Path.Combine(cache, "ffmpeg.exe");
+        if (!File.Exists(executable)) return null;
+        return await OpenVerifiedExecutable(executable, token).ConfigureAwait(false);
+    }
+
+    internal static async Task<bool> TrimCopyAsync(VerifiedExecutable executable, string input, string output, double cutoffSeconds, CancellationToken token)
+    {
+        executable.CheckOpen();
+        token.ThrowIfCancellationRequested();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(60));
+        var start = new ProcessStartInfo(executable.LaunchPath)
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true,
+        };
+        var duration = Math.Max(0.05, cutoffSeconds).ToString("F3", System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var arg in new[] { "-nostdin", "-y", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file",
+            "-i", Path.GetFullPath(input), "-t", duration, "-map", "0:a:0", "-vn", "-c:a", "copy", "-movflags", "+faststart", Path.GetFullPath(output) })
+            start.ArgumentList.Add(arg);
+        using var process = Process.Start(start);
+        if (process == null) return false;
+        // Do not keep stderr: it can contain the user's file name.
+        var drain = process.StandardError.BaseStream.CopyToAsync(Stream.Null);
+        try { await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) { }
+            catch (Win32Exception) { }
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            return false;
+        }
+        finally { await drain.ConfigureAwait(false); }
+        token.ThrowIfCancellationRequested();
+        return process.ExitCode == 0;
+    }
+
     internal static async Task ExtractAsync(VerifiedExecutable executable, string input, string output, CancellationToken token)
     {
         executable.CheckOpen();

@@ -135,4 +135,46 @@ public sealed class WindowsPlatformTests : IDisposable
         Assert.Null(error);
         Assert.True(totalSamples >= Recognizer.SampleRate / 5);
     }
+
+    [Fact]
+    public void TrimAfter_TrimsM4aAndWavAndDeletesWhenCutoffZero()
+    {
+        var sessionDir = Path.Combine(tempDir, "session-trim");
+        Directory.CreateDirectory(sessionDir);
+        var wavSrc = Path.Combine(tempDir, "src-3s.wav");
+        using (var w = new Pcm16WavWriter(wavSrc, 16000))
+        {
+            w.Write(Enumerable.Range(0, 16000 * 3).Select(i => MathF.Sin(i * 0.04f) * 0.25f).ToArray());
+        }
+
+        var archived = WindowsAudioArchive.CompressToLocalArchive(sessionDir, [wavSrc]);
+        Assert.NotNull(archived);
+        Assert.EndsWith(".m4a", archived!, StringComparison.OrdinalIgnoreCase);
+
+        var res = WindowsAudioArchive.TrimAfter(sessionDir, 1.2);
+        Assert.True(res.Success, res.ErrorMessage);
+        Assert.False(res.RemovedAll);
+        Assert.NotNull(res.AudioPath);
+        Assert.True(File.Exists(res.AudioPath));
+
+        using (var player = new LocalAudioPlayer())
+        {
+            Assert.True(player.Load(res.AudioPath!));
+            Assert.InRange(player.DurationSeconds, 0.6, 2.0);
+        }
+
+        var delRes = WindowsAudioArchive.TrimAfter(sessionDir, 0.05);
+        Assert.True(delRes.Success);
+        Assert.True(delRes.RemovedAll);
+        Assert.Null(delRes.AudioPath);
+        Assert.Null(AudioArchive.FindAudioFile(sessionDir));
+
+        var wavDirect = Path.Combine(sessionDir, "audio.wav");
+        File.Copy(wavSrc, wavDirect, overwrite: true);
+        var wavRes = WindowsAudioArchive.TrimAfter(sessionDir, 1.5);
+        Assert.True(wavRes.Success, wavRes.ErrorMessage);
+        Assert.False(wavRes.RemovedAll);
+        Assert.Equal(wavDirect, wavRes.AudioPath);
+        Assert.Equal(44 + 24000 * 2, new FileInfo(wavDirect).Length);
+    }
 }

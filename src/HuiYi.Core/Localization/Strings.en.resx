@@ -5487,4 +5487,127 @@ Merge misheard forms and keep the target translations and note if they conflict.
   <data name="生成整理稿时发生异常，请重试" xml:space="preserve">
     <value>Something went wrong creating the clean copy. Please retry.</value>
   </data>
+  <data name="已选 {0} 句" xml:space="preserve">
+    <value>{0} selected</value>
+  </data>
+  <data name="取消全选" xml:space="preserve">
+    <value>Deselect all</value>
+  </data>
+  <data name="删除所选 ({0})" xml:space="preserve">
+    <value>Delete ({0})</value>
+  </data>
+  <data name="删除所选" xml:space="preserve">
+    <value>Delete selected</value>
+  </data>
+  <data name="删除选中的 {0} 句？" xml:space="preserve">
+    <value>Delete {0} selected lines?</value>
+  </data>
+  <data name="这些逐字稿将从本场会议中删除，删除后无法恢复。" xml:space="preserve">
+    <value>These transcript lines will be permanently removed from this meeting.</value>
+  </data>
+  <data name="已删除 {0} 句逐字稿" xml:space="preserve">
+    <value>Deleted {0} transcript lines</value>
+  </data>
+  <data name="正在截断本地录音…" xml:space="preserve">
+    <value>Trimming local recording…</value>
+  </data>
+  <data name="已删除 {0} 句逐字稿并清空本地录音" xml:space="preserve">
+    <value>Deleted {0} transcript lines and removed local audio</value>
+  </data>
+  <data name="已删除 {0} 句逐字稿并截断本地录音" xml:space="preserve">
+    <value>Deleted {0} transcript lines and trimmed local audio</value>
+  </data>
+  <data name="已删除本场本地录音" xml:space="preserve">
+    <value>Removed local recording</value>
+  </data>
+  <data name="已截断本地录音" xml:space="preserve">
+    <value>Trimmed local recording</value>
+  </data>
+  <data name="按时间节点截断后续内容" xml:space="preserve">
+    <value>Trim after timestamp</value>
+  </data>
+  <data name="从指定时间点起清理不再需要的末尾片段，操作后无法恢复。" xml:space="preserve">
+    <value>Remove unwanted trailing lines or audio from a chosen timestamp. This cannot be undone.</value>
+  </data>
+  <data name="起始时间点" xml:space="preserve">
+    <value>Cutoff time</value>
+  </data>
+  <data name="格式 mm:ss 或 h:mm:ss" xml:space="preserve">
+    <value>Format mm:ss or h:mm:ss</value>
+  </data>
+  <data name="用当前进度 ({0})" xml:space="preserve">
+    <value>Use current ({0})</value>
+  </data>
+  <data name="确认删除" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="请输入有效时间，如 12:30 或 1:42:06" xml:space="preserve">
+    <value>Enter a valid time, e.g. 12:30 or 1:42:06</value>
+  </data>
+  <data name="删除该时间点及之后的逐字稿" xml:space="preserve">
+    <value>Delete transcript lines at or after this time</value>
+  </data>
+  <data name="截断该时间点之后的本地录音" xml:space="preserve">
+    <value>Trim local audio after this time</value>
+  </data>
+  <data name="删除该时间点及之后的逐字稿（共 {0} 句）" xml:space="preserve">
+    <value>Delete transcript lines at or after this time ({0} lines)</value>
+  </data>
+  <data name="起始句：{0} · {1}" xml:space="preserve">
+    <value>First line: {0} · {1}</value>
+  </data>
+  <data name="此后无逐字稿可删除" xml:space="preserve">
+    <value>No transcript lines at or after this time</value>
+  </data>
+  <data name="删除本场全部本地录音（共 {0}）" xml:space="preserve">
+    <value>Delete the entire local recording ({0})</value>
+  </data>
+  <data name="删除本场全部本地录音" xml:space="preserve">
+    <value>Delete the entire local recording</value>
+  </data>
+  <data name="截断该时间点之后的本地录音（保留 00:00 – {0}，删去后 {1}）" xml:space="preserve">
+    <value>Trim local audio after this time (keep 00:00 – {0}, drop {1})</value>
+  </data>
+  <data name="截断该时间点之后的本地录音（保留 00:00 – {0}）" xml:space="preserve">
+    <value>Trim local audio after this time (keep 00:00 – {0})</value>
+  </data>
+  <data name="本地录音总长 {0}，该时间点后无录音可截断" xml:space="preserve">
+    <value>Recording is {0} long; nothing after this time to trim</value>
+  </data>
+  <data name="从此句起删除后续…" xml:space="preserve">
+    <value>Trim from this line…</value>
+  </data>
+  <data name="多选管理" xml:space="preserve">
+    <value>Select lines</value>
+  </data>
+  <data name="截断后续…" xml:space="preserve">
+    <value>Trim after…</value>
+  </data>
+  <data name="按时间节点删除之后的逐字稿或截断录音" xml:space="preserve">
+    <value>Delete transcript lines or trim recording after a timestamp</value>
+  </data>
+  <data name="多选" xml:space="preserve">
+    <value>Select</value>
+  </data>
+  <data name="批量勾选删除多句逐字稿（支持 Shift 连选）" xml:space="preserve">
+    <value>Select multiple transcript lines to delete (Shift-click for range)</value>
+  </data>
+  <data name="支持 Shift 连选" xml:space="preserve">
+    <value>Shift-click for range</value>
+  </data>
+  <data name="以当前播放进度为节点，截断之后的录音或删除后续逐字稿" xml:space="preserve">
+    <value>Trim audio or transcript lines starting from current playback position</value>
+  </data>
+  <data name="未找到本地录音文件" xml:space="preserve">
+    <value>Local recording file not found</value>
+  </data>
+  <data name="截断 WAV 录音失败" xml:space="preserve">
+    <value>Failed to trim WAV recording</value>
+  </data>
+  <data name="截断本地录音失败" xml:space="preserve">
+    <value>Failed to trim local recording</value>
+  </data>
+  <data name="录音文件正被其他程序占用，请关闭后重试。" xml:space="preserve">
+    <value>Recording file is in use by another app. Close it and try again.</value>
+  </data>
 </root>

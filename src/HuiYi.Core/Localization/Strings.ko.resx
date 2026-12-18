@@ -5487,4 +5487,127 @@ D:\Apps\HuiYi 등 다른 위치를 선택하세요.</value>
   <data name="生成整理稿时发生异常，请重试" xml:space="preserve">
     <value>정리본을 만드는 중 오류가 발생했습니다. 다시 시도하세요</value>
   </data>
+  <data name="已选 {0} 句" xml:space="preserve">
+    <value>{0}개 선택됨</value>
+  </data>
+  <data name="取消全选" xml:space="preserve">
+    <value>모두 해제</value>
+  </data>
+  <data name="删除所选 ({0})" xml:space="preserve">
+    <value>선택 삭제 ({0})</value>
+  </data>
+  <data name="删除所选" xml:space="preserve">
+    <value>선택 삭제</value>
+  </data>
+  <data name="删除选中的 {0} 句？" xml:space="preserve">
+    <value>선택한 {0}개 문장을 삭제할까요?</value>
+  </data>
+  <data name="这些逐字稿将从本场会议中删除，删除后无法恢复。" xml:space="preserve">
+    <value>이 녹취록 문장들은 회의에서 영구 삭제되며 복구할 수 없습니다.</value>
+  </data>
+  <data name="已删除 {0} 句逐字稿" xml:space="preserve">
+    <value>녹취록 {0}개 문장을 삭제했습니다</value>
+  </data>
+  <data name="正在截断本地录音…" xml:space="preserve">
+    <value>로컬 녹음 자르는 중…</value>
+  </data>
+  <data name="已删除 {0} 句逐字稿并清空本地录音" xml:space="preserve">
+    <value>녹취록 {0}개 문장과 로컬 녹음을 삭제했습니다</value>
+  </data>
+  <data name="已删除 {0} 句逐字稿并截断本地录音" xml:space="preserve">
+    <value>녹취록 {0}개 문장을 삭제하고 로컬 녹음을 잘랐습니다</value>
+  </data>
+  <data name="已删除本场本地录音" xml:space="preserve">
+    <value>로컬 녹음을 삭제했습니다</value>
+  </data>
+  <data name="已截断本地录音" xml:space="preserve">
+    <value>로컬 녹음을 잘랐습니다</value>
+  </data>
+  <data name="按时间节点截断后续内容" xml:space="preserve">
+    <value>기준 시간 이후 잘라내기</value>
+  </data>
+  <data name="从指定时间点起清理不再需要的末尾片段，操作后无法恢复。" xml:space="preserve">
+    <value>지정한 시간 이후의 불필요한 뒷부분을 정리합니다. 작업 후에는 복구할 수 없습니다.</value>
+  </data>
+  <data name="起始时间点" xml:space="preserve">
+    <value>기준 시간</value>
+  </data>
+  <data name="格式 mm:ss 或 h:mm:ss" xml:space="preserve">
+    <value>형식 mm:ss 또는 h:mm:ss</value>
+  </data>
+  <data name="用当前进度 ({0})" xml:space="preserve">
+    <value>현재 위치 ({0})</value>
+  </data>
+  <data name="确认删除" xml:space="preserve">
+    <value>삭제 확인</value>
+  </data>
+  <data name="请输入有效时间，如 12:30 或 1:42:06" xml:space="preserve">
+    <value>12:30 또는 1:42:06 같은 올바른 시간을 입력하세요</value>
+  </data>
+  <data name="删除该时间点及之后的逐字稿" xml:space="preserve">
+    <value>이 시간 이후의 녹취록 삭제</value>
+  </data>
+  <data name="截断该时间点之后的本地录音" xml:space="preserve">
+    <value>이 시간 이후의 로컬 녹음 잘라내기</value>
+  </data>
+  <data name="删除该时间点及之后的逐字稿（共 {0} 句）" xml:space="preserve">
+    <value>이 시간 이후의 녹취록 삭제 (총 {0}개)</value>
+  </data>
+  <data name="起始句：{0} · {1}" xml:space="preserve">
+    <value>시작 문장: {0} · {1}</value>
+  </data>
+  <data name="此后无逐字稿可删除" xml:space="preserve">
+    <value>이 시간 이후에 삭제할 녹취록이 없습니다</value>
+  </data>
+  <data name="删除本场全部本地录音（共 {0}）" xml:space="preserve">
+    <value>이 회의의 로컬 녹음 전체 삭제 (총 {0})</value>
+  </data>
+  <data name="删除本场全部本地录音" xml:space="preserve">
+    <value>이 회의의 로컬 녹음 전체 삭제</value>
+  </data>
+  <data name="截断该时间点之后的本地录音（保留 00:00 – {0}，删去后 {1}）" xml:space="preserve">
+    <value>이 시간 이후의 로컬 녹음 잘라내기 (00:00 – {0} 유지, 뒤 {1} 삭제)</value>
+  </data>
+  <data name="截断该时间点之后的本地录音（保留 00:00 – {0}）" xml:space="preserve">
+    <value>이 시간 이후의 로컬 녹음 잘라내기 (00:00 – {0} 유지)</value>
+  </data>
+  <data name="本地录音总长 {0}，该时间点后无录音可截断" xml:space="preserve">
+    <value>전체 녹음 길이 {0}, 이 시간 이후에 자를 녹음이 없습니다</value>
+  </data>
+  <data name="从此句起删除后续…" xml:space="preserve">
+    <value>이 문장부터 이후 삭제…</value>
+  </data>
+  <data name="多选管理" xml:space="preserve">
+    <value>다중 선택</value>
+  </data>
+  <data name="截断后续…" xml:space="preserve">
+    <value>이후 잘라내기…</value>
+  </data>
+  <data name="按时间节点删除之后的逐字稿或截断录音" xml:space="preserve">
+    <value>기준 시간 이후의 녹취록 삭제 또는 녹음 잘라내기</value>
+  </data>
+  <data name="多选" xml:space="preserve">
+    <value>선택</value>
+  </data>
+  <data name="批量勾选删除多句逐字稿（支持 Shift 连选）" xml:space="preserve">
+    <value>여러 녹취록 문장을 선택해 일괄 삭제 (Shift 범위 선택 지원)</value>
+  </data>
+  <data name="支持 Shift 连选" xml:space="preserve">
+    <value>Shift 범위 선택 지원</value>
+  </data>
+  <data name="以当前播放进度为节点，截断之后的录音或删除后续逐字稿" xml:space="preserve">
+    <value>현재 재생 위치를 기준으로 이후 녹음 또는 녹취록 삭제</value>
+  </data>
+  <data name="未找到本地录音文件" xml:space="preserve">
+    <value>로컬 녹음 파일을 찾을 수 없습니다</value>
+  </data>
+  <data name="截断 WAV 录音失败" xml:space="preserve">
+    <value>WAV 녹음 잘라내기에 실패했습니다</value>
+  </data>
+  <data name="截断本地录音失败" xml:space="preserve">
+    <value>로컬 녹음 잘라내기에 실패했습니다</value>
+  </data>
+  <data name="录音文件正被其他程序占用，请关闭后重试。" xml:space="preserve">
+    <value>녹음 파일이 다른 프로그램에서 사용 중입니다. 닫은 후 다시 시도하세요.</value>
+  </data>
 </root>

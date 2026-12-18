@@ -5487,4 +5487,127 @@ D:\Apps\HuiYi など、別の場所を選んでください。</value>
   <data name="生成整理稿时发生异常，请重试" xml:space="preserve">
     <value>整理稿の作成中にエラーが発生しました。再試行してください</value>
   </data>
+  <data name="已选 {0} 句" xml:space="preserve">
+    <value>{0} 件選択</value>
+  </data>
+  <data name="取消全选" xml:space="preserve">
+    <value>選択をすべて解除</value>
+  </data>
+  <data name="删除所选 ({0})" xml:space="preserve">
+    <value>選択を削除 ({0})</value>
+  </data>
+  <data name="删除所选" xml:space="preserve">
+    <value>選択を削除</value>
+  </data>
+  <data name="删除选中的 {0} 句？" xml:space="preserve">
+    <value>選択した {0} 件を削除しますか？</value>
+  </data>
+  <data name="这些逐字稿将从本场会议中删除，删除后无法恢复。" xml:space="preserve">
+    <value>これらの文字起こしはこの会議から完全に削除され、元に戻せません。</value>
+  </data>
+  <data name="已删除 {0} 句逐字稿" xml:space="preserve">
+    <value>{0} 件の文字起こしを削除しました</value>
+  </data>
+  <data name="正在截断本地录音…" xml:space="preserve">
+    <value>ローカル録音をトリミング中…</value>
+  </data>
+  <data name="已删除 {0} 句逐字稿并清空本地录音" xml:space="preserve">
+    <value>{0} 件の文字起こしとローカル録音を削除しました</value>
+  </data>
+  <data name="已删除 {0} 句逐字稿并截断本地录音" xml:space="preserve">
+    <value>{0} 件の文字起こしを削除し、ローカル録音をトリミングしました</value>
+  </data>
+  <data name="已删除本场本地录音" xml:space="preserve">
+    <value>ローカル録音を削除しました</value>
+  </data>
+  <data name="已截断本地录音" xml:space="preserve">
+    <value>ローカル録音をトリミングしました</value>
+  </data>
+  <data name="按时间节点截断后续内容" xml:space="preserve">
+    <value>指定時刻以降を削除・トリミング</value>
+  </data>
+  <data name="从指定时间点起清理不再需要的末尾片段，操作后无法恢复。" xml:space="preserve">
+    <value>指定した時刻以降の不要な部分を削除します。この操作は元に戻せません。</value>
+  </data>
+  <data name="起始时间点" xml:space="preserve">
+    <value>開始時刻</value>
+  </data>
+  <data name="格式 mm:ss 或 h:mm:ss" xml:space="preserve">
+    <value>形式 mm:ss または h:mm:ss</value>
+  </data>
+  <data name="用当前进度 ({0})" xml:space="preserve">
+    <value>現在位置 ({0})</value>
+  </data>
+  <data name="确认删除" xml:space="preserve">
+    <value>削除する</value>
+  </data>
+  <data name="请输入有效时间，如 12:30 或 1:42:06" xml:space="preserve">
+    <value>12:30 や 1:42:06 のような有効な時刻を入力してください</value>
+  </data>
+  <data name="删除该时间点及之后的逐字稿" xml:space="preserve">
+    <value>この時刻以降の文字起こしを削除</value>
+  </data>
+  <data name="截断该时间点之后的本地录音" xml:space="preserve">
+    <value>この時刻以降のローカル録音をカット</value>
+  </data>
+  <data name="删除该时间点及之后的逐字稿（共 {0} 句）" xml:space="preserve">
+    <value>この時刻以降の文字起こしを削除（計 {0} 件）</value>
+  </data>
+  <data name="起始句：{0} · {1}" xml:space="preserve">
+    <value>先頭行：{0} · {1}</value>
+  </data>
+  <data name="此后无逐字稿可删除" xml:space="preserve">
+    <value>この時刻以降に削除できる文字起こしはありません</value>
+  </data>
+  <data name="删除本场全部本地录音（共 {0}）" xml:space="preserve">
+    <value>この会議のローカル録音をすべて削除（計 {0}）</value>
+  </data>
+  <data name="删除本场全部本地录音" xml:space="preserve">
+    <value>この会議のローカル録音をすべて削除</value>
+  </data>
+  <data name="截断该时间点之后的本地录音（保留 00:00 – {0}，删去后 {1}）" xml:space="preserve">
+    <value>この時刻以降のローカル録音をカット（00:00 – {0} を保持、後半 {1} を削除）</value>
+  </data>
+  <data name="截断该时间点之后的本地录音（保留 00:00 – {0}）" xml:space="preserve">
+    <value>この時刻以降のローカル録音をカット（00:00 – {0} を保持）</value>
+  </data>
+  <data name="本地录音总长 {0}，该时间点后无录音可截断" xml:space="preserve">
+    <value>録音の長さは {0} で、この時刻以降にカットできる部分はありません</value>
+  </data>
+  <data name="从此句起删除后续…" xml:space="preserve">
+    <value>この行以降を削除…</value>
+  </data>
+  <data name="多选管理" xml:space="preserve">
+    <value>複数選択</value>
+  </data>
+  <data name="截断后续…" xml:space="preserve">
+    <value>以降をカット…</value>
+  </data>
+  <data name="按时间节点删除之后的逐字稿或截断录音" xml:space="preserve">
+    <value>指定時刻以降の文字起こし削除または録音トリミング</value>
+  </data>
+  <data name="多选" xml:space="preserve">
+    <value>選択</value>
+  </data>
+  <data name="批量勾选删除多句逐字稿（支持 Shift 连选）" xml:space="preserve">
+    <value>複数の文字起こしを選択して削除（Shift 範囲選択対応）</value>
+  </data>
+  <data name="支持 Shift 连选" xml:space="preserve">
+    <value>Shift で範囲選択</value>
+  </data>
+  <data name="以当前播放进度为节点，截断之后的录音或删除后续逐字稿" xml:space="preserve">
+    <value>現在の再生位置から後の録音または文字起こしを削除</value>
+  </data>
+  <data name="未找到本地录音文件" xml:space="preserve">
+    <value>ローカル録音ファイルが見つかりません</value>
+  </data>
+  <data name="截断 WAV 录音失败" xml:space="preserve">
+    <value>WAV 録音のトリミングに失敗しました</value>
+  </data>
+  <data name="截断本地录音失败" xml:space="preserve">
+    <value>ローカル録音のトリミングに失敗しました</value>
+  </data>
+  <data name="录音文件正被其他程序占用，请关闭后重试。" xml:space="preserve">
+    <value>録音ファイルが他のアプリで使用中です。閉じてから再試行してください。</value>
+  </data>
 </root>

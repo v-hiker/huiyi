@@ -193,4 +193,55 @@ public sealed class AudioArchiveTests
             try { Directory.Delete(dir, true); } catch { }
         }
     }
+
+    [Fact]
+    public void TrimWavAfter_TrimsPcm16ExactDurationAndWalksExtraChunks()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"huiyi-trim-wav-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var wav = Path.Combine(dir, "four-seconds.wav");
+            var samples = Enumerable.Range(0, 16000 * 4).Select(i => MathF.Sin(i * 0.05f) * 0.3f).ToArray();
+            using (var w = new Pcm16WavWriter(wav, 16000)) w.Write(samples);
+
+            var trimmed = Path.Combine(dir, "trimmed.wav");
+            Assert.True(AudioArchive.TrimWavAfter(wav, trimmed, 1.5));
+            Assert.Equal(44 + 24000 * 2, new FileInfo(trimmed).Length);
+            var origBytes = File.ReadAllBytes(wav);
+            var trimmedBytes = File.ReadAllBytes(trimmed);
+            Assert.Equal(origBytes[44..(44 + 24000 * 2)], trimmedBytes[44..]);
+
+            // Craft a WAV with an extra odd-sized LIST chunk between fmt and data.
+            var withList = Path.Combine(dir, "with-list.wav");
+            var extraPayload = "INFO1"u8.ToArray(); // 5 bytes -> 1 byte padding
+            using (var fs = File.Create(withList))
+            {
+                var fmt = origBytes[12..36]; // "fmt " + size + 16 bytes
+                var dataLen = (uint)(samples.Length * 2);
+                var riffSize = (uint)(4 + fmt.Length + 8 + extraPayload.Length + 1 + 8 + dataLen);
+                Span<byte> h = stackalloc byte[12];
+                "RIFF"u8.CopyTo(h[0..4]);
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(h[4..8], riffSize);
+                "WAVE"u8.CopyTo(h[8..12]);
+                fs.Write(h);
+                fs.Write(fmt);
+                Span<byte> lh = stackalloc byte[8];
+                "LIST"u8.CopyTo(lh[0..4]);
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(lh[4..8], (uint)extraPayload.Length);
+                fs.Write(lh);
+                fs.Write(extraPayload);
+                fs.WriteByte(0); // RIFF odd-size pad byte
+                fs.Write(origBytes[36..]);
+            }
+
+            var trimmedFromList = Path.Combine(dir, "trimmed-list.wav");
+            Assert.True(AudioArchive.TrimWavAfter(withList, trimmedFromList, 1.5));
+            Assert.Equal(trimmedBytes, File.ReadAllBytes(trimmedFromList));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
 }

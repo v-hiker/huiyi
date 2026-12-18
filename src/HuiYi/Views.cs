@@ -111,6 +111,27 @@ public sealed class LineVM : INotifyPropertyChanged
     }
     public Visibility ReplayVisibility => canReplay ? Visibility.Visible : Visibility.Collapsed;
 
+    private bool isSelecting;
+    public bool IsSelecting
+    {
+        get => isSelecting;
+        set
+        {
+            if (isSelecting == value) return;
+            isSelecting = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SelectBoxVisibility));
+        }
+    }
+    public Visibility SelectBoxVisibility => isSelecting ? Visibility.Visible : Visibility.Collapsed;
+
+    private bool isChecked;
+    public bool IsChecked
+    {
+        get => isChecked;
+        set => Set(ref isChecked, value);
+    }
+
     /// `start`: the meeting's start, so the line shows the real time it was said.
     public LineVM(TranscriptLine l, DateTime start)
     {

@@ -47,6 +47,7 @@ public partial class MainWindow
 
     private void MeetingSelection_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
+        if (HandleLineBatchKeyDown(e)) return;
         if (e.Key != Key.Escape || anchorId == null) return;
         ClearMultiSelection();
         e.Handled = true;

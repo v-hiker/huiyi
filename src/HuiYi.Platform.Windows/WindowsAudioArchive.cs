@@ -44,6 +44,155 @@ public static class WindowsAudioArchive
         }
     }
 
+    public sealed record AudioTrimResult(bool Success, string? AudioPath, bool RemovedAll, string? ErrorMessage = null);
+
+    /// Trims locally archived audio at `cutoffSeconds` (or deletes all local audio when `cutoffSeconds <= 0.1`).
+    public static AudioTrimResult TrimAfter(string sessionFolder, double cutoffSeconds, CancellationToken token = default)
+    {
+        var files = AudioArchive.FindAudioFiles(sessionFolder).ToList();
+        if (files.Count == 0)
+            return new(false, null, false, "未找到本地录音文件");
+
+        if (cutoffSeconds <= 0.1)
+        {
+            AudioArchive.DeleteAudioFiles(sessionFolder);
+            return new(true, null, RemovedAll: true);
+        }
+
+        var primary = files[0];
+        var tempWav = Path.Combine(sessionFolder, "audio.trim.tmp.wav");
+        var tempM4a = Path.Combine(sessionFolder, "audio.trim.tmp.m4a");
+        try
+        {
+            if (primary.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!AudioArchive.TrimWavAfter(primary, tempWav, cutoffSeconds) || !File.Exists(tempWav) || new FileInfo(tempWav).Length <= 44)
+                    return new(false, null, false, "截断 WAV 录音失败");
+                File.Move(tempWav, primary, overwrite: true);
+                DeleteOtherAudioFiles(sessionFolder, primary);
+                return new(true, primary, RemovedAll: false);
+            }
+
+            if (primary.EndsWith(".m4a", StringComparison.OrdinalIgnoreCase))
+            {
+                using var ff = HuiYi.Speech.WindowsFfmpeg.Default.TryOpenExistingAsync(token).GetAwaiter().GetResult();
+                if (ff != null && HuiYi.Speech.WindowsFfmpeg.TrimCopyAsync(ff, primary, tempM4a, cutoffSeconds, token).GetAwaiter().GetResult()
+                    && File.Exists(tempM4a) && new FileInfo(tempM4a).Length > 128)
+                {
+                    File.Move(tempM4a, primary, overwrite: true);
+                    DeleteOtherAudioFiles(sessionFolder, primary);
+                    return new(true, primary, RemovedAll: false);
+                }
+            }
+
+            EnsureMediaFoundation();
+            var finalTarget = string.Empty;
+            var encodedM4a = false;
+            var encodedWav = false;
+            var nothingToCut = false;
+            try
+            {
+                using var reader = new MediaFoundationReader(primary);
+                var totalSec = reader.TotalTime.TotalSeconds;
+                if (totalSec > 0 && cutoffSeconds >= totalSec - 0.05)
+                {
+                    nothingToCut = true;
+                }
+                else
+                {
+                    var bounded = new BoundedWaveProvider(reader, cutoffSeconds, token);
+                    IWaveProvider pcmProvider = reader.WaveFormat.Encoding == WaveFormatEncoding.IeeeFloat
+                        ? new WaveFloatTo16Provider(bounded)
+                        : bounded;
+                    MediaFoundationEncoder.EncodeToAac(pcmProvider, tempM4a, desiredBitRate: 48_000);
+                    encodedM4a = File.Exists(tempM4a) && new FileInfo(tempM4a).Length > 128;
+                }
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) when (ex is not IOException && ex is not UnauthorizedAccessException)
+            {
+                Log.Debug($"audio: AAC trim fallback ({ex.GetType().Name})");
+                try { if (File.Exists(tempM4a)) File.Delete(tempM4a); } catch { }
+                using var reader = new MediaFoundationReader(primary);
+                var bounded = new BoundedWaveProvider(reader, cutoffSeconds, token);
+                IWaveProvider pcmProvider = reader.WaveFormat.Encoding == WaveFormatEncoding.IeeeFloat
+                    ? new WaveFloatTo16Provider(bounded)
+                    : bounded;
+                WaveFileWriter.CreateWaveFile(tempWav, pcmProvider);
+                encodedWav = File.Exists(tempWav) && new FileInfo(tempWav).Length > 44;
+            }
+
+            if (nothingToCut)
+                return new(true, primary, RemovedAll: false);
+
+            if (encodedM4a)
+            {
+                finalTarget = Path.Combine(sessionFolder, "audio.m4a");
+                File.Move(tempM4a, finalTarget, overwrite: true);
+                DeleteOtherAudioFiles(sessionFolder, finalTarget);
+                return new(true, finalTarget, RemovedAll: false);
+            }
+
+            if (encodedWav)
+            {
+                finalTarget = Path.Combine(sessionFolder, "audio.wav");
+                File.Move(tempWav, finalTarget, overwrite: true);
+                DeleteOtherAudioFiles(sessionFolder, finalTarget);
+                return new(true, finalTarget, RemovedAll: false);
+            }
+
+            return new(false, null, false, "截断本地录音失败");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug($"audio: trim locked ({ex.GetType().Name})");
+            return new(false, null, false, "录音文件正被其他程序占用，请关闭后重试。");
+        }
+        finally
+        {
+            try { if (File.Exists(tempWav)) File.Delete(tempWav); } catch { }
+            try { if (File.Exists(tempM4a)) File.Delete(tempM4a); } catch { }
+        }
+    }
+
+    private static void DeleteOtherAudioFiles(string sessionFolder, string keepPath)
+    {
+        foreach (var candidate in AudioArchive.FindAudioFiles(sessionFolder).ToList())
+        {
+            if (string.Equals(candidate, keepPath, StringComparison.OrdinalIgnoreCase)) continue;
+            try { File.Delete(candidate); } catch { }
+        }
+    }
+
+    private sealed class BoundedWaveProvider(IWaveProvider source, double maxSeconds, CancellationToken token) : IWaveProvider
+    {
+        private readonly long maxBytes = ComputeMaxBytes(source.WaveFormat, maxSeconds);
+        private long bytesRead;
+
+        public WaveFormat WaveFormat => source.WaveFormat;
+
+        public int Read(byte[] buffer, int offset, int count)
+        {
+            token.ThrowIfCancellationRequested();
+            if (bytesRead >= maxBytes) return 0;
+            var allowed = (int)Math.Min(count, maxBytes - bytesRead);
+            var n = source.Read(buffer, offset, allowed);
+            if (n > 0) bytesRead += n;
+            return n;
+        }
+
+        private static long ComputeMaxBytes(WaveFormat format, double seconds)
+        {
+            if (seconds <= 0 || format.AverageBytesPerSecond <= 0 || format.BlockAlign <= 0) return 0;
+            var raw = (long)Math.Floor(seconds * format.AverageBytesPerSecond);
+            return raw - (raw % format.BlockAlign);
+        }
+    }
+
     private static void EnsureMediaFoundation()
     {
         lock (MfGate)

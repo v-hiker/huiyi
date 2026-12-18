@@ -190,7 +190,11 @@ public partial class MainWindow : Window
         var s = model.Store.Get(id);
         if (s == null) { Detail.Visibility = Visibility.Collapsed; return; }
         var switched = selected != id;
-        if (switched) LibraryError.Visibility = Visibility.Collapsed;
+        if (switched)
+        {
+            LibraryError.Visibility = Visibility.Collapsed;
+            ExitLineBatchMode();
+        }
         selected = id;
         Detail.Visibility = Visibility.Visible;
         EmptyText.Visibility = Visibility.Collapsed;
@@ -209,6 +213,8 @@ public partial class MainWindow : Window
         {
             RenderAudioSection(snap);
             LineVM.Sync(lines, snap, displayMode: displayMode, canReplay: currentAudioPath != null);
+            SyncLineBatchVisuals();
+            AudioTrimBtn.IsEnabled = !trimmingAudio && s.Id != model.LiveSessionId;
             RenderSpeakers(snap);
             RenderSnapshots(snap);
             RenderCleaned(snap);
@@ -823,6 +829,16 @@ public partial class MainWindow : Window
             };
             del.Click += (_, _) => DeleteLineConfirm(vm);
             menu.Items.Add(del);
+            var trimAfter = new MenuItem
+            {
+                Header = L.T("从此句起删除后续…"),
+                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xD5, 0x48, 0x4D)),
+            };
+            trimAfter.Click += (_, _) => TrimAfterLine(vm);
+            menu.Items.Add(trimAfter);
+            var batch = new MenuItem { Header = L.T("多选管理") };
+            batch.Click += (_, _) => EnterLineBatchMode(vm.Id);
+            menu.Items.Add(batch);
         }
         box.ContextMenu = menu;
     }
@@ -1286,6 +1302,7 @@ public partial class MainWindow : Window
 
     private void RenderAudioSection(Session session)
     {
+        if (trimmingAudio && trimmingSessionId == session.Id) return;
         var path = AudioArchive.FindAudioFile(model.Store.SessionFolder(session.Id));
         ApplyAudioPath(path);
     }

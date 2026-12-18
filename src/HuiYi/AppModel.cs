@@ -717,6 +717,38 @@ public sealed partial class AppModel
         return removed;
     }
 
+    /// Deletes multiple transcript lines in one save, notifies live views, and schedules cloud sync.
+    public int DeleteLines(string sessionId, IEnumerable<string> lineIds)
+    {
+        var removed = Store.DeleteLines(sessionId, lineIds);
+        if (removed > 0)
+        {
+            LineChanged?.Invoke("");
+            Sync.RequestAutoSync(3000);
+        }
+        return removed;
+    }
+
+    /// Deletes transcript lines from `cutoffSeconds` (or `fromLineId`) onward, optionally shortening `EndedAt`.
+    public int DeleteLinesAfter(string sessionId, double cutoffSeconds, string? fromLineId = null, bool shortenEndedAt = false)
+    {
+        var removed = Store.DeleteLinesAfter(sessionId, cutoffSeconds, fromLineId, shortenEndedAt);
+        if (removed > 0 || shortenEndedAt)
+        {
+            LineChanged?.Invoke("");
+            Sync.RequestAutoSync(3000);
+        }
+        return removed;
+    }
+
+    /// Shortens a finished meeting's `EndedAt` when local audio is trimmed, scheduling cloud sync if changed.
+    public bool ShortenEndedAt(string sessionId, double maxDurationSeconds)
+    {
+        var changed = Store.ShortenEndedAt(sessionId, maxDurationSeconds);
+        if (changed) Sync.RequestAutoSync(3000);
+        return changed;
+    }
+
     internal bool TranslationSourceWasRemoved { get; set; }
     private readonly AiClient translationAi;
     private string? translationAiProviderId;

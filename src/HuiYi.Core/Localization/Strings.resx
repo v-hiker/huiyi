@@ -5487,4 +5487,127 @@
   <data name="生成整理稿时发生异常，请重试" xml:space="preserve">
     <value>生成整理稿时发生异常，请重试</value>
   </data>
+  <data name="已选 {0} 句" xml:space="preserve">
+    <value>已选 {0} 句</value>
+  </data>
+  <data name="取消全选" xml:space="preserve">
+    <value>取消全选</value>
+  </data>
+  <data name="删除所选 ({0})" xml:space="preserve">
+    <value>删除所选 ({0})</value>
+  </data>
+  <data name="删除所选" xml:space="preserve">
+    <value>删除所选</value>
+  </data>
+  <data name="删除选中的 {0} 句？" xml:space="preserve">
+    <value>删除选中的 {0} 句？</value>
+  </data>
+  <data name="这些逐字稿将从本场会议中删除，删除后无法恢复。" xml:space="preserve">
+    <value>这些逐字稿将从本场会议中删除，删除后无法恢复。</value>
+  </data>
+  <data name="已删除 {0} 句逐字稿" xml:space="preserve">
+    <value>已删除 {0} 句逐字稿</value>
+  </data>
+  <data name="正在截断本地录音…" xml:space="preserve">
+    <value>正在截断本地录音…</value>
+  </data>
+  <data name="已删除 {0} 句逐字稿并清空本地录音" xml:space="preserve">
+    <value>已删除 {0} 句逐字稿并清空本地录音</value>
+  </data>
+  <data name="已删除 {0} 句逐字稿并截断本地录音" xml:space="preserve">
+    <value>已删除 {0} 句逐字稿并截断本地录音</value>
+  </data>
+  <data name="已删除本场本地录音" xml:space="preserve">
+    <value>已删除本场本地录音</value>
+  </data>
+  <data name="已截断本地录音" xml:space="preserve">
+    <value>已截断本地录音</value>
+  </data>
+  <data name="按时间节点截断后续内容" xml:space="preserve">
+    <value>按时间节点截断后续内容</value>
+  </data>
+  <data name="从指定时间点起清理不再需要的末尾片段，操作后无法恢复。" xml:space="preserve">
+    <value>从指定时间点起清理不再需要的末尾片段，操作后无法恢复。</value>
+  </data>
+  <data name="起始时间点" xml:space="preserve">
+    <value>起始时间点</value>
+  </data>
+  <data name="格式 mm:ss 或 h:mm:ss" xml:space="preserve">
+    <value>格式 mm:ss 或 h:mm:ss</value>
+  </data>
+  <data name="用当前进度 ({0})" xml:space="preserve">
+    <value>用当前进度 ({0})</value>
+  </data>
+  <data name="确认删除" xml:space="preserve">
+    <value>确认删除</value>
+  </data>
+  <data name="请输入有效时间，如 12:30 或 1:42:06" xml:space="preserve">
+    <value>请输入有效时间，如 12:30 或 1:42:06</value>
+  </data>
+  <data name="删除该时间点及之后的逐字稿" xml:space="preserve">
+    <value>删除该时间点及之后的逐字稿</value>
+  </data>
+  <data name="截断该时间点之后的本地录音" xml:space="preserve">
+    <value>截断该时间点之后的本地录音</value>
+  </data>
+  <data name="删除该时间点及之后的逐字稿（共 {0} 句）" xml:space="preserve">
+    <value>删除该时间点及之后的逐字稿（共 {0} 句）</value>
+  </data>
+  <data name="起始句：{0} · {1}" xml:space="preserve">
+    <value>起始句：{0} · {1}</value>
+  </data>
+  <data name="此后无逐字稿可删除" xml:space="preserve">
+    <value>此后无逐字稿可删除</value>
+  </data>
+  <data name="删除本场全部本地录音（共 {0}）" xml:space="preserve">
+    <value>删除本场全部本地录音（共 {0}）</value>
+  </data>
+  <data name="删除本场全部本地录音" xml:space="preserve">
+    <value>删除本场全部本地录音</value>
+  </data>
+  <data name="截断该时间点之后的本地录音（保留 00:00 – {0}，删去后 {1}）" xml:space="preserve">
+    <value>截断该时间点之后的本地录音（保留 00:00 – {0}，删去后 {1}）</value>
+  </data>
+  <data name="截断该时间点之后的本地录音（保留 00:00 – {0}）" xml:space="preserve">
+    <value>截断该时间点之后的本地录音（保留 00:00 – {0}）</value>
+  </data>
+  <data name="本地录音总长 {0}，该时间点后无录音可截断" xml:space="preserve">
+    <value>本地录音总长 {0}，该时间点后无录音可截断</value>
+  </data>
+  <data name="从此句起删除后续…" xml:space="preserve">
+    <value>从此句起删除后续…</value>
+  </data>
+  <data name="多选管理" xml:space="preserve">
+    <value>多选管理</value>
+  </data>
+  <data name="截断后续…" xml:space="preserve">
+    <value>截断后续…</value>
+  </data>
+  <data name="按时间节点删除之后的逐字稿或截断录音" xml:space="preserve">
+    <value>按时间节点删除之后的逐字稿或截断录音</value>
+  </data>
+  <data name="多选" xml:space="preserve">
+    <value>多选</value>
+  </data>
+  <data name="批量勾选删除多句逐字稿（支持 Shift 连选）" xml:space="preserve">
+    <value>批量勾选删除多句逐字稿（支持 Shift 连选）</value>
+  </data>
+  <data name="支持 Shift 连选" xml:space="preserve">
+    <value>支持 Shift 连选</value>
+  </data>
+  <data name="以当前播放进度为节点，截断之后的录音或删除后续逐字稿" xml:space="preserve">
+    <value>以当前播放进度为节点，截断之后的录音或删除后续逐字稿</value>
+  </data>
+  <data name="未找到本地录音文件" xml:space="preserve">
+    <value>未找到本地录音文件</value>
+  </data>
+  <data name="截断 WAV 录音失败" xml:space="preserve">
+    <value>截断 WAV 录音失败</value>
+  </data>
+  <data name="截断本地录音失败" xml:space="preserve">
+    <value>截断本地录音失败</value>
+  </data>
+  <data name="录音文件正被其他程序占用，请关闭后重试。" xml:space="preserve">
+    <value>录音文件正被其他程序占用，请关闭后重试。</value>
+  </data>
 </root>

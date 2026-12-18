@@ -609,6 +609,102 @@ public sealed partial class SessionStore
         return true;
     }
 
+    /// Returns the lines at or after `cutoffSeconds`, or starting at `fromLineId` when present so
+    /// two lines sharing the exact same timestamp keep earlier lines intact.
+    public static List<TranscriptLine> LinesAtOrAfter(IReadOnlyList<TranscriptLine> lines, double cutoffSeconds, string? fromLineId = null)
+    {
+        if (!string.IsNullOrWhiteSpace(fromLineId))
+        {
+            for (var i = 0; i < lines.Count; i++)
+            {
+                if (string.Equals(lines[i].Id, fromLineId, StringComparison.Ordinal))
+                    return lines.Skip(i).ToList();
+            }
+        }
+        var minT = Math.Max(0, cutoffSeconds) - 1e-6;
+        return lines.Where(l => l.T >= minT).ToList();
+    }
+
+    /// Removes multiple transcript lines by id in one atomic save and notification.
+    public int DeleteLines(string id, IEnumerable<string> lineIds)
+    {
+        var set = lineIds.Where(x => !string.IsNullOrWhiteSpace(x)).ToHashSet(StringComparer.Ordinal);
+        if (set.Count == 0) return 0;
+        var removed = 0;
+        lock (gate)
+        {
+            var s = sessions.FirstOrDefault(x => x.Id == id);
+            if (s == null) return 0;
+            removed = s.Lines.RemoveAll(l => set.Contains(l.Id));
+            if (removed > 0) dirty.Add(id);
+        }
+        if (removed == 0) return 0;
+        SaveNow(id);
+        Changed?.Invoke();
+        return removed;
+    }
+
+    /// Removes transcript lines at or after `cutoffSeconds` (or from `fromLineId`), optionally
+    /// shortening `EndedAt` to match the cutoff (never shorter than remaining lines).
+    public int DeleteLinesAfter(string id, double cutoffSeconds, string? fromLineId = null, bool shortenEndedAt = false)
+    {
+        var removed = 0;
+        var endedChanged = false;
+        lock (gate)
+        {
+            var s = sessions.FirstOrDefault(x => x.Id == id);
+            if (s == null) return 0;
+            var targets = LinesAtOrAfter(s.Lines, cutoffSeconds, fromLineId);
+            if (targets.Count > 0)
+            {
+                var set = targets.Select(l => l.Id).ToHashSet(StringComparer.Ordinal);
+                removed = s.Lines.RemoveAll(l => set.Contains(l.Id));
+            }
+            if (shortenEndedAt && id != LiveId && s.EndedAt != null)
+            {
+                var minAllowed = s.Lines.Count > 0
+                    ? Math.Max(Math.Max(0, cutoffSeconds), s.Lines.Max(l => l.End ?? l.T))
+                    : Math.Max(0, cutoffSeconds);
+                var targetEnd = s.StartedAt.ToUniversalTime().AddSeconds(minAllowed);
+                if (targetEnd < s.EndedAt.Value.ToUniversalTime() - TimeSpan.FromSeconds(0.5))
+                {
+                    s.EndedAt = targetEnd;
+                    endedChanged = true;
+                }
+            }
+            if (removed > 0 || endedChanged) dirty.Add(id);
+        }
+        if (removed == 0 && !endedChanged) return 0;
+        SaveNow(id);
+        Changed?.Invoke();
+        return removed;
+    }
+
+    /// Shortens a finished meeting's `EndedAt` when local audio is trimmed, without cutting below remaining lines.
+    public bool ShortenEndedAt(string id, double maxDurationSeconds)
+    {
+        var changed = false;
+        lock (gate)
+        {
+            var s = sessions.FirstOrDefault(x => x.Id == id);
+            if (s == null || id == LiveId || s.EndedAt == null) return false;
+            var minAllowed = s.Lines.Count > 0
+                ? Math.Max(Math.Max(0, maxDurationSeconds), s.Lines.Max(l => l.End ?? l.T))
+                : Math.Max(0, maxDurationSeconds);
+            var targetEnd = s.StartedAt.ToUniversalTime().AddSeconds(minAllowed);
+            if (targetEnd < s.EndedAt.Value.ToUniversalTime() - TimeSpan.FromSeconds(0.5))
+            {
+                s.EndedAt = targetEnd;
+                dirty.Add(id);
+                changed = true;
+            }
+        }
+        if (!changed) return false;
+        SaveNow(id);
+        Changed?.Invoke();
+        return true;
+    }
+
     /// Stores a guessed speaker name (e.g. from the global voiceprint library) unless overridden by user.
     public void SetVoiceGuess(string id, int voice, VoiceGuess guess) => Mutate(id, s =>
     {
@@ -774,6 +870,29 @@ public static class TranscriptExport
     {
         var s = Math.Max(0, (int)t);
         return s >= 3600 ? $"{s / 3600}:{s % 3600 / 60:00}:{s % 60:00}" : $"{s / 60:00}:{s % 60:00}";
+    }
+
+    /// Parses `mm:ss[.fff]` or `h:mm:ss[.fff]` (accepting full-width `：`) into non-negative seconds.
+    public static bool TryParseClock(string? text, out double seconds)
+    {
+        seconds = 0;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var normalized = text.Trim().Replace('：', ':');
+        var parts = normalized.Split(':');
+        if (parts.Length is not (2 or 3)) return false;
+        var hasHours = parts.Length == 3;
+        var hours = 0;
+        if (hasHours && (!int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out hours) || hours < 0))
+            return false;
+        var minIdx = hasHours ? 1 : 0;
+        if (!int.TryParse(parts[minIdx], NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) || minutes < 0)
+            return false;
+        if (hasHours && minutes >= 60) return false;
+        if (!double.TryParse(parts[minIdx + 1], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var sec)
+            || !double.IsFinite(sec) || sec < 0 || sec >= 60)
+            return false;
+        seconds = hours * 3600.0 + minutes * 60.0 + sec;
+        return double.IsFinite(seconds);
     }
 
     public static string Markdown(Session s, SpeakerDisplayMode defaultDisplay = SpeakerDisplayMode.Name)

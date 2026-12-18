@@ -298,6 +298,156 @@ public sealed class TranscriptEditAndImportAudioTests
         }
     }
 
+    [Fact]
+    public void DeleteLines_RemovesBatchPersistsOnceAndFiresChangedOnce()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"huiyi-batch-del-{Guid.NewGuid():N}");
+        try
+        {
+            var store = new SessionStore(dir);
+            var s = store.Begin();
+            store.Mutate(s.Id, x =>
+            {
+                x.Lines.Add(new TranscriptLine { Id = "l1", T = 1.0, Src = "第一句" });
+                x.Lines.Add(new TranscriptLine { Id = "l2", T = 2.0, Src = "第二句" });
+                x.Lines.Add(new TranscriptLine { Id = "l3", T = 3.0, Src = "第三句" });
+                x.Lines.Add(new TranscriptLine { Id = "l4", T = 4.0, Src = "第四句" });
+            });
+            store.End();
+
+            var changeEvents = 0;
+            store.Changed += () => changeEvents++;
+
+            Assert.Equal(0, store.DeleteLines(s.Id, ["", "  ", "missing"]));
+            Assert.Equal(0, changeEvents);
+
+            var removed = store.DeleteLines(s.Id, ["l2", "l4", "missing", ""]);
+            Assert.Equal(2, removed);
+            Assert.Equal(1, changeEvents);
+
+            var reloaded = new SessionStore(dir).Snapshot(s.Id)!;
+            Assert.Equal(["l1", "l3"], reloaded.Lines.Select(l => l.Id).ToArray());
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void DeleteLinesAfter_ByTimestampAndByAnchorLineId_HandlesDuplicateTimestampsAndShortensEndedAt()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"huiyi-trim-lines-{Guid.NewGuid():N}");
+        try
+        {
+            var store = new SessionStore(dir);
+            var s = store.Begin();
+            store.Mutate(s.Id, x =>
+            {
+                x.Lines.Add(new TranscriptLine { Id = "l1", T = 10.0, End = 12.0, Src = "开场" });
+                x.Lines.Add(new TranscriptLine { Id = "l2", T = 20.0, End = 22.0, Src = "同时间第一句" });
+                x.Lines.Add(new TranscriptLine { Id = "l3", T = 20.0, End = 23.0, Src = "同时间第二句" });
+                x.Lines.Add(new TranscriptLine { Id = "l4", T = 45.0, End = 48.0, Src = "末尾闲聊" });
+            });
+            store.End();
+            store.Mutate(s.Id, x => x.EndedAt = x.StartedAt.AddSeconds(100));
+
+            // Anchor on l3: keeps l1 and l2 (even though l2 shares T=20.0), deletes l3 and l4, and shortens EndedAt.
+            var removed = store.DeleteLinesAfter(s.Id, cutoffSeconds: 20.0, fromLineId: "l3", shortenEndedAt: true);
+            Assert.Equal(2, removed);
+
+            var snap = new SessionStore(dir).Snapshot(s.Id)!;
+            Assert.Equal(["l1", "l2"], snap.Lines.Select(l => l.Id).ToArray());
+            // Remaining line ends at 22.0s (> 20.0s), so EndedAt clamps at 22.0s.
+            Assert.Equal(22.0, snap.Duration.TotalSeconds, precision: 0);
+
+            // Cutoff by timestamp (no anchor): removes l2 at T=20.0.
+            var removed2 = store.DeleteLinesAfter(s.Id, cutoffSeconds: 20.0, fromLineId: null, shortenEndedAt: true);
+            Assert.Equal(1, removed2);
+            var snap2 = new SessionStore(dir).Snapshot(s.Id)!;
+            Assert.Equal(["l1"], snap2.Lines.Select(l => l.Id).ToArray());
+            Assert.Equal(20.0, snap2.Duration.TotalSeconds, precision: 0);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void DeleteLinesAfter_LiveSession_DoesNotSetEndedAt()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"huiyi-live-trim-{Guid.NewGuid():N}");
+        try
+        {
+            var store = new SessionStore(dir);
+            var s = store.Begin();
+            store.Mutate(s.Id, x =>
+            {
+                x.Lines.Add(new TranscriptLine { Id = "l1", T = 5.0, Src = "进行中第一句" });
+                x.Lines.Add(new TranscriptLine { Id = "l2", T = 15.0, Src = "进行中第二句" });
+            });
+
+            var removed = store.DeleteLinesAfter(s.Id, cutoffSeconds: 10.0, shortenEndedAt: true);
+            Assert.Equal(1, removed);
+            var snap = store.Snapshot(s.Id)!;
+            Assert.Null(snap.EndedAt);
+            Assert.Single(snap.Lines);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void ShortenEndedAt_RespectsRemainingLines()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"huiyi-shorten-{Guid.NewGuid():N}");
+        try
+        {
+            var store = new SessionStore(dir);
+            var s = store.Begin();
+            store.Mutate(s.Id, x =>
+            {
+                x.Lines.Add(new TranscriptLine { Id = "l1", T = 10.0, End = 12.0, Src = "第一句" });
+                x.Lines.Add(new TranscriptLine { Id = "l2", T = 30.0, End = 35.0, Src = "第二句" });
+            });
+            store.End();
+            store.Mutate(s.Id, x => x.EndedAt = x.StartedAt.AddSeconds(120));
+
+            // Even if audio is trimmed at 20s, EndedAt won't shrink below remaining line l2's End (35s).
+            Assert.True(store.ShortenEndedAt(s.Id, 20.0));
+            Assert.Equal(35.0, store.Snapshot(s.Id)!.Duration.TotalSeconds, precision: 0);
+
+            // Calling again with smaller duration does not shrink further when l2 still remains.
+            Assert.False(store.ShortenEndedAt(s.Id, 10.0));
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void TryParseClock_ParsesStandardAndFullWidthAndRejectsInvalid()
+    {
+        Assert.True(TranscriptExport.TryParseClock("00:00", out var s0));
+        Assert.Equal(0.0, s0, precision: 3);
+
+        Assert.True(TranscriptExport.TryParseClock("12:34", out var s1));
+        Assert.Equal(12 * 60 + 34, s1, precision: 3);
+
+        Assert.True(TranscriptExport.TryParseClock("1：42：06.5", out var s2));
+        Assert.Equal(3600 + 42 * 60 + 6.5, s2, precision: 3);
+
+        Assert.False(TranscriptExport.TryParseClock("", out _));
+        Assert.False(TranscriptExport.TryParseClock("99", out _));
+        Assert.False(TranscriptExport.TryParseClock("1:60:00", out _));
+        Assert.False(TranscriptExport.TryParseClock("12:60", out _));
+        Assert.False(TranscriptExport.TryParseClock("-1:00", out _));
+    }
+
     private sealed class SyncProgress<T>(Action<T> onReport) : IProgress<T>
     {
         public void Report(T value) => onReport(value);

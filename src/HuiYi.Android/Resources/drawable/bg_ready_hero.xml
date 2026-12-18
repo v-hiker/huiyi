@@ -3,12 +3,12 @@
        android:shape="rectangle">
   <gradient
       android:angle="315"
-      android:startColor="#FFFFFF"
-      android:centerColor="#F8F9FF"
-      android:endColor="#ECEFFE"
+      android:startColor="@color/huiyi_hero_start"
+      android:centerColor="@color/huiyi_hero_center"
+      android:endColor="@color/huiyi_hero_end"
       android:type="linear" />
   <corners android:radius="18dp" />
   <stroke
       android:width="1dp"
-      android:color="#DDE1F8" />
+      android:color="@color/huiyi_hero_stroke" />
 </shape>

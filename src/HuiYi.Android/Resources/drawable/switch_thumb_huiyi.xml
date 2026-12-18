@@ -5,7 +5,7 @@
       <item android:bottom="2dp" android:left="2dp" android:right="2dp" android:top="2dp">
         <shape android:shape="oval">
           <size android:width="20dp" android:height="20dp" />
-          <solid android:color="#F5F6FA" />
+          <solid android:color="@color/huiyi_switch_thumb_disabled" />
         </shape>
       </item>
     </layer-list>

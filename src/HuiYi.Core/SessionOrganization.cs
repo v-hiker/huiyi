@@ -16,6 +16,7 @@ public sealed partial class SessionStore
 
     private Organization organization = new() { Groups = [], Sessions = [] };
     private Exception? organizationLoadError;
+    private string? liveGlossaryProject;
     private string OrganizationPath => Path.Combine(root, "organization.json");
 
     public IReadOnlyList<SessionGroup> Groups
@@ -23,12 +24,30 @@ public sealed partial class SessionStore
         get { lock (gate) return organization.Groups.ToArray(); }
     }
 
-    public string? GroupOf(string sessionId)
+    public bool HasGroup(string groupId)
+    {
+        lock (gate) return organization.Groups.Any(group => group.Id == groupId);
+    }
+
+    private void BindNewMeeting(string sessionId, string? groupId)
+    {
+        if (groupId == null) return;
+        var next = CopyOrganization();
+        RequireGroup(next, groupId);
+        next.Sessions[sessionId] = new(GroupId: groupId);
+        SaveOrganization(next);
+    }
+
+    public string? GroupOf(string sessionId) => TryGroupOf(sessionId, out var groupId) ? groupId : null;
+
+    public bool TryGroupOf(string sessionId, out string? groupId)
     {
         lock (gate)
         {
-            if (!sessions.Any(s => s.Id == sessionId)) return null;
-            return organization.Sessions.GetValueOrDefault(sessionId)?.GroupId;
+            groupId = null;
+            if (!sessions.Any(s => s.Id == sessionId)) return false;
+            groupId = organization.Sessions.GetValueOrDefault(sessionId)?.GroupId;
+            return true;
         }
     }
 
@@ -46,7 +65,11 @@ public sealed partial class SessionStore
         SessionGroup? group = null;
         ChangeOrganization(next =>
         {
-            if (moveMeetingId != null) RequireSession(moveMeetingId);
+            if (moveMeetingId != null)
+            {
+                RequireSession(moveMeetingId);
+                if (liveGlossaryProject != null) RequireNotLive(moveMeetingId);
+            }
             group = new(Guid.NewGuid().ToString("N"), ValidateGroupName(next, name));
             next.Groups.Add(group);
             if (moveMeetingId != null)
@@ -82,6 +105,7 @@ public sealed partial class SessionStore
     public void MoveToGroup(string sessionId, string? groupId) => ChangeOrganization(next =>
     {
         RequireSession(sessionId);
+        if (liveGlossaryProject != null) RequireNotLive(sessionId);
         groupId = string.IsNullOrEmpty(groupId) ? null : groupId;
         if (groupId != null) RequireGroup(next, groupId);
         var entry = next.Sessions.GetValueOrDefault(sessionId) ?? new();
@@ -263,6 +287,13 @@ public sealed partial class SessionStore
                 var gid = val.GroupId != null && ids.Contains(val.GroupId) ? val.GroupId : null;
                 if (gid == null && !val.Archived) continue;
                 nextSessions[sid] = new OrganizationEntry(gid, val.Archived);
+            }
+            // A merge may have captured organization before the current meeting started.
+            if (LiveId is { } live && liveGlossaryProject is { } project)
+            {
+                if (!ids.Contains(project))
+                    throw new InvalidOperationException("Cannot remove the live meeting's group during synchronization.");
+                nextSessions[live] = organization.Sessions[live];
             }
             var next = new Organization
             {

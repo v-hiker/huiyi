@@ -59,7 +59,7 @@ public sealed class MeetingPromptWindow : FloatingWindow
         };
         Content = new Border
         {
-            Background = Brushes.White, CornerRadius = new CornerRadius(14), BorderBrush = Palette.Solid(0xDC, 0xE0, 0xEC), BorderThickness = new Thickness(1),
+            Background = Palette.Surface, CornerRadius = new CornerRadius(14), BorderBrush = Palette.Line, BorderThickness = new Thickness(1),
             Padding = new Thickness(16, 14), Margin = new Thickness(10),
             BoxShadow = new BoxShadows(new BoxShadow { OffsetY = 4, Blur = 20, Color = Color.FromArgb(0x29, 0x1E, 0x22, 0x35) }),
             Child = new StackPanel

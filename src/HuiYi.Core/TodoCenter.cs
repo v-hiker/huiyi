@@ -51,17 +51,28 @@ public static partial class TodoCenter
             var key = ItemKey(text, item.Owner, item.Due);
             if (byKey.TryGetValue(key, out var first))
             {
-                if (item.Done == true) first.Done = true;
+                if (string.IsNullOrWhiteSpace(first.Id) && !string.IsNullOrWhiteSpace(item.Id)) first.Id = item.Id;
+                if (item.DoneAt is { } ts && (first.DoneAt == null || ts > first.DoneAt.Value))
+                {
+                    first.Done = item.Done == true ? true : null;
+                    first.DoneAt = ts;
+                }
+                else if (first.DoneAt == null && item.DoneAt == null && item.Done == true)
+                {
+                    first.Done = true;
+                }
                 continue;
             }
             var copy = new NoteItem
             {
+                Id = string.IsNullOrWhiteSpace(item.Id) ? null : item.Id,
                 Text = text,
                 Owner = string.IsNullOrWhiteSpace(item.Owner) ? null : item.Owner.Trim(),
                 Due = string.IsNullOrWhiteSpace(item.Due) ? null : item.Due.Trim(),
                 Support = item.Support,
                 T = item.T,
                 Done = item.Done == true ? true : null,
+                DoneAt = item.DoneAt,
             };
             byKey[key] = copy;
             items.Add(copy);

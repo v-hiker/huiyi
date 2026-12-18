@@ -10,8 +10,8 @@ namespace HuiYi.App;
 /// Stores only normalized embedding vectors — never raw audio.
 public sealed class VoiceLibraryWindow : Window
 {
-    private static readonly SolidColorBrush BgGround = Frozen(0xF5, 0xF6, 0xFA);
-    private static readonly SolidColorBrush BorderSubtle = Frozen(0xE6, 0xE9, 0xF2);
+    private static Brush BgGround => Theme.Ground;
+    private static Brush BorderSubtle => Theme.Line;
 
     private readonly AppModel model;
     private readonly TextBlock statsText;
@@ -50,10 +50,7 @@ public sealed class VoiceLibraryWindow : Window
             CornerRadius = new CornerRadius(10),
             Margin = new Thickness(0, 0, 12, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Background = new LinearGradientBrush(
-                Color.FromRgb(0xEC, 0xEE, 0xFC),
-                Color.FromRgb(0xDF, 0xE4, 0xFF),
-                45),
+            Background = Theme.PrimarySoft,
             Child = new TextBlock
             {
                 Text = "\uE720",

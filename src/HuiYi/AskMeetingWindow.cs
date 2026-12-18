@@ -12,15 +12,15 @@ namespace HuiYi.App;
 /// Non-modal AI Q&amp;A window for asking follow-up questions about a single meeting or all meetings in its group.
 public sealed class AskMeetingWindow : Window
 {
-    private static readonly SolidColorBrush BgGround = Frozen(0xF5, 0xF6, 0xFA);
-    private static readonly SolidColorBrush BgCardHover = Frozen(0xF8, 0xF9, 0xFF);
-    private static readonly SolidColorBrush BorderSubtle = Frozen(0xE6, 0xE9, 0xF2);
-    private static readonly SolidColorBrush BorderFocus = Frozen(0x4F, 0x5B, 0xD5);
-    private static readonly SolidColorBrush WarnBg = Frozen(0xFF, 0xF8, 0xED);
-    private static readonly SolidColorBrush WarnBorder = Frozen(0xF4, 0xDC, 0xB8);
-    private static readonly SolidColorBrush WarnText = Frozen(0x9A, 0x5B, 0x13);
-    private static readonly SolidColorBrush DangerBg = Frozen(0xFD, 0xED, 0xEE);
-    private static readonly SolidColorBrush DangerText = Frozen(0xC6, 0x37, 0x3D);
+    private static Brush BgGround => Theme.Ground;
+    private static Brush BgCardHover => Theme.SurfaceHover;
+    private static Brush BorderSubtle => Theme.Line;
+    private static Brush BorderFocus => Theme.Primary;
+    private static Brush WarnBg => Theme.WarnSoft;
+    private static Brush WarnBorder => Theme.WarnBorder;
+    private static Brush WarnText => Theme.Warn;
+    private static Brush DangerBg => Theme.DangerSoft;
+    private static Brush DangerText => Theme.Danger;
 
     private readonly AppModel model;
     private readonly string sessionId;
@@ -547,10 +547,7 @@ public sealed class AskMeetingWindow : Window
         Width = size,
         Height = size,
         CornerRadius = new CornerRadius(radius),
-        Background = new LinearGradientBrush(
-            Color.FromRgb(0xEC, 0xEE, 0xFC),
-            Color.FromRgb(0xE0, 0xE5, 0xFF),
-            45),
+        Background = Theme.PrimarySoft,
         Child = new TextBlock
         {
             Text = "✦",

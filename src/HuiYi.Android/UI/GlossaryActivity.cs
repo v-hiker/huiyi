@@ -42,6 +42,9 @@ namespace HuiYi.App.UI;
 [Register("io.github.lingyichen.huiyi.UI.GlossaryActivity")]
 public sealed class GlossaryActivity : AppCompatActivity
 {
+    public const string ExtraProjectId = "project_id";
+
+    private const string StateCurrentProject = "glossary_current_project";
     private const string StateFilterGroup = "glossary_filter_group";
     private const string StateSearchQuery = "glossary_search_query";
     private const string StateTryExpanded = "glossary_try_expanded";
@@ -52,23 +55,26 @@ public sealed class GlossaryActivity : AppCompatActivity
     private const int SearchDebounceMs = 100;
     private const int MaxImportBytes = 10 * 1024 * 1024;
 
-    private static readonly int ColorInk = Color.Rgb(0x1E, 0x22, 0x35);
-    private static readonly int ColorMuted = Color.Rgb(0x64, 0x6B, 0x80);
-    private static readonly int ColorFaint = Color.Rgb(0x9A, 0xA1, 0xB2);
-    private static readonly int ColorLine = Color.Rgb(0xE3, 0xE6, 0xEE);
-    private static readonly int ColorGround = Color.Rgb(0xF5, 0xF6, 0xFA);
-    private static readonly int ColorPrimary = Color.Rgb(0x4F, 0x5B, 0xD5);
-    private static readonly int ColorPrimarySoft = Color.Rgb(0xEC, 0xEE, 0xFC);
-    private static readonly int ColorPrimaryStroke = Color.Rgb(0xD5, 0xDA, 0xFA);
-    private static readonly int ColorWarnSoft = Color.Rgb(0xFD, 0xF4, 0xE7);
-    private static readonly int ColorDanger = Color.Rgb(0xD5, 0x48, 0x4D);
+    private static int ColorInk => AppColors.Ink();
+    private static int ColorMuted => AppColors.Muted();
+    private static int ColorFaint => AppColors.Faint();
+    private static int ColorLine => AppColors.Line();
+    private static int ColorGround => AppColors.Ground();
+    private static int ColorPrimary => AppColors.Primary();
+    private static int ColorPrimarySoft => AppColors.PrimarySoft();
+    private static int ColorPrimaryStroke => AppColors.PrimaryBorder();
+    private static int ColorWarnSoft => AppColors.WarnSoft();
+    private static int ColorDanger => AppColors.Danger();
 
     private AndroidAppModel Model => HuiYiApplication.CurrentModel;
 
-    public static Intent CreateIntent(Context context)
+    public static Intent CreateIntent(Context context, string? projectId = null)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return new Intent(context, typeof(GlossaryActivity));
+        var intent = new Intent(context, typeof(GlossaryActivity));
+        if (!string.IsNullOrWhiteSpace(projectId))
+            intent.PutExtra(ExtraProjectId, projectId);
+        return intent;
     }
 
     private readonly Handler uiHandler = new(Looper.MainLooper!);
@@ -94,9 +100,14 @@ public sealed class GlossaryActivity : AppCompatActivity
     private MaterialSwitch? aiCheckSwitch;
 
     // Filter & list
+    private LinearLayout? projectScopeRow;
+    private TextView? projectScopeLabel;
+    private Spinner? projectScopeSpinner;
+    private TextView? projectHintText;
     private LinearLayout? searchBox;
     private TextInputEditText? searchInput;
     private ImageButton? searchClearBtn;
+    private View? groupScroll;
     private LinearLayout? groupRow;
     private LinearLayout? scopeBar;
     private TextView? scopeText;
@@ -122,6 +133,10 @@ public sealed class GlossaryActivity : AppCompatActivity
     private TextView? tryResultText;
     private TextView? tryFixesText;
 
+    private string? currentProject;
+    private List<(string? Id, string Label)> projectScopeOptions = [];
+    private string? projectScopeKey;
+    private bool suppressProjectSpinner;
     private string selectedGroupFilter = FilterAll;
     private string searchQuery = "";
     private bool isTryExpanded;
@@ -142,10 +157,17 @@ public sealed class GlossaryActivity : AppCompatActivity
 
         if (savedInstanceState != null)
         {
+            currentProject = savedInstanceState.GetString(StateCurrentProject, null);
             selectedGroupFilter = savedInstanceState.GetString(StateFilterGroup, FilterAll) ?? FilterAll;
             searchQuery = (savedInstanceState.GetString(StateSearchQuery, "") ?? "").Trim();
             isTryExpanded = savedInstanceState.GetBoolean(StateTryExpanded, false);
             tryDraft = savedInstanceState.GetString(StateTryInput, "") ?? "";
+        }
+        else
+        {
+            var extraProject = Intent?.GetStringExtra(ExtraProjectId);
+            if (!string.IsNullOrWhiteSpace(extraProject) && Model.Store.HasGroup(extraProject))
+                currentProject = extraProject;
         }
 
         BindViews();
@@ -182,6 +204,8 @@ public sealed class GlossaryActivity : AppCompatActivity
     protected override void OnSaveInstanceState(Bundle outState)
     {
         base.OnSaveInstanceState(outState);
+        if (!string.IsNullOrEmpty(currentProject))
+            outState.PutString(StateCurrentProject, currentProject);
         outState.PutString(StateFilterGroup, selectedGroupFilter);
         outState.PutString(StateSearchQuery, searchQuery);
         outState.PutBoolean(StateTryExpanded, isTryExpanded);
@@ -216,9 +240,14 @@ public sealed class GlossaryActivity : AppCompatActivity
         aiCheckSub = FindViewById<TextView>(Resource.Id.glossaryAiCheckSub);
         aiCheckSwitch = FindViewById<MaterialSwitch>(Resource.Id.glossaryAiCheckSwitch);
 
+        projectScopeRow = FindViewById<LinearLayout>(Resource.Id.glossaryProjectScopeRow);
+        projectScopeLabel = FindViewById<TextView>(Resource.Id.glossaryProjectScopeLabel);
+        projectScopeSpinner = FindViewById<Spinner>(Resource.Id.glossaryProjectScopeSpinner);
+        projectHintText = FindViewById<TextView>(Resource.Id.glossaryProjectHint);
         searchBox = FindViewById<LinearLayout>(Resource.Id.glossarySearchBox);
         searchInput = FindViewById<TextInputEditText>(Resource.Id.glossarySearchInput);
         searchClearBtn = FindViewById<ImageButton>(Resource.Id.glossarySearchClearBtn);
+        groupScroll = FindViewById<View>(Resource.Id.glossaryGroupScroll);
         groupRow = FindViewById<LinearLayout>(Resource.Id.glossaryGroupRow);
         scopeBar = FindViewById<LinearLayout>(Resource.Id.glossaryScopeBar);
         scopeText = FindViewById<TextView>(Resource.Id.glossaryScopeText);
@@ -245,6 +274,12 @@ public sealed class GlossaryActivity : AppCompatActivity
     private void StyleControls()
     {
         var dp = Resources!.DisplayMetrics!.Density;
+        if (projectScopeRow != null)
+        {
+            var bg = LiveNotesViewBuilder.MakeRounded(ColorGround, 10 * dp);
+            bg.SetStroke((int)Math.Max(1, dp), new Color(ColorLine));
+            projectScopeRow.Background = bg;
+        }
         if (searchBox != null)
         {
             var bg = LiveNotesViewBuilder.MakeRounded(ColorGround, 10 * dp);
@@ -272,18 +307,7 @@ public sealed class GlossaryActivity : AppCompatActivity
         ViewCompat.RequestApplyInsets(root);
     }
 
-    private void ConfigureStatusBar()
-    {
-        if (Window == null) return;
-        if (!OperatingSystem.IsAndroidVersionAtLeast(35))
-        {
-#pragma warning disable CA1422
-            Window.SetStatusBarColor(Color.White);
-#pragma warning restore CA1422
-        }
-        var controller = WindowCompat.GetInsetsController(Window, Window.DecorView);
-        if (controller != null) controller.AppearanceLightStatusBars = true;
-    }
+    private void ConfigureStatusBar() => AppColors.ApplyStatusBar(this);
 
     private void SetupRecycler()
     {
@@ -339,6 +363,21 @@ public sealed class GlossaryActivity : AppCompatActivity
             };
         }
 
+        if (projectScopeSpinner != null)
+        {
+            projectScopeSpinner.ItemSelected += (_, args) =>
+            {
+                if (suppressProjectSpinner) return;
+                var next = args.Position >= 0 && args.Position < projectScopeOptions.Count
+                    ? projectScopeOptions[args.Position].Id
+                    : null;
+                if (next == currentProject) return;
+                currentProject = next;
+                groupsRenderKey = null;
+                RefreshAll();
+            };
+        }
+
         if (searchClearBtn != null) searchClearBtn.Click += (_, _) => ClearSearch();
 
         if (searchInput != null)
@@ -384,12 +423,14 @@ public sealed class GlossaryActivity : AppCompatActivity
             L.Changed += OnLanguageChanged;
             Model.StateChanged += OnModelStateChanged;
             Model.Glossary.Changed += OnGlossaryChanged;
+            Model.Store.Changed += OnStoreChanged;
         }
         else
         {
             L.Changed -= OnLanguageChanged;
             Model.StateChanged -= OnModelStateChanged;
             Model.Glossary.Changed -= OnGlossaryChanged;
+            Model.Store.Changed -= OnStoreChanged;
         }
     }
 
@@ -397,6 +438,7 @@ public sealed class GlossaryActivity : AppCompatActivity
     {
         if (!IsAlive()) return;
         groupsRenderKey = null;
+        projectScopeKey = null;
         RefreshAll();
     });
 
@@ -412,20 +454,82 @@ public sealed class GlossaryActivity : AppCompatActivity
         RefreshAll();
     });
 
+    private void OnStoreChanged() => Model.Ui(() =>
+    {
+        if (!IsAlive()) return;
+        projectScopeKey = null;
+        RefreshAll();
+    });
+
     private bool IsAlive() => isStarted && !IsDestroyed && !IsFinishing;
 
     private void RefreshAll()
     {
         if (IsDestroyed || IsFinishing) return;
 
-        var allTerms = Model.Glossary.Terms;
-        RenderLocalizedCopy(allTerms.Count);
+        RefreshProjectScopeSpinner();
+        var scopeTerms = Model.Glossary.TermsIn(currentProject);
+        RenderLocalizedCopy(scopeTerms.Count);
         SyncSwitchState();
-        RefreshGroupChips();
-        RefreshScopeBar();
-        RefreshTermList(allTerms);
+        var isGlobal = currentProject == null;
+        if (moreBtn != null) moreBtn.Visibility = isGlobal ? ViewStates.Visible : ViewStates.Gone;
+        if (projectHintText != null) projectHintText.Visibility = isGlobal ? ViewStates.Gone : ViewStates.Visible;
+        if (groupScroll != null) groupScroll.Visibility = isGlobal ? ViewStates.Visible : ViewStates.Gone;
+        if (isGlobal)
+        {
+            RefreshGroupChips();
+            RefreshScopeBar();
+        }
+        else if (scopeBar != null)
+        {
+            scopeBar.Visibility = ViewStates.Gone;
+        }
+        RefreshTermList(scopeTerms);
         SyncTryCardVisibility();
         RefreshTryIt();
+    }
+
+    private void RefreshProjectScopeSpinner()
+    {
+        if (projectScopeSpinner == null) return;
+        if (currentProject != null && !Model.Store.HasGroup(currentProject))
+            currentProject = null;
+
+        var groups = Model.Store.Groups;
+        var nextOptions = new List<(string? Id, string Label)>(groups.Count + 1)
+        {
+            (null, L.T("全局词库")),
+        };
+        foreach (var g in groups)
+            nextOptions.Add((g.Id, L.F("项目：{0}", g.Name)));
+
+        var key = L.Language + "|" + string.Join("|", nextOptions.Select(o => $"{o.Id ?? ""}:{o.Label}"));
+        if (key != projectScopeKey)
+        {
+            projectScopeKey = key;
+            projectScopeOptions = nextOptions;
+            var scopeAdapter = new ArrayAdapter<string>(
+                this,
+                Android.Resource.Layout.SimpleSpinnerItem,
+                nextOptions.Select(o => o.Label).ToList());
+            scopeAdapter.SetDropDownViewResource(Android.Resource.Layout.SimpleSpinnerDropDownItem);
+            suppressProjectSpinner = true;
+            projectScopeSpinner.Adapter = scopeAdapter;
+            suppressProjectSpinner = false;
+        }
+
+        var targetIndex = 0;
+        if (currentProject != null)
+        {
+            var found = projectScopeOptions.FindIndex(o => o.Id == currentProject);
+            if (found >= 0) targetIndex = found;
+        }
+        if (projectScopeSpinner.SelectedItemPosition != targetIndex)
+        {
+            suppressProjectSpinner = true;
+            projectScopeSpinner.SetSelection(targetIndex, false);
+            suppressProjectSpinner = false;
+        }
     }
 
     private void RenderLocalizedCopy(int totalCount)
@@ -442,6 +546,8 @@ public sealed class GlossaryActivity : AppCompatActivity
         if (aiCheckSub != null)
             aiCheckSub.Text = L.T("一句话里有读音接近词条、但没到自动替换程度的字时，让大模型判断要不要改。只采纳改成词库写法的改动；会消耗你的大模型额度，默认关闭。");
 
+        if (projectScopeLabel != null) projectScopeLabel.Text = L.T("词库范围");
+        if (projectHintText != null) projectHintText.Text = L.T("项目词只保存在本机。");
         if (searchInput != null) searchInput.Hint = L.T("搜索词条");
         if (searchClearBtn != null) searchClearBtn.ContentDescription = L.T("清除搜索");
         if (scopeBtn != null) scopeBtn.Text = L.T("设置适用模板");
@@ -531,7 +637,7 @@ public sealed class GlossaryActivity : AppCompatActivity
         pill.SetMinHeight((int)(34 * dp));
         pill.SetPadding((int)(12 * dp), (int)(6 * dp), (int)(12 * dp), (int)(6 * dp));
 
-        var bg = LiveNotesViewBuilder.MakeRounded(selected ? ColorPrimarySoft : Color.White, 17 * dp);
+        var bg = LiveNotesViewBuilder.MakeRounded(selected ? ColorPrimarySoft : AppColors.Surface(this), 17 * dp);
         bg.SetStroke((int)Math.Max(1, dp), new Color(selected ? ColorPrimary : ColorLine));
         pill.Background = bg;
         pill.SetTextColor(new Color(selected ? ColorPrimary : ColorMuted));
@@ -681,16 +787,17 @@ public sealed class GlossaryActivity : AppCompatActivity
     {
         if (IsDestroyed || IsFinishing || adapter == null) return;
 
-        var all = cachedAll ?? Model.Glossary.Terms;
+        var all = cachedAll ?? Model.Glossary.TermsIn(currentProject);
         var q = searchQuery;
+        var isGlobal = currentProject == null;
 
         var filtered = all
-            .Where(t => MatchesGroupFilter(t) && MatchesSearch(t, q))
+            .Where(t => (!isGlobal || MatchesGroupFilter(t)) && MatchesSearch(t, q))
             .OrderBy(t => t.Text, StringComparer.CurrentCulture)
             .Select(t => new GlossaryTermItem(
                 t.Id,
                 t.Text,
-                t.Group,
+                isGlobal ? t.Group : "",
                 t.Misheard.Count > 0 ? L.F("常被听成 {0}", string.Join("、", t.Misheard)) : "",
                 t.Translations.Count > 0 ? L.F("译法：{0}", GlossaryTerm.FormatTranslations(t.Translations)) : "",
                 t.Note,
@@ -747,43 +854,53 @@ public sealed class GlossaryActivity : AppCompatActivity
 
     private void OnTermCardClicked(GlossaryTermItem item)
     {
-        var term = Model.Glossary.Terms.FirstOrDefault(t => t.Id == item.Id);
+        var term = Model.Glossary.TermsIn(currentProject).FirstOrDefault(t => t.Id == item.Id);
         if (term != null)
             ShowTermEditorDialog(term);
     }
 
     private void OnTermGroupClicked(GlossaryTermItem item)
     {
-        if (!string.IsNullOrEmpty(item.Group))
+        if (currentProject == null && !string.IsNullOrEmpty(item.Group))
             ShowGroupScopeDialog(item.Group);
     }
 
     private void OnTermEnabledChanged(GlossaryTermItem item, bool enabled)
     {
-        var term = Model.Glossary.Terms.FirstOrDefault(t => t.Id == item.Id);
-        if (term == null || term.Enabled == enabled) return;
-        term.Enabled = enabled;
-        Model.Glossary.Save(term);
+        var observed = Model.Glossary.TermsIn(currentProject).FirstOrDefault(t => t.Id == item.Id);
+        if (observed == null || observed.Enabled == enabled) return;
+        var updated = observed.Clone();
+        updated.Enabled = enabled;
+        var result = Model.Glossary.SaveIn(currentProject, updated, observed);
+        if (result != GlossaryWriteResult.Saved)
+        {
+            ShowToast(GlossaryScopeUi.Error(result));
+            RefreshAll();
+        }
     }
 
     private void OnTermDeleteClicked(GlossaryTermItem item)
     {
-        var term = Model.Glossary.Terms.FirstOrDefault(t => t.Id == item.Id);
+        var term = Model.Glossary.TermsIn(currentProject).FirstOrDefault(t => t.Id == item.Id);
         if (term != null)
-            ConfirmDeleteTerm(term);
+            ConfirmDeleteTerm(term, currentProject);
     }
 
-    private void ConfirmDeleteTerm(GlossaryTerm term)
+    private void ConfirmDeleteTerm(GlossaryTerm term, string? scopeProject)
     {
         if (IsDestroyed || IsFinishing) return;
+        var observed = term.Clone();
         subDialog?.Dismiss();
         var dialog = new MaterialAlertDialogBuilder(this)
             .SetTitle(L.F("删除词条「{0}」？", term.Text))!
             .SetMessage(L.T("之后的会议不再按它纠正和翻译，已经记下的内容不受影响。"))!
             .SetPositiveButton(L.T("删除"), (_, _) =>
             {
-                Model.Glossary.Remove(term.Id);
-                ShowToast(L.T("已删除词条"));
+                var result = Model.Glossary.DeleteIn(scopeProject, observed);
+                if (result != GlossaryWriteResult.Saved)
+                    ShowToast(GlossaryScopeUi.Error(result));
+                else
+                    ShowToast(L.T("已删除词条"));
             })!
             .SetNegativeButton(L.T("取消"), (_, _) => { })!
             .Show()!;
@@ -797,6 +914,9 @@ public sealed class GlossaryActivity : AppCompatActivity
     {
         if (IsDestroyed || IsFinishing) return;
         var isNew = existing == null;
+        var observed = existing?.Clone();
+        var sourceProject = currentProject;
+        var editProject = sourceProject;
         var dp = Resources!.DisplayMetrics!.Density;
         var existingGroups = Model.Glossary.Groups.ToArray();
 
@@ -804,7 +924,77 @@ public sealed class GlossaryActivity : AppCompatActivity
         var body = new LinearLayout(this) { Orientation = Orientation.Vertical };
         body.SetPadding((int)(20 * dp), (int)(10 * dp), (int)(20 * dp), (int)(6 * dp));
 
-        var textLayout = CreateInputLayout(L.T("正确写法"), L.T("比如：伊丽静、Kubernetes、网关"), dp);
+        var scopeLabel = new TextView(this)
+        {
+            Text = L.T("所属范围"),
+            TextSize = 12f,
+            LayoutParameters = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MatchParent,
+                ViewGroup.LayoutParams.WrapContent)
+            {
+                BottomMargin = (int)(4 * dp),
+            },
+        };
+        scopeLabel.SetTypeface(Typeface.DefaultBold, TypefaceStyle.Bold);
+        scopeLabel.SetTextColor(new Color(ColorMuted));
+        body.AddView(scopeLabel);
+
+        var scopeOptions = new List<(string? Id, string Label)>
+        {
+            (null, L.T("全局词库")),
+        };
+        foreach (var g in Model.Store.Groups)
+            scopeOptions.Add((g.Id, L.F("项目：{0}", g.Name)));
+        if (sourceProject != null && scopeOptions.All(o => o.Id != sourceProject))
+            scopeOptions.Add((sourceProject, L.T("项目已不存在")));
+
+        var scopeBox = new LinearLayout(this)
+        {
+            Orientation = Orientation.Horizontal,
+            LayoutParameters = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MatchParent,
+                ViewGroup.LayoutParams.WrapContent),
+        };
+        scopeBox.SetGravity(GravityFlags.CenterVertical);
+        scopeBox.SetPadding((int)(10 * dp), (int)(4 * dp), (int)(10 * dp), (int)(4 * dp));
+        var scopeBoxBg = LiveNotesViewBuilder.MakeRounded(ColorGround, 10 * dp);
+        scopeBoxBg.SetStroke((int)Math.Max(1, dp), new Color(ColorLine));
+        scopeBox.Background = scopeBoxBg;
+
+        var scopeSpinner = new Spinner(this, SpinnerMode.Dropdown)
+        {
+            LayoutParameters = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MatchParent,
+                ViewGroup.LayoutParams.WrapContent),
+        };
+        scopeSpinner.SetMinimumHeight((int)(38 * dp));
+        var scopeAdapter = new ArrayAdapter<string>(
+            this,
+            Android.Resource.Layout.SimpleSpinnerItem,
+            scopeOptions.Select(o => o.Label).ToList());
+        scopeAdapter.SetDropDownViewResource(Android.Resource.Layout.SimpleSpinnerDropDownItem);
+        scopeSpinner.Adapter = scopeAdapter;
+        var initialScopeIdx = scopeOptions.FindIndex(o => o.Id == editProject);
+        if (initialScopeIdx >= 0) scopeSpinner.SetSelection(initialScopeIdx, false);
+        scopeBox.AddView(scopeSpinner);
+        body.AddView(scopeBox);
+
+        var scopeProjectNote = new TextView(this)
+        {
+            Text = L.T("项目词只保存在本机。"),
+            TextSize = 11.5f,
+            Visibility = editProject != null ? ViewStates.Visible : ViewStates.Gone,
+            LayoutParameters = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MatchParent,
+                ViewGroup.LayoutParams.WrapContent)
+            {
+                TopMargin = (int)(4 * dp),
+            },
+        };
+        scopeProjectNote.SetTextColor(new Color(ColorMuted));
+        body.AddView(scopeProjectNote);
+
+        var textLayout = CreateInputLayout(L.T("正确写法"), L.T("比如：伊丽静、Kubernetes、网关"), dp, topMarginDp: 12);
         var textInput = CreateEditText(textLayout, existing?.Text ?? "", singleLine: true);
         textLayout.AddView(textInput);
         body.AddView(textLayout);
@@ -848,7 +1038,7 @@ public sealed class GlossaryActivity : AppCompatActivity
 
         var initialGroup = existing != null
             ? existing.Group
-            : IsCustomGroupFilter(selectedGroupFilter)
+            : sourceProject == null && IsCustomGroupFilter(selectedGroupFilter)
                 ? selectedGroupFilter
                 : "";
         var groupInput = new MaterialAutoCompleteTextView(groupLayout.Context!)
@@ -875,6 +1065,7 @@ public sealed class GlossaryActivity : AppCompatActivity
             };
         }
         groupLayout.AddView(groupInput);
+        groupLayout.Visibility = sourceProject == null && editProject == null ? ViewStates.Visible : ViewStates.Gone;
         body.AddView(groupLayout);
 
         var noteLayout = CreateInputLayout(
@@ -904,12 +1095,58 @@ public sealed class GlossaryActivity : AppCompatActivity
         };
         body.AddView(exactHelper);
 
+        MaterialButton? promoteBtn = null;
+        if (!isNew && sourceProject != null && Model.Store.HasGroup(sourceProject))
+        {
+            promoteBtn = new MaterialButton(this)
+            {
+                Text = L.T("提升为全局…"),
+                TextSize = 13f,
+                InsetTop = 0,
+                InsetBottom = 0,
+                LayoutParameters = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MatchParent,
+                    ViewGroup.LayoutParams.WrapContent)
+                {
+                    TopMargin = (int)(12 * dp),
+                },
+            };
+            promoteBtn.SetMinHeight((int)(38 * dp));
+            promoteBtn.CornerRadius = (int)(10 * dp);
+            promoteBtn.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(new Color(ColorPrimarySoft));
+            promoteBtn.SetTextColor(new Color(ColorPrimary));
+            body.AddView(promoteBtn);
+        }
+
         scroll.AddView(body);
+
+        scopeSpinner.ItemSelected += (_, args) =>
+        {
+            editProject = args.Position >= 0 && args.Position < scopeOptions.Count
+                ? scopeOptions[args.Position].Id
+                : null;
+            groupLayout.Visibility = sourceProject == null && editProject == null ? ViewStates.Visible : ViewStates.Gone;
+            scopeProjectNote.Visibility = editProject != null ? ViewStates.Visible : ViewStates.Gone;
+            if (promoteBtn != null)
+                promoteBtn.Visibility = editProject == sourceProject ? ViewStates.Visible : ViewStates.Gone;
+        };
 
         textInput.TextChanged += (_, _) =>
         {
             if (!string.IsNullOrWhiteSpace(textInput.Text))
                 textLayout.Error = null;
+        };
+
+        GlossaryTerm BuildDraft(string rightText) => new()
+        {
+            Id = observed?.Id ?? Guid.NewGuid().ToString("N")[..12],
+            Text = rightText,
+            Misheard = GlossaryTerm.ParseList(misheardInput.Text ?? ""),
+            Translations = GlossaryTerm.ParseTranslations(trInput.Text ?? ""),
+            Group = sourceProject == null && editProject == null ? (groupInput.Text ?? "").Trim() : (observed?.Group ?? ""),
+            Note = (noteInput.Text ?? "").Trim(),
+            ExactOnly = exactSwitch.Checked,
+            Enabled = enabledSwitch.Checked,
         };
 
         activeDialog?.Dismiss();
@@ -921,7 +1158,7 @@ public sealed class GlossaryActivity : AppCompatActivity
 
         if (!isNew)
         {
-            builder.SetNeutralButton(L.T("删除"), (_, _) => ConfirmDeleteTerm(existing!));
+            builder.SetNeutralButton(L.T("删除"), (_, _) => ConfirmDeleteTerm(observed!, sourceProject));
         }
 
         var dialog = builder.Show()!;
@@ -929,6 +1166,21 @@ public sealed class GlossaryActivity : AppCompatActivity
 
         if (!isNew && dialog.GetButton((int)DialogButtonType.Neutral) is { } neutralBtn)
             neutralBtn.SetTextColor(new Color(ColorDanger));
+
+        if (promoteBtn != null)
+        {
+            promoteBtn.Click += (_, _) =>
+            {
+                var rightText = textInput.Text?.Trim() ?? "";
+                if (rightText.Length == 0)
+                {
+                    textLayout.Error = L.T("请输入正确写法");
+                    textInput.RequestFocus();
+                    return;
+                }
+                TryMoveTerm(dialog, observed!, sourceProject, BuildDraft(rightText), destination: null);
+            };
+        }
 
         var saveBtn = dialog.GetButton((int)DialogButtonType.Positive);
         if (saveBtn != null)
@@ -943,21 +1195,27 @@ public sealed class GlossaryActivity : AppCompatActivity
                     return;
                 }
 
-                var term = new GlossaryTerm
+                var term = BuildDraft(rightText);
+                var sourceExists = sourceProject == null || Model.Store.HasGroup(sourceProject);
+                if (!isNew && editProject != sourceProject && sourceExists)
                 {
-                    Id = existing?.Id ?? Guid.NewGuid().ToString("N")[..12],
-                    Text = rightText,
-                    Misheard = GlossaryTerm.ParseList(misheardInput.Text ?? ""),
-                    Translations = GlossaryTerm.ParseTranslations(trInput.Text ?? ""),
-                    Group = (groupInput.Text ?? "").Trim(),
-                    Note = (noteInput.Text ?? "").Trim(),
-                    ExactOnly = exactSwitch.Checked,
-                    Enabled = enabledSwitch.Checked,
-                };
+                    TryMoveTerm(dialog, observed!, sourceProject, term, editProject);
+                    return;
+                }
 
-                Model.Glossary.Save(term);
+                var newScope = editProject != sourceProject;
+                if (!sourceExists && newScope)
+                    term.Id = Guid.NewGuid().ToString("N")[..12];
 
-                if (selectedGroupFilter != FilterAll)
+                var result = Model.Glossary.SaveIn(editProject, term, isNew || !sourceExists ? null : observed);
+                if (result != GlossaryWriteResult.Saved)
+                {
+                    ShowToast(GlossaryScopeUi.Error(result));
+                    return;
+                }
+
+                currentProject = editProject;
+                if (currentProject == null && selectedGroupFilter != FilterAll)
                 {
                     var matchesCurrent = string.IsNullOrEmpty(term.Group)
                         ? selectedGroupFilter == FilterGeneral
@@ -971,9 +1229,108 @@ public sealed class GlossaryActivity : AppCompatActivity
 
                 dialog.Dismiss();
                 RefreshAll();
-                ShowToast(L.T("已保存，之后识别、翻译和纪要都会用上"));
+                ShowToast(L.F("已保存到{0}", GlossaryScopeUi.ScopeName(Model.Store, currentProject)));
             };
         }
+    }
+
+    private void TryMoveTerm(
+        AndroidX.AppCompat.App.AlertDialog editorDialog,
+        GlossaryTerm observed,
+        string? sourceProject,
+        GlossaryTerm draft,
+        string? destination)
+    {
+        if (IsDestroyed || IsFinishing) return;
+        if (draft.Text.Length == 0)
+        {
+            ShowToast(GlossaryScopeUi.Error(GlossaryWriteResult.Empty));
+            return;
+        }
+
+        var existingTarget = Model.Glossary.TermsIn(destination)
+            .FirstOrDefault(t => Glossary.SameText(t.Text, draft.Text));
+        string? effect = null;
+        if (destination == null)
+        {
+            var eligibility = Model.Glossary.PromotionEligibility(draft, existingTarget);
+            if (eligibility != GlossaryWriteResult.Saved)
+            {
+                ShowToast(GlossaryScopeUi.Error(eligibility));
+                return;
+            }
+            effect = L.T("提升后适用于所有会议；启用全局词库同步时，此词条也会同步。其他项目的同名词仍优先。");
+        }
+        else if (sourceProject == null)
+        {
+            effect = L.T("移动后只在目标项目生效，不再随全局词库同步，也不再限定纪要模板。");
+        }
+
+        void ExecuteMove()
+        {
+            var (result, _) = Model.Glossary.MoveTerm(observed.Id, sourceProject, destination, observed, draft, existingTarget);
+            if (result != GlossaryWriteResult.Saved)
+            {
+                ShowToast(GlossaryScopeUi.Error(result == GlossaryWriteResult.ConfirmationRequired
+                    ? GlossaryWriteResult.Conflict
+                    : result));
+                return;
+            }
+
+            currentProject = destination;
+            if (currentProject == null)
+                selectedGroupFilter = FilterAll;
+            groupsRenderKey = null;
+            searchQuery = "";
+            if (searchInput != null)
+            {
+                suppressFieldEvents = true;
+                searchInput.Text = "";
+                suppressFieldEvents = false;
+                UpdateSearchClearVisibility();
+            }
+
+            editorDialog.Dismiss();
+            RefreshAll();
+            ShowToast(L.F("已保存到{0}", GlossaryScopeUi.ScopeName(Model.Store, currentProject)));
+        }
+
+        if (existingTarget != null)
+        {
+            var message = L.F(
+                "目标词条：\n{0}\n\n要移动的词条：\n{1}\n\n合并误听写法，冲突时保留目标词条的译法和说明。",
+                GlossaryScopeUi.Describe(existingTarget),
+                GlossaryScopeUi.Describe(draft));
+            if (effect != null) message += "\n\n" + effect;
+            ShowConfirmSubDialog(L.T("目标词库已有同名词条"), message, L.T("确认合并"), ExecuteMove);
+            return;
+        }
+
+        if (destination == null)
+        {
+            ShowConfirmSubDialog(L.T("提升为全局词条？"), effect!, L.T("确认提升"), ExecuteMove);
+            return;
+        }
+
+        if (effect != null)
+        {
+            ShowConfirmSubDialog(L.T("移到项目词库？"), effect, L.T("移动"), ExecuteMove);
+            return;
+        }
+
+        ExecuteMove();
+    }
+
+    private void ShowConfirmSubDialog(string title, string message, string confirmLabel, Action onConfirmed)
+    {
+        if (IsDestroyed || IsFinishing) return;
+        subDialog?.Dismiss();
+        subDialog = new MaterialAlertDialogBuilder(this)
+            .SetTitle(title)!
+            .SetMessage(message)!
+            .SetPositiveButton(confirmLabel, (_, _) => onConfirmed())!
+            .SetNegativeButton(L.T("取消"), (_, _) => { })!
+            .Show();
     }
 
     private TextInputLayout CreateInputLayout(
@@ -1114,7 +1471,8 @@ public sealed class GlossaryActivity : AppCompatActivity
             return;
         }
 
-        var (fixedText, fixes) = Model.Glossary.FixWithDetails(text);
+        var template = Model.TemplateFor(null).Id;
+        var (fixedText, fixes) = Model.Glossary.FixWithDetails(text, template, currentProject);
 
         if (tryPreview != null)
         {
@@ -1590,4 +1948,31 @@ public sealed class GlossaryActivity : AppCompatActivity
             return insets;
         }
     }
+}
+
+internal static class GlossaryScopeUi
+{
+    internal static string ScopeName(SessionStore store, string? project) => project == null
+        ? L.T("全局词库")
+        : store.Groups.FirstOrDefault(g => g.Id == project) is { } group
+            ? L.F("项目：{0}", group.Name)
+            : L.T("项目已不存在");
+
+    internal static string Error(GlossaryWriteResult result) => L.T(result switch
+    {
+        GlossaryWriteResult.Empty => "请输入正确写法。",
+        GlossaryWriteResult.Conflict => "已有同名词条，或词条已变更。请重新选择或改名。",
+        GlossaryWriteResult.InvalidProject => "项目已不存在，请另选保存范围。",
+        GlossaryWriteResult.ConfirmationRequired => "请先确认合并。",
+        GlossaryWriteResult.ProjectDisabled => "项目词条已停用。启用后才能提升为全局。",
+        GlossaryWriteResult.GlobalDisabled => "同名全局词条已停用，项目词条已保留。",
+        GlossaryWriteResult.GlobalTemplateLimited => "同名全局词条限定了纪要模板，项目词条已保留。",
+        GlossaryWriteResult.SourceRemovalFailed => "已写入目标词库，原词条未能移除。请重试。",
+        _ => "保存失败，请检查数据目录的写入权限后重试。",
+    });
+
+    internal static string Describe(GlossaryTerm term) => $"{term.Text}\n"
+        + L.F("常被听成 {0}", term.Misheard is { Count: > 0 } ? string.Join("、", term.Misheard) : "—")
+        + "\n" + L.F("译法：{0}", term.Translations.Count > 0 ? GlossaryTerm.FormatTranslations(term.Translations) : "—")
+        + (term.Note.Length > 0 ? $"\n{term.Note}" : "");
 }

@@ -1,7 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using HuiYi.Localization;
 
@@ -24,8 +27,13 @@ public partial class App : Application
     private RecordsWindow? records;
     private TemplateWindow? templates;
     private GlossaryWindow? glossary;
+    private StickyNotesWindow? stickyNotes;
     private SettingsWindow? settings;
     private ToastWindow? toast;
+    private Dialog? endMeetingDialog;
+    private object? endMeetingRun;
+    private Control? endMeetingClosedBy;
+    private DateTime endMeetingClosedAt;
     private IClassicDesktopStyleApplicationLifetime? desktop;
     private readonly MeetingStartWatch meetingStartWatch = new();
     private Timer? meetingDetectTimer;
@@ -54,6 +62,8 @@ public partial class App : Application
         };
         Model = new MacAppModel();
         if (Arg("--ui-language") is { } language) L.SetLanguage(language);
+        ActualThemeVariantChanged += (_, _) => Palette.ApplyTheme(ActualThemeVariant == ThemeVariant.Dark);
+        ApplyTheme();
         // However the app quits (the menu, the Dock, ⌘Q, logging out, the system reopening it after a
         // permission): the meeting ends, the records are written and the system mic is given back.
         lifetime.ShutdownRequested += (_, _) => Model.Shutdown();
@@ -104,6 +114,7 @@ public partial class App : Application
         var show = Arg("--show");
         if (show == "setup" || !Model.Settings.OnboardingDone || !Model.ModelsReady) OpenSetup();
         else if (show == "main") OpenRecords();
+        else if (show == "sticky") OpenStickyNotes();
         else if (show == "settings") OpenSettings();
         else if (show == "interpreting") OpenSettings(SettingsWindow.Interpreting);
         else if (show == "ready") ShowReady();
@@ -113,7 +124,7 @@ public partial class App : Application
             ShowReady();
             OpenRecords();
         }
-        if (args.Contains("--listen")) _ = ToggleListening();
+        if (args.Contains("--listen")) _ = StartListening();
         StartMeetingDetection();
         MacLoginItem.Refresh();
         Updates.Changed += () => Dispatcher.UIThread.Post(UpdateTray);
@@ -122,6 +133,17 @@ public partial class App : Application
         else StartUpdateChecks();
         // --say <text> [--say-language en]: 同声传译's voice says it, in my ears (--into-room: into BlackHole).
         if (Arg("--say") is { } say) _ = SayForDeveloper(say, Arg("--say-language") ?? "en", args.Contains("--into-room"));
+    }
+
+    public void ApplyTheme()
+    {
+        RequestedThemeVariant = Model.Settings.Theme switch
+        {
+            AppTheme.Light => ThemeVariant.Light,
+            AppTheme.Dark => ThemeVariant.Dark,
+            _ => ThemeVariant.Default,
+        };
+        Palette.ApplyTheme(ActualThemeVariant == ThemeVariant.Dark);
     }
 
     private async Task SayForDeveloper(string text, string language, bool intoRoom)
@@ -167,7 +189,7 @@ public partial class App : Application
         if (Model.IsListening || meetingPrompt is { IsVisible: true }) return;
         Log.Debug($"detect: {appName} in a call");
         meetingPrompt = new MeetingPromptWindow(Model, appName,
-            onStart: () => _ = ToggleListening(),
+            onStart: () => _ = StartListening(),
             onDismiss: () => meetingStartWatch.Dismiss(appId));
         meetingPrompt.Closed += (_, _) => meetingPrompt = null;
         meetingPrompt.ShowPrompt();
@@ -198,8 +220,10 @@ public partial class App : Application
         // The Windows tray's menu, item for item. A click on the Mac's menu-bar icon opens this menu
         // (Windows starts listening or opens the panel on a left click), so 打开实时面板 also works
         // before a meeting: it opens the panel waiting for 开始会议.
-        var listening = Model.IsListening;
-        Item(listening ? L.T("结束本场会议") : L.T("开始收听"), () => _ = ToggleListening());
+        var run = Model.ListeningRun;
+        var listening = run != null;
+        if (run != null) Item(L.T("结束本场会议"), () => RequestEndMeeting(run));
+        else Item(L.T("开始收听"), () => _ = StartListening());
         if (listening) Item(Model.IsPaused ? L.T("继续会议") : L.T("暂停会议"), Model.TogglePaused);
         Item(Model.Settings.Display == DisplayMode.Notes || !listening ? L.T("打开实时面板") : L.T("打开悬浮字幕"), listening ? ShowLive : ShowReady);
         var translate = Item(L.T("翻译字幕"), () => Model.SetTranslation(!Model.Settings.TranslationOn));
@@ -210,6 +234,7 @@ public partial class App : Application
         speak.IsChecked = Model.Settings.SpeakEnabled;
         menu.Items.Add(new NativeMenuItemSeparator());
         Item(L.T("会议记录"), () => OpenRecords());
+        Item(L.T("会议便签"), OpenStickyNotes);
         Item(L.T("纪要模板"), () => OpenTemplates());
         Item(L.T("词库"), OpenGlossary);
         Item(L.T("设置"), () => OpenSettings());
@@ -221,6 +246,7 @@ public partial class App : Application
 
     private void UpdateTray()
     {
+        if (!ReferenceEquals(endMeetingRun, Model.ListeningRun)) endMeetingDialog?.Close();
         if (tray == null) return;
         var live = Model.IsListening;
         tray.Icon = new WindowIcon(Icons.MenuBar(live));
@@ -251,21 +277,74 @@ public partial class App : Application
     }
 
     /// `showLive`: false from the setup's try, which shows the words itself.
-    public async Task ToggleListening(bool showLive = true)
+    public async Task StartListening(string? project = null, bool showLive = true)
     {
-        if (Model.IsListening)
-        {
-            // The panel stays: it shows the full notes being written for the meeting.
-            Model.StopListening();
-            subtitles?.Hide();
-            return;
-        }
+        if (Model.IsListening) return;
         if (!Model.ModelsReady)
         {
             OpenSetup();
             return;
         }
-        if (await Model.StartListening() && showLive) ShowLive();
+        if (await Model.StartListening(project: project) && showLive) ShowLive();
+    }
+
+    /// `anchor`: the 结束会议 button that asked; the confirmation opens beside it. None (the menu bar):
+    /// centred on the screen.
+    internal void RequestEndMeeting(object? run, Control? anchor = null)
+    {
+        if (run == null || !ReferenceEquals(run, Model.ListeningRun)) return;
+        // The press that started this click on the same button just closed the card: a second press closes it, as on Windows.
+        if (anchor != null && ReferenceEquals(anchor, endMeetingClosedBy) && DateTime.UtcNow - endMeetingClosedAt < TimeSpan.FromSeconds(1))
+        {
+            endMeetingClosedBy = null;
+            return;
+        }
+        if (endMeetingDialog is { } open)
+        {
+            if (ReferenceEquals(endMeetingRun, run))
+            {
+                MacWindows.ActivateApp();
+                open.Activate();
+                return;
+            }
+            open.Close();
+        }
+
+        // Stay independent of the opening window so the menu bar can bring the confirmation back.
+        // Keep it modeless: the user can still cancel an automatic end on the live panel.
+        var dialog = Dialog.EndMeeting(() => Model.StopListening(run), compact: anchor != null);
+        if (anchor != null) dialog.PlaceBeside(anchor);
+        else dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        dialog.Topmost = true;
+        dialog.Opened += (_, _) => ApplyCapturable(dialog);
+        endMeetingRun = run;
+        endMeetingDialog = dialog;
+        // The live panel and the subtitles never become key, so a click on them doesn't deactivate the
+        // card: close it on one (keep recording), like a click anywhere else.
+        EventHandler<PointerPressedEventArgs>? outside = null;
+        var owner = anchor == null ? null : TopLevel.GetTopLevel(anchor);
+        if (owner != null)
+        {
+            outside = (_, e) =>
+            {
+                if (e.Source is Visual v && (ReferenceEquals(v, anchor) || Avalonia.VisualTree.VisualExtensions.IsVisualAncestorOf(anchor!, v)))
+                {
+                    endMeetingClosedBy = anchor;
+                    endMeetingClosedAt = DateTime.UtcNow;
+                }
+                dialog.Close();
+            };
+            owner.AddHandler(InputElement.PointerPressedEvent, outside, RoutingStrategies.Tunnel, handledEventsToo: true);
+        }
+        dialog.Closed += (_, _) =>
+        {
+            if (owner != null && outside != null) owner.RemoveHandler(InputElement.PointerPressedEvent, outside);
+            endMeetingDialog = null;
+            endMeetingRun = null;
+        };
+        dialog.Show();
+        MacWindows.ActivateApp();
+        dialog.Activate();
     }
 
     /// Continues an ended meeting: its record grows on.
@@ -304,6 +383,7 @@ public partial class App : Application
         Model.Settings.Save();
         Log.Debug($"display: {mode}");
         if (Model.IsListening) ShowLive();
+        ApplyCapturable();
     }
 
     /// Shown or hidden in screenshots and screen sharing, as the setting now says.
@@ -311,6 +391,13 @@ public partial class App : Application
     {
         livePanel?.ApplyCapturable();
         subtitles?.ApplyCapturable();
+        if (endMeetingDialog is { } dialog) ApplyCapturable(dialog);
+    }
+
+    private void ApplyCapturable(Window window)
+    {
+        if (window.TryGetPlatformHandle() is { HandleDescriptor: "NSWindow" } h && h.Handle != IntPtr.Zero)
+            MacWindows.SetCapturable(h.Handle, !Model.Settings.HideFromCaptures);
     }
 
     /// Applies the saved opacity to the live panel and the subtitles at once.
@@ -377,14 +464,30 @@ public partial class App : Application
         Bring(templates);
     }
 
-    public void OpenGlossary()
+    public void OpenGlossary() => OpenGlossary(null);
+
+    public void OpenGlossary(string? project)
     {
         if (glossary == null)
         {
-            glossary = new GlossaryWindow(Model);
+            glossary = new GlossaryWindow(Model, project: project);
             glossary.Closed += (_, _) => glossary = null;
         }
+        else if (project != null)
+        {
+            _ = glossary.SelectProjectAsync(project);
+        }
         Bring(glossary);
+    }
+
+    public void OpenStickyNotes()
+    {
+        if (stickyNotes == null)
+        {
+            stickyNotes = new StickyNotesWindow();
+            stickyNotes.Closed += (_, _) => stickyNotes = null;
+        }
+        Bring(stickyNotes);
     }
 
     /// A normal window, in front.
@@ -457,6 +560,7 @@ public partial class App : Application
 
     public void Quit()
     {
+        endMeetingDialog?.Close();
         Model.StopCli();
         Model.Shutdown();
         if (tray != null) tray.IsVisible = false;

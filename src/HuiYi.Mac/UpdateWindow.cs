@@ -46,7 +46,7 @@ public sealed class UpdateWindow : Window
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         Topmost = true;
-        Background = Brushes.White;
+        Background = Palette.Surface;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         var title = new DockPanel
@@ -91,7 +91,7 @@ public sealed class UpdateWindow : Window
     private void ShowNotes(List<string> lines)
     {
         notesHost.Children.Clear();
-        var ink = Palette.Solid(0x3A, 0x3F, 0x4E);
+        var ink = Palette.Ink;
         if (lines.Count == 0)
         {
             notesHost.Children.Add(UiText.Bind(new TextBlock { FontSize = 13, Foreground = ink }, (TextBlock.TextProperty, () => L.T("改进了使用体验，修复了一些问题。"))));

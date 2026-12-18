@@ -51,18 +51,18 @@ public sealed class RecordsFragment : Fragment
     private const int LiveStoreThrottleMs = 450;
     private const int MaxImportPackageBytes = 32 * 1024 * 1024;
 
-    private static readonly int ColorInk = Color.Rgb(0x1E, 0x22, 0x35);
-    private static readonly int ColorMuted = Color.Rgb(0x64, 0x6B, 0x80);
-    private static readonly int ColorFaint = Color.Rgb(0x9A, 0xA1, 0xB2);
-    private static readonly int ColorLine = Color.Rgb(0xE3, 0xE6, 0xEE);
-    private static readonly int ColorGround = Color.Rgb(0xF5, 0xF6, 0xFA);
-    private static readonly int ColorTabTrack = Color.Rgb(0xE8, 0xEB, 0xF2);
-    private static readonly int ColorPrimary = Color.Rgb(0x4F, 0x5B, 0xD5);
-    private static readonly int ColorPrimarySoft = Color.Rgb(0xEC, 0xEE, 0xFC);
-    private static readonly int ColorOnAir = Color.Rgb(0x22, 0xB0, 0x7D);
-    private static readonly int ColorOnAirSoft = Color.Rgb(0xED, 0xF9, 0xF3);
-    private static readonly int ColorWarn = Color.Rgb(0xD9, 0x82, 0x2B);
-    private static readonly int ColorDanger = Color.Rgb(0xD5, 0x48, 0x4D);
+    private static int ColorInk => AppColors.Ink();
+    private static int ColorMuted => AppColors.Muted();
+    private static int ColorFaint => AppColors.Faint();
+    private static int ColorLine => AppColors.Line();
+    private static int ColorGround => AppColors.Ground();
+    private static int ColorTabTrack => AppColors.TabTrack();
+    private static int ColorPrimary => AppColors.Primary();
+    private static int ColorPrimarySoft => AppColors.PrimarySoft();
+    private static int ColorOnAir => AppColors.OnAir();
+    private static int ColorOnAirSoft => AppColors.OnAirSoft();
+    private static int ColorWarn => AppColors.Warn();
+    private static int ColorDanger => AppColors.Danger();
 
     private AndroidAppModel Model => HuiYiApplication.CurrentModel;
 
@@ -462,7 +462,7 @@ public sealed class RecordsFragment : Fragment
 
         if (groupChip != null)
         {
-            var bg = LiveNotesViewBuilder.MakeRounded(groupFiltered ? ColorPrimarySoft : Color.White, 18 * dp);
+            var bg = LiveNotesViewBuilder.MakeRounded(groupFiltered ? ColorPrimarySoft : AppColors.Surface(Context), 18 * dp);
             bg.SetStroke((int)Math.Max(1, dp), new Color(groupFiltered ? ColorPrimary : ColorLine));
             groupChip.Background = bg;
         }
@@ -484,7 +484,7 @@ public sealed class RecordsFragment : Fragment
         };
         if (scopeChip != null)
         {
-            var bg = LiveNotesViewBuilder.MakeRounded(scopeFiltered ? ColorPrimarySoft : Color.White, 18 * dp);
+            var bg = LiveNotesViewBuilder.MakeRounded(scopeFiltered ? ColorPrimarySoft : AppColors.Surface(Context), 18 * dp);
             bg.SetStroke((int)Math.Max(1, dp), new Color(scopeFiltered ? ColorPrimary : ColorLine));
             scopeChip.Background = bg;
         }
@@ -562,7 +562,7 @@ public sealed class RecordsFragment : Fragment
             LayoutParameters = new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent),
         };
         var sheetBg = new GradientDrawable();
-        sheetBg.SetColor(Color.White);
+        sheetBg.SetColor(AppColors.Surface(ctx));
         sheetBg.SetCornerRadii([20 * dp, 20 * dp, 20 * dp, 20 * dp, 0, 0, 0, 0]);
         root.Background = sheetBg;
         root.SetPadding(0, Dp(10), 0, Dp(18));
@@ -575,7 +575,7 @@ public sealed class RecordsFragment : Fragment
                 Gravity = GravityFlags.CenterHorizontal,
                 BottomMargin = Dp(12),
             },
-            Background = LiveNotesViewBuilder.MakeRounded(Color.Rgb(0xD8, 0xDC, 0xE6), 2 * dp),
+            Background = LiveNotesViewBuilder.MakeRounded(AppColors.LineStrong(ctx), 2 * dp),
         };
         root.AddView(handle);
 
@@ -689,7 +689,7 @@ public sealed class RecordsFragment : Fragment
             };
             countBadge.SetPadding(Dp(8), Dp(2), Dp(8), Dp(2));
             countBadge.SetTextColor(new Color(selected ? ColorPrimary : ColorMuted));
-            countBadge.Background = LiveNotesViewBuilder.MakeRounded(selected ? Color.White : ColorGround, 10 * dp);
+            countBadge.Background = LiveNotesViewBuilder.MakeRounded(selected ? AppColors.Surface(ctx) : ColorGround, 10 * dp);
             row.AddView(countBadge);
 
             if (selected)

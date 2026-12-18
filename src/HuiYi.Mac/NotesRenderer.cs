@@ -30,7 +30,7 @@ public static class NotesRenderer
         public IBrush Rule = cards ? Palette.Line : Palette.Solid(0x33, 0x38, 0x4C);
         public IBrush Soft = cards ? Palette.PrimarySoft : Palette.Solid(0x2A, 0x2F, 0x45);
         public IBrush Accent = cards ? Palette.Primary : Palette.Solid(0x9C, 0xA5, 0xF2);
-        public IBrush ChipBack = cards ? Palette.Solid(0xF2, 0xF3, 0xF7) : Palette.Solid(0x2A, 0x2E, 0x40);
+        public IBrush ChipBack = cards ? Palette.SurfaceHover : Palette.Solid(0x2A, 0x2E, 0x40);
     }
 
     /// `start`: when the meeting began (UTC or local), for real clock times.

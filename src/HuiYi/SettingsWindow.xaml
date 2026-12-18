@@ -2,16 +2,16 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HuiYi.App"
-        Foreground="#1E2235" FontFamily="Microsoft YaHei UI, Segoe UI"
-        Title="{local:Loc Key='设置'}" Width="640" Height="620" MinWidth="560" MinHeight="460" Background="#F5F6FA" WindowStartupLocation="CenterScreen">
-    <TabControl x:Name="Pages" Background="Transparent" BorderThickness="0" Padding="0" Margin="24,12,24,16">
+        Foreground="{DynamicResource Ink}" FontFamily="Microsoft YaHei UI, Segoe UI"
+        Title="{local:Loc Key='设置'}" Width="640" Height="620" MinWidth="560" MinHeight="460" Background="{DynamicResource Ground}" WindowStartupLocation="CenterScreen">
+    <TabControl x:Name="Pages" LayoutTransform="{StaticResource UiScaleTransform}" Background="Transparent" BorderThickness="0" Padding="0" Margin="24,12,24,16">
         <TabControl.Resources>
             <Style TargetType="TabItem" BasedOn="{StaticResource PageTab}"/>
         </TabControl.Resources>
 
         <!-- 字幕 -->
         <TabItem Header="{local:Loc Key='字幕'}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,14,0,0">
                 <StackPanel>
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
@@ -30,7 +30,7 @@
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,8">
-                                <Border DockPanel.Dock="Right" Background="#E8EBF2" CornerRadius="5" Padding="2">
+                                <Border DockPanel.Dock="Right" Background="{DynamicResource SegTrack}" CornerRadius="5" Padding="2">
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton x:Name="AsrEngineLocal" Content="{local:Loc Key='本地识别'}" GroupName="asrengine" Style="{StaticResource Seg}" Checked="AsrEngine_Changed"/>
                                         <RadioButton x:Name="AsrEngineRemote" Content="{local:Loc Key='远程 ASR'}" GroupName="asrengine" Style="{StaticResource Seg}" Checked="AsrEngine_Changed"/>
@@ -38,7 +38,7 @@
                                 </Border>
                                 <TextBlock Text="{local:Loc Key='语音识别模型'}" Style="{StaticResource Overline}" Margin="0" VerticalAlignment="Center"/>
                             </DockPanel>
-                            <TextBlock x:Name="AsrBusyHint" Style="{StaticResource Helper}" Foreground="#C07A22" Text="{local:Loc Key='结束当前会议后可切换或删除模型'}" Visibility="Collapsed"/>
+                            <TextBlock x:Name="AsrBusyHint" Style="{StaticResource Helper}" Foreground="{DynamicResource Warn}" Text="{local:Loc Key='结束当前会议后可切换或删除模型'}" Visibility="Collapsed"/>
                             <StackPanel x:Name="LocalAsrPanel">
                                 <DockPanel Style="{StaticResource Row}" Margin="0,8,0,0">
                                     <ComboBox x:Name="AsrThreadsBox" DockPanel.Dock="Right" MinWidth="80" SelectionChanged="AsrThreads_Changed"/>
@@ -55,7 +55,7 @@
                                     </DockPanel>
                                     <TextBlock Style="{StaticResource Helper}" TextWrapping="Wrap" Text="{local:Loc Key='仅 Whisper 模型生效。听固定小语种会议时指定语种，识别更准'}"/>
                                 </StackPanel>
-                                <Border Background="#F5F6FA" BorderBrush="#E5E8F0" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,10,0,0">
+                                <Border Background="{DynamicResource Ground}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,10,0,0">
                                     <StackPanel>
                                         <DockPanel>
                                             <CheckBox x:Name="LocalRemoteRefineOn" DockPanel.Dock="Right" Style="{StaticResource Switch}" Checked="LocalRemoteRefine_Changed" Unchecked="LocalRemoteRefine_Changed"/>
@@ -65,7 +65,7 @@
                                                    Text="{local:Loc Key='保持本地低延迟出字，每句说完后在后台交由远程 ASR 复核纠错，并同步更新译文、发言人识别与纪要。'}"/>
                                         <DockPanel x:Name="LocalRemoteRefineWarnRow" Margin="0,6,0,0" Visibility="Collapsed">
                                             <Button DockPanel.Dock="Right" Content="{local:Loc Key='去配置远程 ASR'}" Style="{StaticResource GhostBtn}" Padding="8,2" FontSize="11.5" Click="GoRemoteAsrConfig_Click"/>
-                                            <TextBlock x:Name="LocalRemoteRefineHint" VerticalAlignment="Center" FontSize="11.5" Foreground="#C07A22" TextWrapping="Wrap"/>
+                                            <TextBlock x:Name="LocalRemoteRefineHint" VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource Warn}" TextWrapping="Wrap"/>
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>
@@ -115,7 +115,7 @@
                                 <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                     <Button x:Name="RemoteAsrTestBtn" Content="{local:Loc Key='测试连接'}" Style="{StaticResource Btn}" Click="RemoteAsrTest_Click"/>
                                     <Button x:Name="RemoteAsrSaveBtn" Content="{local:Loc Key='保存并应用'}" Style="{StaticResource PrimaryBtn}" Margin="8,0,0,0" Click="RemoteAsrSave_Click"/>
-                                    <TextBlock x:Name="RemoteAsrStatus" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="12" Foreground="#646B80" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="RemoteAsrStatus" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
@@ -152,7 +152,7 @@
                         <StackPanel>
                             <TextBlock Text="{local:Loc Key='显示'}" Style="{StaticResource Overline}"/>
                             <DockPanel Style="{StaticResource Row}">
-                                <Border DockPanel.Dock="Right" Background="#E8EBF2" CornerRadius="5" Padding="2">
+                                <Border DockPanel.Dock="Right" Background="{DynamicResource SegTrack}" CornerRadius="5" Padding="2">
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton x:Name="ModeNotes" Content="{local:Loc Key='实时面板'}" GroupName="mode" Style="{StaticResource Seg}" Checked="Changed"/>
                                         <RadioButton x:Name="ModeSubs" Content="{local:Loc Key='悬浮字幕'}" GroupName="mode" Style="{StaticResource Seg}" Checked="Changed"/>
@@ -168,8 +168,14 @@
                             <DockPanel Style="{StaticResource Row}" Margin="0,8,0,0">
                                 <Slider x:Name="ReadScaleSlider" DockPanel.Dock="Right" Width="190" Minimum="80" Maximum="200" TickFrequency="10"
                                         IsSnapToTickEnabled="True" ValueChanged="ReadScale_Changed"/>
-                                <TextBlock x:Name="ReadScaleText" Text="{local:Loc Key='逐字稿和纪要文字大小'}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="ReadScaleText" Text="{local:Loc Key='会议记录文字大小'}" VerticalAlignment="Center"/>
                             </DockPanel>
+                            <DockPanel Style="{StaticResource Row}" Margin="0,8,0,0">
+                                <Slider x:Name="LiveReadScaleSlider" DockPanel.Dock="Right" Width="190" Minimum="80" Maximum="200" TickFrequency="10"
+                                        IsSnapToTickEnabled="True" ValueChanged="LiveReadScale_Changed"/>
+                                <TextBlock x:Name="LiveReadScaleText" Text="{local:Loc Key='实时面板文字大小'}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Helper}" TextWrapping="Wrap" Text="{local:Loc Key='会议记录与实时面板的阅读文字大小各自独立，互不影响。'}"/>
                             <DockPanel Style="{StaticResource Row}" Margin="0,8,0,0">
                                 <Slider x:Name="OpacitySlider" DockPanel.Dock="Right" Width="190" Minimum="35" Maximum="100" TickFrequency="5"
                                         IsSnapToTickEnabled="True" ValueChanged="Opacity_Changed"/>
@@ -194,7 +200,7 @@
                             <TextBlock Style="{StaticResource Helper}" TextWrapping="Wrap" Text="{local:Loc Key='选择逐字稿、纪要和导出文件中发言人的显示方式；单场会议也可在详情页单独切换。'}"/>
                             <DockPanel Style="{StaticResource Row}" Margin="0,10,0,0">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock x:Name="SpeakerKeywordsCount" Foreground="#646B80" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <TextBlock x:Name="SpeakerKeywordsCount" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <Button Content="{local:Loc Key='管理触发词'}" Style="{StaticResource Btn}" Click="SpeakerKeywords_Click"/>
                                 </StackPanel>
                                 <TextBlock Text="{local:Loc Key='姓名识别触发词'}" VerticalAlignment="Center"/>
@@ -202,7 +208,7 @@
                             <TextBlock Style="{StaticResource Helper}" TextWrapping="Wrap" Text="{local:Loc Key='对话中出现这些词时，会更快触发 AI 识别发言人姓名，并将其作为提取线索。'}"/>
                             <DockPanel Style="{StaticResource Row}" Margin="0,10,0,0">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock x:Name="VoiceLibraryCount" Foreground="#646B80" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <TextBlock x:Name="VoiceLibraryCount" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <Button Content="{local:Loc Key='管理声纹库'}" Style="{StaticResource Btn}" Click="VoiceLibrary_Click"/>
                                 </StackPanel>
                                 <TextBlock Text="{local:Loc Key='跨会议全局声纹库'}" VerticalAlignment="Center"/>
@@ -233,7 +239,7 @@
 
         <!-- AI 服务 -->
         <TabItem Header="{local:Loc Key='AI 服务'}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,14,0,0">
                 <StackPanel>
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
@@ -306,6 +312,8 @@
                             </DockPanel>
                             <CheckBox x:Name="LiveNotesOn" Style="{StaticResource SwitchRow}" Content="{local:Loc Key='开会时实时整理纪要'}" Margin="0,10,0,0" Checked="Changed" Unchecked="Changed"/>
                             <TextBlock Style="{StaticResource Helper}" Text="{local:Loc Key='打开时，开会期间大约每 45 秒请 AI 更新一次纪要。关掉可以省下大部分 token：会议结束后整理一次，也可以随时点「生成纪要」。'}"/>
+                            <CheckBox x:Name="CleanupWithNotesOn" Style="{StaticResource SwitchRow}" Content="{local:Loc Key='生成纪要时一并生成整理稿'}" Margin="0,10,0,0" Checked="Changed" Unchecked="Changed"/>
+                            <TextBlock Style="{StaticResource Helper}" Text="{local:Loc Key='整理稿接近逐字稿的长度，会额外消耗与逐字稿相当的 AI 用量。'}"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -314,14 +322,14 @@
 
         <!-- 同声传译 -->
         <TabItem Header="{local:Loc Key='同声传译'}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,14,0,0">
                 <StackPanel>
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
                             <TextBlock Text="{local:Loc Key='按键说话'}" Style="{StaticResource Overline}"/>
                             <CheckBox x:Name="SpeakOn" Style="{StaticResource SwitchRow}" Content="{local:Loc Key='打开同声传译：按住按键说话，松开后译成对方的语言，播报进会议'}" Checked="Changed" Unchecked="Changed"/>
                             <DockPanel Style="{StaticResource Row}" Margin="0,10,0,0">
-                                <Border DockPanel.Dock="Right" Background="#E8EBF2" CornerRadius="5" Padding="2">
+                                <Border DockPanel.Dock="Right" Background="{DynamicResource SegTrack}" CornerRadius="5" Padding="2">
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton x:Name="KeyCtrl" Content="{local:Loc Key='右 Ctrl'}" GroupName="key" Style="{StaticResource Seg}" Checked="Changed"/>
                                         <RadioButton x:Name="KeyAlt" Content="{local:Loc Key='右 Alt'}" GroupName="key" Style="{StaticResource Seg}" Checked="Changed"/>
@@ -400,7 +408,7 @@
                                 <TextBlock Text="{local:Loc Key='声音'}" VerticalAlignment="Center"/>
                             </DockPanel>
                             <DockPanel Style="{StaticResource Row}">
-                                <Border DockPanel.Dock="Right" Background="#E8EBF2" CornerRadius="5" Padding="2">
+                                <Border DockPanel.Dock="Right" Background="{DynamicResource SegTrack}" CornerRadius="5" Padding="2">
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton x:Name="Speed1" Content="{local:Loc Key='很慢'}" GroupName="speakspeed" Style="{StaticResource Seg}" Checked="Changed"/>
                                         <RadioButton x:Name="Speed2" Content="{local:Loc Key='较慢'}" GroupName="speakspeed" Style="{StaticResource Seg}" Checked="Changed"/>
@@ -428,7 +436,7 @@
 
         <!-- 会议 -->
         <TabItem Header="{local:Loc Key='会议'}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,14,0,0">
                 <StackPanel>
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
@@ -468,7 +476,7 @@
 
         <!-- 云同步 -->
         <TabItem Header="{local:Loc Key='云同步'}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,14,0,0">
                 <StackPanel Margin="0,0,0,12">
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
@@ -588,7 +596,7 @@
 
         <!-- 通用 -->
         <TabItem Header="{local:Loc Key='通用'}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,14,0,0">
                 <StackPanel>
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
@@ -597,6 +605,27 @@
                                 <TextBlock Text="{local:Loc Key='界面语言'}" VerticalAlignment="Center"/>
                             </DockPanel>
                             <TextBlock Style="{StaticResource Helper}" TextWrapping="Wrap" Text="{local:Loc Key='切换后立即生效。字幕和纪要语言可分别设置。'}"/>
+                            <DockPanel Style="{StaticResource Row}" Margin="0,12,0,0">
+                                <Border DockPanel.Dock="Right" Background="{DynamicResource SegTrack}" CornerRadius="5" Padding="2">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="ThemeSystem" Content="{local:Loc Key='跟随系统'}" GroupName="apptheme" Style="{StaticResource Seg}" Checked="Theme_Changed"/>
+                                        <RadioButton x:Name="ThemeLight" Content="{local:Loc Key='日间'}" GroupName="apptheme" Style="{StaticResource Seg}" Checked="Theme_Changed"/>
+                                        <RadioButton x:Name="ThemeDark" Content="{local:Loc Key='夜间'}" GroupName="apptheme" Style="{StaticResource Seg}" Checked="Theme_Changed"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="{local:Loc Key='界面主题'}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Helper}" TextWrapping="Wrap" Text="{local:Loc Key='切换界面主题后立即生效；实时面板和悬浮字幕保持深色悬浮风格。'}"/>
+                            <DockPanel Style="{StaticResource Row}" Margin="0,12,0,0">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Slider x:Name="UiScaleSlider" Width="150" Minimum="80" Maximum="200" TickFrequency="5"
+                                            IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="UiScale_Changed"/>
+                                    <Button x:Name="UiScaleResetBtn" Content="{local:Loc Key='重置为 100%'}" Style="{StaticResource GhostBtn}"
+                                            FontSize="11.5" Padding="8,2" Margin="6,0,0,0" VerticalAlignment="Center" Click="UiScaleReset_Click"/>
+                                </StackPanel>
+                                <TextBlock x:Name="UiScaleText" Text="{local:Loc Key='界面缩放'}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Helper}" TextWrapping="Wrap" Text="{local:Loc Key='按比例缩放会议记录、设置等桌面窗口，高分屏下更易阅读；过窄屏幕会自动收窄避免超出桌面。'}"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Panel}">

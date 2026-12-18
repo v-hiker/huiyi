@@ -6,6 +6,8 @@ namespace HuiYi.App;
 /// What the `huiyi` command-line tool can ask of the running app: the model offers ICliApp and hosts the channel.
 public sealed partial class AppModel : ICliApp
 {
+    Task<bool> ICliApp.StartListening(string? resumeSessionId) => StartListening(resumeSessionId);
+
     private CliServer? cliServer;
 
     /// Raised on the UI thread just before meetings are deleted, so windows can let go of their audio players.

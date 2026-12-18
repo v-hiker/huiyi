@@ -27,7 +27,7 @@ public static class NotesRenderer
         public Brush Rule = cards ? Theme.Line : Frozen(0x33, 0x38, 0x4C);
         public Brush Soft = cards ? Theme.PrimarySoft : Frozen(0x2A, 0x2F, 0x45);
         public Brush Accent = cards ? Theme.Primary : Frozen(0x9C, 0xA5, 0xF2);
-        public Brush ChipBack = cards ? Frozen(0xF2, 0xF3, 0xF7) : Frozen(0x2A, 0x2E, 0x40);
+        public Brush ChipBack = cards ? Theme.SurfaceHover : Frozen(0x2A, 0x2E, 0x40);
     }
 
     /// `start`: when the meeting began (UTC or local), for real clock times.

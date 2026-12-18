@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <style name="Theme.HuiYi" parent="Theme.Material3.Light.NoActionBar">
+  <style name="Theme.HuiYi" parent="Theme.Material3.DayNight.NoActionBar">
     <item name="colorPrimary">@color/huiyi_primary</item>
-    <item name="colorOnPrimary">@color/huiyi_surface</item>
+    <item name="colorOnPrimary">@color/huiyi_on_primary</item>
     <item name="colorPrimaryContainer">@color/huiyi_primary_soft</item>
     <item name="colorOnPrimaryContainer">@color/huiyi_primary</item>
     <item name="colorSecondary">@color/huiyi_on_air</item>
-    <item name="colorOnSecondary">@color/huiyi_surface</item>
+    <item name="colorOnSecondary">@color/huiyi_on_primary</item>
     <item name="colorSurface">@color/huiyi_surface</item>
     <item name="colorOnSurface">@color/huiyi_ink</item>
     <item name="colorOnSurfaceVariant">@color/huiyi_muted</item>
     <item name="colorSurfaceContainerLowest">@color/huiyi_surface</item>
     <item name="colorSurfaceContainerLow">@color/huiyi_ground</item>
     <item name="colorSurfaceContainer">@color/huiyi_ground</item>
-    <item name="colorSurfaceContainerHigh">@color/huiyi_surface</item>
+    <item name="colorSurfaceContainerHigh">@color/huiyi_surface_raised</item>
     <item name="colorSurfaceContainerHighest">@color/huiyi_line</item>
     <item name="colorOutline">@color/huiyi_line</item>
     <item name="colorOutlineVariant">@color/huiyi_line</item>

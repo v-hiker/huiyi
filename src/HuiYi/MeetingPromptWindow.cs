@@ -32,7 +32,7 @@ public sealed class MeetingPromptWindow : Window
         {
             Width = 352,
             Background = Theme.Surface,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xDC, 0xE0, 0xEC)),
+            BorderBrush = Theme.Line,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(14),
             Padding = new Thickness(16, 14, 16, 14),

@@ -24,7 +24,7 @@ public sealed class MediaImportWindow : Window
     private readonly Button file = new() { Classes = { "primary" }, Padding = new Thickness(22, 8), HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Button download = new() { Padding = new Thickness(16, 7), Margin = new Thickness(8, 0, 0, 0), IsEnabled = false };
     private readonly Button cancel = new() { Padding = new Thickness(18, 6), HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 20, 0, 0) };
-    private readonly Border drop = new() { Background = Brushes.White, CornerRadius = new CornerRadius(12), Padding = new Thickness(20, 24, 20, 22) };
+    private readonly Border drop = new() { Background = Palette.Surface, CornerRadius = new CornerRadius(12), Padding = new Thickness(20, 24, 20, 22) };
     private readonly Rectangle outline = new()
     {
         Stroke = Palette.Line, StrokeThickness = 1.5, StrokeDashArray = [4, 3], RadiusX = 12, RadiusY = 12, IsHitTestVisible = false,
@@ -134,7 +134,7 @@ public sealed class MediaImportWindow : Window
 
     private void Light(bool on)
     {
-        drop.Background = on ? Palette.PrimarySoft : Brushes.White;
+        drop.Background = on ? Palette.PrimarySoft : Palette.Surface;
         outline.Stroke = on ? Palette.Primary : Palette.Line;
     }
 

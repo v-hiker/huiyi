@@ -21,18 +21,18 @@ namespace HuiYi.App.UI;
 [Register("io.github.lingyichen.huiyi.UI.SettingsFragment")]
 public sealed class SettingsFragment : Fragment
 {
-    private static readonly int ColorInk = Color.Rgb(0x1E, 0x22, 0x35);
-    private static readonly int ColorMuted = Color.Rgb(0x64, 0x6B, 0x80);
-    private static readonly int ColorFaint = Color.Rgb(0x9A, 0xA1, 0xB2);
-    private static readonly int ColorGround = Color.Rgb(0xF5, 0xF6, 0xFA);
-    private static readonly int ColorPrimary = Color.Rgb(0x4F, 0x5B, 0xD5);
-    private static readonly int ColorPrimarySoft = Color.Rgb(0xEC, 0xEE, 0xFC);
-    private static readonly int ColorOnAir = Color.Rgb(0x22, 0xB0, 0x7D);
-    private static readonly int ColorOnAirSoft = Color.Rgb(0xED, 0xF9, 0xF3);
-    private static readonly int ColorWarn = Color.Rgb(0xD9, 0x82, 0x2B);
-    private static readonly int ColorWarnSoft = Color.Rgb(0xFD, 0xF4, 0xE7);
-    private static readonly int ColorDanger = Color.Rgb(0xD5, 0x48, 0x4D);
-    private static readonly int ColorDangerSoft = Color.Rgb(0xFD, 0xED, 0xEE);
+    private static int ColorInk => AppColors.Ink();
+    private static int ColorMuted => AppColors.Muted();
+    private static int ColorFaint => AppColors.Faint();
+    private static int ColorGround => AppColors.Ground();
+    private static int ColorPrimary => AppColors.Primary();
+    private static int ColorPrimarySoft => AppColors.PrimarySoft();
+    private static int ColorOnAir => AppColors.OnAir();
+    private static int ColorOnAirSoft => AppColors.OnAirSoft();
+    private static int ColorWarn => AppColors.Warn();
+    private static int ColorWarnSoft => AppColors.WarnSoft();
+    private static int ColorDanger => AppColors.Danger();
+    private static int ColorDangerSoft => AppColors.DangerSoft();
 
     private static readonly int[] SilenceMinuteChoices = [5, 10, 15, 30];
 
@@ -42,6 +42,7 @@ public sealed class SettingsFragment : Fragment
     private View? rowTemplates;
     private View? rowGlossary;
     private View? rowSync;
+    private View? rowTheme;
     private View? rowUiLang;
     private View? rowTargetLang;
     private View? rowNotesLang;
@@ -70,6 +71,9 @@ public sealed class SettingsFragment : Fragment
     private TextView? syncBadge;
 
     private TextView? langHeader;
+    private TextView? themeTitle;
+    private TextView? themeSub;
+    private TextView? themeValue;
     private TextView? uiLangTitle;
     private TextView? uiLangSub;
     private TextView? uiLangValue;
@@ -93,6 +97,9 @@ public sealed class SettingsFragment : Fragment
     private TextView? liveNotesTitle;
     private TextView? liveNotesSub;
     private MaterialSwitch? liveNotesSwitch;
+    private TextView? cleanupTitle;
+    private TextView? cleanupSub;
+    private MaterialSwitch? cleanupSwitch;
     private TextView? speakerVoicesTitle;
     private TextView? speakerVoicesSub;
     private MaterialSwitch? speakerVoicesSwitch;
@@ -179,6 +186,7 @@ public sealed class SettingsFragment : Fragment
         rowTemplates = null;
         rowGlossary = null;
         rowSync = null;
+        rowTheme = null;
         rowUiLang = null;
         rowTargetLang = null;
         rowNotesLang = null;
@@ -230,6 +238,9 @@ public sealed class SettingsFragment : Fragment
         liveNotesTitle = null;
         liveNotesSub = null;
         liveNotesSwitch = null;
+        cleanupTitle = null;
+        cleanupSub = null;
+        cleanupSwitch = null;
         speakerVoicesTitle = null;
         speakerVoicesSub = null;
         speakerVoicesSwitch = null;
@@ -285,6 +296,7 @@ public sealed class SettingsFragment : Fragment
         rowTemplates = root.FindViewById<View>(Resource.Id.settingsRowTemplates);
         rowGlossary = root.FindViewById<View>(Resource.Id.settingsRowGlossary);
         rowSync = root.FindViewById<View>(Resource.Id.settingsRowSync);
+        rowTheme = root.FindViewById<View>(Resource.Id.settingsRowTheme);
         rowUiLang = root.FindViewById<View>(Resource.Id.settingsRowUiLang);
         rowTargetLang = root.FindViewById<View>(Resource.Id.settingsRowTargetLang);
         rowNotesLang = root.FindViewById<View>(Resource.Id.settingsRowNotesLang);
@@ -313,6 +325,9 @@ public sealed class SettingsFragment : Fragment
         syncBadge = root.FindViewById<TextView>(Resource.Id.settingsSyncBadge);
 
         langHeader = root.FindViewById<TextView>(Resource.Id.settingsLangHeader);
+        themeTitle = root.FindViewById<TextView>(Resource.Id.settingsThemeTitle);
+        themeSub = root.FindViewById<TextView>(Resource.Id.settingsThemeSub);
+        themeValue = root.FindViewById<TextView>(Resource.Id.settingsThemeValue);
         uiLangTitle = root.FindViewById<TextView>(Resource.Id.settingsUiLangTitle);
         uiLangSub = root.FindViewById<TextView>(Resource.Id.settingsUiLangSub);
         uiLangValue = root.FindViewById<TextView>(Resource.Id.settingsUiLangValue);
@@ -336,6 +351,9 @@ public sealed class SettingsFragment : Fragment
         liveNotesTitle = root.FindViewById<TextView>(Resource.Id.settingsLiveNotesTitle);
         liveNotesSub = root.FindViewById<TextView>(Resource.Id.settingsLiveNotesSub);
         liveNotesSwitch = root.FindViewById<MaterialSwitch>(Resource.Id.settingsLiveNotesSwitch);
+        cleanupTitle = root.FindViewById<TextView>(Resource.Id.settingsCleanupTitle);
+        cleanupSub = root.FindViewById<TextView>(Resource.Id.settingsCleanupSub);
+        cleanupSwitch = root.FindViewById<MaterialSwitch>(Resource.Id.settingsCleanupSwitch);
         speakerVoicesTitle = root.FindViewById<TextView>(Resource.Id.settingsSpeakerVoicesTitle);
         speakerVoicesSub = root.FindViewById<TextView>(Resource.Id.settingsSpeakerVoicesSub);
         speakerVoicesSwitch = root.FindViewById<MaterialSwitch>(Resource.Id.settingsSpeakerVoicesSwitch);
@@ -392,6 +410,7 @@ public sealed class SettingsFragment : Fragment
         if (rowSync != null)
             rowSync.Click += (_, _) => { if (IsAlive()) StartActivity(CloudSyncActivity.CreateIntent(RequireContext())); };
 
+        if (rowTheme != null) rowTheme.Click += (_, _) => ShowThemePicker();
         if (rowUiLang != null) rowUiLang.Click += (_, _) => ShowUiLanguagePicker();
         if (rowTargetLang != null) rowTargetLang.Click += (_, _) => ShowTargetLanguagePicker();
         if (rowNotesLang != null) rowNotesLang.Click += (_, _) => ShowNotesLanguagePicker();
@@ -403,6 +422,15 @@ public sealed class SettingsFragment : Fragment
             {
                 if (suppressEvents) return;
                 Model.Settings.LiveNotes = args.IsChecked;
+                Model.SaveSettings();
+            };
+        }
+        if (cleanupSwitch != null)
+        {
+            cleanupSwitch.CheckedChange += (_, args) =>
+            {
+                if (suppressEvents) return;
+                Model.Settings.CleanupWithNotes = args.IsChecked;
                 Model.SaveSettings();
             };
         }
@@ -570,6 +598,9 @@ public sealed class SettingsFragment : Fragment
 
         // Card 2: 语言与字幕
         if (langHeader != null) langHeader.Text = L.T("语言与字幕");
+        if (themeTitle != null) themeTitle.Text = L.T("界面主题");
+        if (themeSub != null) themeSub.Text = L.T("切换界面主题后立即生效；实时面板和悬浮字幕保持深色悬浮风格。");
+        if (themeValue != null) themeValue.Text = ThemeLabel(s.Theme);
         if (uiLangTitle != null) uiLangTitle.Text = L.T("界面语言");
         if (uiLangSub != null) uiLangSub.Text = L.T("切换后立即生效。字幕和纪要语言可分别设置。");
         if (uiLangValue != null) uiLangValue.Text = UiLanguageLabel(s.UiLanguage);
@@ -602,6 +633,8 @@ public sealed class SettingsFragment : Fragment
 
         // Card 3: 会议与纪要
         if (meetingHeader != null) meetingHeader.Text = L.T("会议与纪要");
+        if (cleanupTitle != null) cleanupTitle.Text = L.T("生成纪要时一并生成整理稿");
+        if (cleanupSub != null) cleanupSub.Text = L.T("整理稿接近逐字稿的长度，会额外消耗与逐字稿相当的 AI 用量。");
         if (liveNotesTitle != null) liveNotesTitle.Text = L.T("开会时实时整理纪要");
         if (liveNotesSub != null)
             liveNotesSub.Text = L.T("打开时，开会期间大约每 45 秒请 AI 更新一次纪要。关掉可以省下大部分 token：会议结束后整理一次，也可以随时点「生成纪要」。");
@@ -634,6 +667,7 @@ public sealed class SettingsFragment : Fragment
 
         suppressEvents = true;
         if (liveNotesSwitch != null) liveNotesSwitch.Checked = s.LiveNotes;
+        if (cleanupSwitch != null) cleanupSwitch.Checked = s.CleanupWithNotes;
         if (speakerVoicesSwitch != null) speakerVoicesSwitch.Checked = s.SpeakerVoices;
         if (redoSpeakersSwitch != null) redoSpeakersSwitch.Checked = s.RedoSpeakers;
         if (keepAudioSwitch != null) keepAudioSwitch.Checked = s.KeepAudio;
@@ -748,6 +782,39 @@ public sealed class SettingsFragment : Fragment
     {
         if (!IsAlive()) return;
         StartActivity(GlossaryActivity.CreateIntent(RequireContext()));
+    }
+
+    private static string ThemeLabel(AppTheme theme) => theme switch
+    {
+        AppTheme.Light => L.T("日间"),
+        AppTheme.Dark => L.T("夜间"),
+        _ => L.T("跟随系统"),
+    };
+
+    private void ShowThemePicker()
+    {
+        if (!IsAlive()) return;
+        var ctx = RequireContext();
+        AppTheme[] values = [AppTheme.System, AppTheme.Light, AppTheme.Dark];
+        var labels = values.Select(ThemeLabel).ToArray();
+        var checkedIndex = Array.IndexOf(values, Model.Settings.Theme);
+        if (checkedIndex < 0) checkedIndex = 0;
+
+        activeDialog?.Dismiss();
+        activeDialog = new MaterialAlertDialogBuilder(ctx)
+            .SetTitle(L.T("界面主题"))!
+            .SetSingleChoiceItems(labels, checkedIndex, (sender, args) =>
+            {
+                if (args.Which >= 0 && args.Which < values.Length)
+                {
+                    Model.SetTheme(values[args.Which]);
+                    RefreshAll();
+                }
+                (sender as IDialogInterface)?.Dismiss();
+            })!
+            .SetNegativeButton(L.T("取消"), (_, _) => { })!
+            .Create();
+        activeDialog.Show();
     }
 
     private void ShowFloatingOpacityDialog()
@@ -1018,7 +1085,7 @@ public sealed class SettingsFragment : Fragment
     }
 
     /// As on the desktop: auto, the free translators, then each AI service added in settings as
-    /// "{Name} · {Model}" (`ai:<id>`), so translation can use a model other than the default one.
+    /// "{Name} · {Model}" (`ai:&lt;id&gt;`), so translation can use a model other than the default one.
     /// The old plain "ai" choice shows as the default service it stood for.
     private void ShowTranslatorPicker()
     {
@@ -1142,17 +1209,17 @@ public sealed class SettingsFragment : Fragment
             LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, (int)(190 * dp)),
         };
         var chipsContainer = new LinearLayout(ctx) { Orientation = global::Android.Widget.Orientation.Vertical };
-        var boxBg = LiveNotesViewBuilder.MakeRounded(Color.Rgb(0xF5, 0xF6, 0xFA), 12 * dp);
-        boxBg.SetStroke((int)Math.Max(1, dp), Color.Rgb(0xE3, 0xE6, 0xEE));
+        var boxBg = LiveNotesViewBuilder.MakeRounded(AppColors.SurfaceRaised(ctx), 12 * dp);
+        boxBg.SetStroke((int)Math.Max(1, dp), new Color(AppColors.Line(ctx)));
         chipsScroll.Background = boxBg;
         chipsScroll.SetPadding((int)(10 * dp), (int)(10 * dp), (int)(10 * dp), (int)(10 * dp));
         chipsScroll.AddView(chipsContainer);
         body.AddView(chipsScroll);
 
         var maxWidthPx = Math.Max((int)(240 * dp), Resources.DisplayMetrics.WidthPixels - (int)(104 * dp));
-        var chipBgColor = Color.Rgb(0xEC, 0xEE, 0xFC);
-        var chipStrokeColor = Color.Rgb(0xD5, 0xDA, 0xFA);
-        var chipTextColor = Color.Rgb(0x36, 0x40, 0xA8);
+        var chipBgColor = AppColors.PrimarySoft(ctx);
+        var chipStrokeColor = AppColors.PrimaryBorder(ctx);
+        var chipTextColor = AppColors.Primary(ctx);
 
         void RenderChips()
         {
@@ -1183,12 +1250,12 @@ public sealed class SettingsFragment : Fragment
                 };
                 chip.SetGravity(GravityFlags.CenterVertical);
                 var bg = LiveNotesViewBuilder.MakeRounded(chipBgColor, 14 * dp);
-                bg.SetStroke((int)Math.Max(1, dp), chipStrokeColor);
+                bg.SetStroke((int)Math.Max(1, dp), new Color(chipStrokeColor));
                 chip.Background = bg;
                 chip.SetPadding((int)(10 * dp), (int)(5 * dp), (int)(8 * dp), (int)(5 * dp));
 
                 var tv = new TextView(ctx) { Text = kw, TextSize = 12.5f };
-                tv.SetTextColor(chipTextColor);
+                tv.SetTextColor(new Color(chipTextColor));
                 tv.SetTypeface(Typeface.DefaultBold, TypefaceStyle.Bold);
                 tv.SetSingleLine(true);
                 chip.AddView(tv);
@@ -1376,9 +1443,9 @@ public sealed class SettingsFragment : Fragment
                 var preset = RemoteAsrPresets.Find(remoteCfg.Provider);
                 var remoteCard = new LinearLayout(ctx) { Orientation = Orientation.Vertical };
                 var rBg = new Android.Graphics.Drawables.GradientDrawable();
-                rBg.SetColor(useRemote ? Color.ParseColor("#F3F5FF") : Color.White);
+                rBg.SetColor(useRemote ? AppColors.PrimarySoft(ctx) : AppColors.Surface(ctx));
                 rBg.SetCornerRadius(12f * dp);
-                rBg.SetStroke(Dp(useRemote ? 1.5f : 1f), useRemote ? new Color(ColorPrimary) : Color.ParseColor("#E2E5EF"));
+                rBg.SetStroke(Dp(useRemote ? 1.5f : 1f), new Color(useRemote ? ColorPrimary : AppColors.Line(ctx)));
                 remoteCard.Background = rBg;
                 remoteCard.SetPadding(Dp(14), Dp(12), Dp(14), Dp(12));
                 var rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);
@@ -1577,9 +1644,9 @@ public sealed class SettingsFragment : Fragment
             {
                 var refineCard = new LinearLayout(ctx) { Orientation = Orientation.Vertical };
                 var rfBg = new Android.Graphics.Drawables.GradientDrawable();
-                rfBg.SetColor(Color.ParseColor("#F5F6FA"));
+                rfBg.SetColor(AppColors.SurfaceRaised(ctx));
                 rfBg.SetCornerRadius(12f * dp);
-                rfBg.SetStroke(Dp(1), Color.ParseColor("#E2E5EF"));
+                rfBg.SetStroke(Dp(1), new Color(AppColors.Line(ctx)));
                 refineCard.Background = rfBg;
                 refineCard.SetPadding(Dp(14), Dp(10), Dp(14), Dp(10));
                 var rfLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);
@@ -1644,9 +1711,9 @@ public sealed class SettingsFragment : Fragment
 
                 var card = new LinearLayout(ctx) { Orientation = Orientation.Vertical };
                 var bg = new Android.Graphics.Drawables.GradientDrawable();
-                bg.SetColor(isActive ? Color.ParseColor("#F3F5FF") : Color.White);
+                bg.SetColor(isActive ? AppColors.PrimarySoft(ctx) : AppColors.Surface(ctx));
                 bg.SetCornerRadius(12f * dp);
-                bg.SetStroke(Dp(isActive ? 1.5f : 1f), isActive ? new Color(ColorPrimary) : Color.ParseColor("#E2E5EF"));
+                bg.SetStroke(Dp(isActive ? 1.5f : 1f), new Color(isActive ? ColorPrimary : AppColors.Line(ctx)));
                 card.Background = bg;
                 card.SetPadding(Dp(14), Dp(12), Dp(14), Dp(12));
                 var cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);

@@ -150,6 +150,7 @@ public sealed partial class SessionStore
                 ?? throw new ArgumentException("Unknown meeting.", nameof(id));
             s.EndedAt = null;
             LiveId = s.Id;
+            liveGlossaryProject = organization.Sessions.GetValueOrDefault(s.Id)?.GroupId;
             dirty.Add(s.Id);
             resumed = s;
         }

@@ -15,12 +15,12 @@ namespace HuiYi.Mac;
 public sealed class AskMeetingWindow : Window
 {
     private static readonly IBrush Ground = Palette.Ground;
-    private static readonly IBrush HoverBack = Palette.Solid(0xF8, 0xF9, 0xFF);
-    private static readonly IBrush WarnBack = Palette.Solid(0xFF, 0xF8, 0xED);
-    private static readonly IBrush WarnLine = Palette.Solid(0xF4, 0xDC, 0xB8);
-    private static readonly IBrush WarnText = Palette.Solid(0x9A, 0x5B, 0x13);
-    private static readonly IBrush DangerBack = Palette.Solid(0xFD, 0xED, 0xEE);
-    private static readonly IBrush DangerText = Palette.Solid(0xC6, 0x37, 0x3D);
+    private static readonly IBrush HoverBack = Palette.SurfaceHover;
+    private static readonly IBrush WarnBack = Palette.WarnSoft;
+    private static readonly IBrush WarnLine = Palette.WarnBorder;
+    private static readonly IBrush WarnText = Palette.Warn;
+    private static readonly IBrush DangerBack = Palette.DangerSoft;
+    private static readonly IBrush DangerText = Palette.Danger;
 
     private readonly MacAppModel model;
     private readonly string? groupId;
@@ -81,7 +81,7 @@ public sealed class AskMeetingWindow : Window
             group.IsCheckedChanged += (_, _) => { if (group.IsChecked == true) { groupScope = true; RefreshMeta(); } };
             seg.Children.Add(single);
             seg.Children.Add(group);
-            right.Children.Add(new Border { Background = Palette.Solid(0xE8, 0xEB, 0xF2), CornerRadius = new CornerRadius(7), Padding = new Thickness(2), Child = seg });
+            right.Children.Add(new Border { Background = Palette.SegTrack, CornerRadius = new CornerRadius(7), Padding = new Thickness(2), Child = seg });
         }
         clearBtn = UiText.Bind(new Button { FontSize = 12, Padding = new Thickness(8, 4), Margin = new Thickness(8, 0, 0, 0), IsVisible = false },
             (ContentControl.ContentProperty, () => L.T("清空")));
@@ -139,7 +139,7 @@ public sealed class AskMeetingWindow : Window
         util.Children.Add(left);
         composer = new Border
         {
-            Background = Brushes.White, BorderBrush = Badges.Subtle, BorderThickness = new Thickness(1.2), CornerRadius = new CornerRadius(14),
+            Background = Palette.Surface, BorderBrush = Badges.Subtle, BorderThickness = new Thickness(1.2), CornerRadius = new CornerRadius(14),
             Padding = new Thickness(14, 10, 12, 10), BoxShadow = new BoxShadows(new BoxShadow { OffsetY = 2, Blur = 14, Color = Color.FromArgb(0x0D, 0x1E, 0x22, 0x35) }),
             Child = new StackPanel { Children = { input, util } },
         };
@@ -233,7 +233,7 @@ public sealed class AskMeetingWindow : Window
         top.Children.Add(new TextBlock { Text = L.T(title), FontSize = 13.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         var card = new Border
         {
-            Background = Brushes.White, BorderBrush = Badges.Subtle, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
+            Background = Palette.Surface, BorderBrush = Badges.Subtle, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
             Padding = new Thickness(14, 12), Margin = new Thickness(5), Cursor = new Cursor(StandardCursorType.Hand),
             Child = new StackPanel
             {
@@ -241,7 +241,7 @@ public sealed class AskMeetingWindow : Window
             },
         };
         card.PointerEntered += (_, _) => { card.Background = HoverBack; card.BorderBrush = Palette.Primary; };
-        card.PointerExited += (_, _) => { card.Background = Brushes.White; card.BorderBrush = Badges.Subtle; };
+        card.PointerExited += (_, _) => { card.Background = Palette.Surface; card.BorderBrush = Badges.Subtle; };
         card.PointerReleased += (_, _) => _ = SendAsync(L.T(prompt));
         return card;
     }
@@ -355,7 +355,7 @@ public sealed class AskMeetingWindow : Window
         top.Children.Add(new TextBlock { Text = L.T("AI 正在阅读会议内容并整理回答…"), FontSize = 12.5, Foreground = Palette.Grey, VerticalAlignment = VerticalAlignment.Center });
         thinking = new Border
         {
-            Background = Brushes.White, BorderBrush = Badges.Subtle, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14, 14, 14, 4),
+            Background = Palette.Surface, BorderBrush = Badges.Subtle, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14, 14, 14, 4),
             Padding = new Thickness(14, 12), Margin = new Thickness(0, 0, 40, 12),
             Child = new StackPanel { Children = { top, new ProgressBar { IsIndeterminate = true, Height = 3, Margin = new Thickness(0, 10, 0, 2) } } },
         };
@@ -394,7 +394,7 @@ public sealed class AskMeetingWindow : Window
         head.Children.Add(left);
         chatPanel.Children.Add(new Border
         {
-            Background = Brushes.White, BorderBrush = Badges.Subtle, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14, 14, 14, 4),
+            Background = Palette.Surface, BorderBrush = Badges.Subtle, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14, 14, 14, 4),
             Padding = new Thickness(15, 12, 15, 13), Margin = new Thickness(0, 0, 32, 14),
             Child = new StackPanel { Children = { head, new SelectableTextBlock { Text = answer, FontSize = 13.5, LineHeight = 22, TextWrapping = TextWrapping.Wrap } } },
         });

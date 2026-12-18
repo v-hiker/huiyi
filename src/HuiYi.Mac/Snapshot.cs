@@ -40,6 +40,12 @@ public static class Snapshot
             if (double.TryParse(Environment.GetEnvironmentVariable("HUIYI_SNAPSHOT_READING_SCALE"), System.Globalization.CultureInfo.InvariantCulture, out var reading)) ReadingScale.Factor = reading;
             if (double.TryParse(Environment.GetEnvironmentVariable("HUIYI_SNAPSHOT_SUBTITLE_SIZE"), System.Globalization.CultureInfo.InvariantCulture, out var subtitleSize)) model.Settings.SubtitleFontSize = subtitleSize;
             if (Array.IndexOf(args, "--ui-language") is var i and >= 0 && i + 1 < args.Length) Localization.L.SetLanguage(args[i + 1]);
+            // --theme dark|light: render in that theme (default: light).
+            if (Array.IndexOf(args, "--theme") is var t and >= 0 && t + 1 < args.Length && args[t + 1] == "dark")
+            {
+                Avalonia.Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+                Palette.ApplyTheme(true);
+            }
             var shots = 0;
             void Shot(Window w, string name)
             {
@@ -78,11 +84,11 @@ public static class Snapshot
 
             // The meeting records, on the meeting with the most to show.
             var full = model.Store.All.OrderByDescending(s => (s.Notes is { IsEmpty: false } ? 1000 : 0) + s.Lines.Count).FirstOrDefault();
-            foreach (var notes in new[] { true, false })
+            foreach (var (tab, shot) in new[] { (RecordsTab.Notes, "main-notes"), (RecordsTab.Cleaned, "main-cleaned"), (RecordsTab.Lines, "main-lines") })
             {
                 var records = new RecordsWindow(model);
-                if (full != null) records.ShowSession(full.Id, notes);
-                Shot(records, notes ? "main-notes" : "main-lines");
+                if (full != null) records.ShowSession(full.Id, tab);
+                Shot(records, shot);
             }
             var searched = new RecordsWindow(model);
             searched.SearchFor("网关");
@@ -93,6 +99,7 @@ public static class Snapshot
             Shot(SpeakerNameWindow.ForSnapshot(2, "Daniel"), "speaker-name");
             Shot(GroupNameWindow.ForSnapshot(model.Store), "group-name");
             Shot(Dialog.ForSnapshot("删除「11月4日 支付项目周会」？", "逐字稿和纪要会一起删掉，删除后无法恢复。", "删除", true), "dialog-delete");
+            Shot(Dialog.EndMeeting(() => { }, compact: true), "end-meeting-popover");
             if (full != null)
             {
                 Shot(InsertLinesWindow.ForSnapshot(full), "insert-lines");
@@ -265,7 +272,7 @@ public static class Snapshot
 
     private static Window Plain(Control content) => new()
     {
-        SizeToContent = SizeToContent.WidthAndHeight, Background = Avalonia.Media.Brushes.White,
+        SizeToContent = SizeToContent.WidthAndHeight, Background = Palette.Surface,
         Content = new Border { Padding = new Thickness(6), Child = content },
     };
 

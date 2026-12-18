@@ -13,20 +13,27 @@ public partial class GlossaryWindow : Window
     private readonly AppModel model;
     private GlossaryTerm current = new();
     private bool loading;
+    private string? project, editProject;
+    private bool exists;
+    private IReadOnlyList<GlossaryTerm> ScopeTerms => model.Glossary.TermsIn(project);
     private bool dirty;
 
     public GlossaryWindow(AppModel model, string? addText = null)
     {
         this.model = model;
         InitializeComponent();
+        RefreshScopes();
         model.Glossary.Changed += OnGlossaryChanged;
+        model.Store.Changed += OnOrganizationChanged;
+        Closing += (_, args) => args.Cancel = !ConfirmLeave();
         L.Changed += Refresh;
         Closed += (_, _) =>
         {
             model.Glossary.Changed -= OnGlossaryChanged;
+            model.Store.Changed -= OnOrganizationChanged;
             L.Changed -= Refresh;
         };
-        var first = model.Glossary.Terms.FirstOrDefault();
+        var first = ScopeTerms.FirstOrDefault();
         if (addText != null) Show(new GlossaryTerm { Text = addText });
         else if (first != null) Show(first);
         else Show(new GlossaryTerm());
@@ -34,18 +41,37 @@ public partial class GlossaryWindow : Window
 
     private void OnGlossaryChanged() => Dispatcher.BeginInvoke(() => { RenderList(); RenderTry(); });
 
+    private void OnOrganizationChanged() => Dispatcher.BeginInvoke(() =>
+    {
+        RefreshScopes();
+        RenderList();
+    });
+
+    private void RefreshScopes()
+    {
+        var was = loading;
+        loading = true;
+        GlossaryScopeUi.Fill(ScopeBox, model.Store, project);
+        GlossaryScopeUi.Fill(TermScopeBox, model.Store, editProject);
+        loading = was;
+    }
+
     private void Refresh()
     {
+        RefreshScopes();
         RenderList();
         RenderTitle();
         RenderTry();
     }
 
-    private bool IsNew => model.Glossary.Terms.All(t => t.Id != current.Id);
+    private bool IsNew => !exists;
 
     private void Show(GlossaryTerm t)
     {
         current = t.Clone();
+        editProject = project;
+        RefreshScopes();
+        exists = ScopeTerms.Any(x => x.Id == t.Id);
         loading = true;
         TextBox.Text = current.Text;
         MisheardBox.Text = string.Join("，", current.Misheard);
@@ -68,12 +94,18 @@ public partial class GlossaryWindow : Window
     {
         TitleText.Text = current.Text.Length > 0 ? current.Text : L.T("新词条");
         DeleteBtn.Visibility = IsNew ? Visibility.Collapsed : Visibility.Visible;
+        PromoteBtn.Visibility = project != null && !IsNew ? Visibility.Visible : Visibility.Collapsed;
+        ExchangeButtons.Visibility = project == null ? Visibility.Visible : Visibility.Collapsed;
+        CandidatesBtn.Visibility = project == null ? Visibility.Visible : Visibility.Collapsed;
+        LegacyGroupPanel.Visibility = project == null && editProject == null ? Visibility.Visible : Visibility.Collapsed;
+        ProjectHint.Visibility = project != null ? Visibility.Visible : Visibility.Collapsed;
         SaveBtn.IsEnabled = TextBox.Text.Trim().Length > 0;
     }
 
     private void RenderList()
     {
-        var all = model.Glossary.Terms;
+        var all = ScopeTerms;
+        CountText.Text = L.F("共 {0} 个词条", all.Count);
         var q = SearchBox.Text.Trim();
         var shown = all.Where(t => q.Length == 0 || t.Text.Contains(q, StringComparison.OrdinalIgnoreCase)
                                    || t.Misheard.Any(m => m.Contains(q, StringComparison.OrdinalIgnoreCase))
@@ -86,6 +118,11 @@ public partial class GlossaryWindow : Window
                 Text = L.T("还没有词条。把常被认错的人名、产品名、术语加进来，以后的会议都会自动纠正。"),
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Theme.Grey2, Margin = new Thickness(6, 12, 8, 0),
             });
+        if (project != null)
+        {
+            foreach (var t in shown) ListHost.Children.Add(Row(t));
+            return;
+        }
         var groups = shown.GroupBy(t => t.Group).OrderBy(g => g.Key.Length == 0 ? 0 : 1).ThenBy(g => g.Key, StringComparer.CurrentCulture).ToList();
         foreach (var group in groups)
         {
@@ -93,7 +130,6 @@ public partial class GlossaryWindow : Window
             if (groups.Count > 1 || group.Key.Length > 0) ListHost.Children.Add(Header(group.Key));
             foreach (var t in group) ListHost.Children.Add(Row(t));
         }
-        CountText.Text = L.F("共 {0} 个词条", all.Count);
     }
 
     /// A group's header: its name and where it counts; a click on a named group sets that.
@@ -122,13 +158,14 @@ public partial class GlossaryWindow : Window
         if (ids.Count == 0) return L.T("所有会议");
         var names = ids.Select(id => model.Templates.FirstOrDefault(t => t.Id == id) is { } t ? (t.BuiltIn ? L.T(t.Name) : t.Name) : null)
             .Where(n => n != null).ToList();
-        return names.Count == 0 ? L.T("所有会议") : L.F("只在：{0}", string.Join("、", names));
+        return names.Count == 0 ? L.T("限定的纪要模板已不存在") : L.F("只在：{0}", string.Join("、", names));
     }
 
     private void EditScope(string group)
     {
-        if (GroupScopeWindow.Ask(this, group, model.Templates, model.Glossary.TemplatesOf(group)) is { } chosen)
-            model.Glossary.SetTemplates(group, chosen);
+        if (GroupScopeWindow.Ask(this, group, model.Templates, model.Glossary.TemplatesOf(group)) is { } chosen &&
+            !model.Glossary.SetTemplates(group, chosen))
+            SavedText.Text = GlossaryScopeUi.Error(GlossaryWriteResult.Failed);
     }
 
     private UIElement Row(GlossaryTerm t)
@@ -155,7 +192,7 @@ public partial class GlossaryWindow : Window
             Background = selected ? Theme.PrimarySoft : Brushes.Transparent, CornerRadius = new CornerRadius(5),
             Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 1, 6, 1), Cursor = Cursors.Hand, Child = body,
         };
-        row.MouseEnter += (_, _) => { if (t.Id != current.Id) row.Background = new SolidColorBrush(Color.FromRgb(0xF5, 0xF6, 0xFA)); };
+        row.MouseEnter += (_, _) => { if (t.Id != current.Id) row.Background = Theme.SurfaceHover; };
         row.MouseLeave += (_, _) => { if (t.Id != current.Id) row.Background = Brushes.Transparent; };
         row.MouseLeftButtonUp += (_, _) => { if (ConfirmLeave()) Show(t); };
         return row;
@@ -165,8 +202,7 @@ public partial class GlossaryWindow : Window
     private bool ConfirmLeave()
     {
         if (!dirty || TextBox.Text.Trim().Length == 0) return true;
-        Save();
-        return true;
+        return Save() || Dialog.Confirm(this, L.T("放弃未保存的修改？"), SavedText.Text, L.T("放弃修改"));
     }
 
     private GlossaryTerm FromFields() => new()
@@ -178,7 +214,7 @@ public partial class GlossaryWindow : Window
         Note = NoteBox.Text.Trim(),
         Enabled = EnabledBox.IsChecked == true,
         ExactOnly = ExactBox.IsChecked == true,
-        Group = (GroupBox.Text ?? "").Trim(),
+        Group = project == null && editProject == null ? (GroupBox.Text ?? "").Trim() : current.Group,
     };
 
     private void FillGroups()
@@ -199,6 +235,24 @@ public partial class GlossaryWindow : Window
         Field_Changed(sender, e);
     }
 
+    private void Scope_Selected(object sender, SelectionChangedEventArgs e)
+    {
+        if (loading || ScopeBox.SelectedItem == null) return;
+        var next = GlossaryScopeUi.Project(ScopeBox);
+        if (next == project) return;
+        if (!ConfirmLeave()) { RefreshScopes(); return; }
+        project = next;
+        Show(ScopeTerms.FirstOrDefault() ?? new());
+    }
+
+    private void TermScope_Selected(object sender, SelectionChangedEventArgs e)
+    {
+        if (loading || TermScopeBox.SelectedItem == null) return;
+        editProject = GlossaryScopeUi.Project(TermScopeBox);
+        RenderTitle();
+        Field_Changed(sender, e);
+    }
+
     private void Field_Changed(object sender, RoutedEventArgs e)
     {
         if (loading || !IsLoaded && sender != TextBox) return;
@@ -208,19 +262,82 @@ public partial class GlossaryWindow : Window
         RenderTry();
     }
 
-    private void Save()
+    private bool Save()
     {
-        var t = FromFields();
-        if (t.Text.Length == 0) return;
-        model.Glossary.Save(t);
-        current = model.Glossary.Terms.FirstOrDefault(x => x.Id == t.Id) ?? model.Glossary.Terms.First(x => x.Text == t.Text);
+        var term = FromFields();
+        var sourceExists = project == null || model.Store.HasGroup(project);
+        if (!IsNew && editProject != project && sourceExists) return Move(term, editProject);
+        var newScope = editProject != project;
+        if (!sourceExists && newScope) term.Id = Guid.NewGuid().ToString("N")[..10];
+        var result = model.Glossary.SaveIn(editProject, term, IsNew || !sourceExists ? null : current);
+        if (result != GlossaryWriteResult.Saved)
+        {
+            SavedText.Text = GlossaryScopeUi.Error(result);
+            return false;
+        }
+        project = editProject;
+        var saved = ScopeTerms.FirstOrDefault(t => t.Id == term.Id) ?? term;
+        if (newScope) ShowInDestination(saved);
+        else current = saved;
+        exists = true;
         dirty = false;
-        SavedText.Text = L.T("已保存，之后识别、翻译和纪要都会用上");
+        SavedText.Text = L.F("已保存到{0}", GlossaryScopeUi.ScopeName(model.Store, project));
         RenderTitle();
         RenderList();
+        return true;
     }
 
-    private void Save_Click(object sender, RoutedEventArgs e) => UiWatch.Time("glossary save", Save);
+    private void Save_Click(object sender, RoutedEventArgs e) => UiWatch.Time("glossary save", () => { Save(); });
+
+    private void Promote_Click(object sender, RoutedEventArgs e)
+    {
+        if (project != null && !IsNew) Move(FromFields(), null);
+    }
+
+    private bool Move(GlossaryTerm draft, string? destination)
+    {
+        if (draft.Text.Length == 0) { SavedText.Text = GlossaryScopeUi.Error(GlossaryWriteResult.Empty); return false; }
+        var existing = model.Glossary.TermsIn(destination).FirstOrDefault(t => Glossary.SameText(t.Text, draft.Text));
+        string? effect = null;
+        if (destination == null)
+        {
+            var eligibility = model.Glossary.PromotionEligibility(draft, existing);
+            if (eligibility != GlossaryWriteResult.Saved) { SavedText.Text = GlossaryScopeUi.Error(eligibility); return false; }
+            effect = L.T("提升后适用于所有会议；启用全局词库同步时，此词条也会同步。其他项目的同名词仍优先。");
+        }
+        else if (project == null)
+            effect = L.T("移动后只在目标项目生效，不再随全局词库同步，也不再限定纪要模板。");
+        if (existing != null)
+        {
+            var message = L.F("目标词条：\n{0}\n\n要移动的词条：\n{1}\n\n合并误听写法，冲突时保留目标词条的译法和说明。",
+                GlossaryScopeUi.Describe(existing), GlossaryScopeUi.Describe(draft));
+            if (effect != null) message += "\n\n" + effect;
+            if (!Dialog.Confirm(this, L.T("目标词库已有同名词条"), message, L.T("确认合并"))) return false;
+        }
+        else if (destination == null)
+        {
+            if (!Dialog.Confirm(this, L.T("提升为全局词条？"), effect!, L.T("确认提升"))) return false;
+        }
+        else if (effect != null && !Dialog.Confirm(this, L.T("移到项目词库？"), effect, L.T("移动"))) return false;
+
+        var (result, targetId) = model.Glossary.MoveTerm(current.Id, project, destination, current, draft, existing);
+        if (result != GlossaryWriteResult.Saved)
+        {
+            SavedText.Text = GlossaryScopeUi.Error(result == GlossaryWriteResult.ConfirmationRequired ? GlossaryWriteResult.Conflict : result);
+            return false;
+        }
+        project = destination;
+        var moved = ScopeTerms.FirstOrDefault(term => term.Id == targetId) ?? draft;
+        ShowInDestination(moved);
+        SavedText.Text = L.F("已保存到{0}", GlossaryScopeUi.ScopeName(model.Store, project));
+        return true;
+    }
+
+    private void ShowInDestination(GlossaryTerm term)
+    {
+        SearchBox.Clear();
+        Show(term);
+    }
 
     private void New_Click(object sender, RoutedEventArgs e)
     {
@@ -231,16 +348,19 @@ public partial class GlossaryWindow : Window
     {
         if (IsNew) return;
         if (!Dialog.Confirm(this, L.F("删除词条「{0}」？", current.Text), L.T("之后的会议不再按它纠正和翻译，已经记下的内容不受影响。"), L.T("删除"), danger: true)) return;
-        model.Glossary.Remove(current.Id);
+        var result = model.Glossary.DeleteIn(project, current);
+        if (result != GlossaryWriteResult.Saved) { SavedText.Text = GlossaryScopeUi.Error(result); return; }
         dirty = false;
-        var next = model.Glossary.Terms.FirstOrDefault();
+        var next = ScopeTerms.FirstOrDefault();
         Show(next ?? new GlossaryTerm());
     }
 
     private void Search_Changed(object sender, TextChangedEventArgs e) => RenderList();
 
-    private void Candidates_Click(object sender, RoutedEventArgs e) =>
-        new GlossaryCandidatesWindow(model) { Owner = this }.ShowDialog();
+    private void Candidates_Click(object sender, RoutedEventArgs e)
+    {
+        if (ConfirmLeave() && project == null) new GlossaryCandidatesWindow(model) { Owner = this }.ShowDialog();
+    }
 
     // ── try it: the glossary as it would be after saving this term ──
 
@@ -248,7 +368,7 @@ public partial class GlossaryWindow : Window
 
     private void RenderTry()
     {
-        if (TryResult == null) return;
+        if (loading || TryResult == null) return;
         var text = TryBox.Text;
         if (text.Trim().Length == 0)
         {
@@ -256,10 +376,14 @@ public partial class GlossaryWindow : Window
             TryFixes.Text = L.T("比如输入「我和毕丽静都没想到」，看它会不会被改对。");
             return;
         }
-        var terms = model.Glossary.Terms.Where(t => t.Id != current.Id).ToList();
+        var template = model.TemplateFor(null).Id;
+        var global = model.Glossary.ActiveTerms(template).Where(t => project != null || t.Id != current.Id).ToList();
+        var scoped = editProject == null ? new List<GlossaryTerm>()
+            : model.Glossary.TermsIn(editProject).Where(t => editProject != project || t.Id != current.Id).ToList();
         var edited = FromFields();
-        if (edited.Text.Length > 0) terms.Add(edited);
-        var (fixedText, fixes) = new TermFixer(terms).Fix(text);
+        if (edited.Text.Length > 0 && (editProject != null || model.Glossary.LegacyTermApplies(edited, template)))
+            (editProject == null ? global : scoped).Add(edited);
+        var (fixedText, fixes) = new TermFixer(Glossary.MergeScopes(global, scoped)).Fix(text);
         TryResult.Text = fixedText;
         TryFixes.Text = fixes.Count == 0 ? L.T("没有需要改的。")
             : string.Join("；", fixes.Select(f => L.F("{0} → {1}", f.From, f.To)));
@@ -274,10 +398,18 @@ public partial class GlossaryWindow : Window
             Title = L.T("导入词库"), Filter = L.T("文本文件") + " (*.txt;*.tsv;*.csv)|*.txt;*.tsv;*.csv|" + L.T("所有文件") + " (*.*)|*.*",
         };
         if (dialog.ShowDialog(this) != true) return;
+        SavedText.Text = "";
         try
         {
-            var (added, updated) = model.Glossary.Import(System.IO.File.ReadAllText(dialog.FileName));
-            SavedText.Text = L.F("导入完成：新增 {0} 个，更新 {1} 个", added, updated);
+            var text = System.IO.File.ReadAllText(dialog.FileName);
+            (int added, int updated) imported;
+            try { imported = model.Glossary.Import(text); }
+            catch (System.IO.IOException)
+            {
+                SavedText.Text = GlossaryScopeUi.Error(GlossaryWriteResult.Failed);
+                return;
+            }
+            var (added, updated) = imported;
             if (IsNew && model.Glossary.Terms.FirstOrDefault() is { } first && TextBox.Text.Trim().Length == 0) Show(first);
             SavedText.Text = L.F("导入完成：新增 {0} 个，更新 {1} 个", added, updated);
         }

@@ -23,6 +23,12 @@ public enum MediaFailure
     AudioConversion,
     /// The video download failed for another reason.
     Download,
+    FfmpegDeclined,
+    FfmpegDownload,
+    FfmpegIntegrity,
+    FfmpegExtraction,
+    FfmpegExtractionTimeout,
+    NativeDecodeInterrupted,
 }
 
 /// An import or transcription failure of a known kind. `Message` is fixed English, for the command-line tool (it never
@@ -47,6 +53,12 @@ public sealed class MediaImportException(MediaFailure failure, string? detail = 
         MediaFailure.Unreadable => L.T("无法读取这个音频文件：") + Detail,
         MediaFailure.DownloadHttp => L.F("网站下载请求失败（HTTP {0}），请稍后重试或下载文件后导入", Detail ?? ""),
         MediaFailure.AudioConversion => L.T("音轨转换失败，请检查 FFmpeg 是否安装完整"),
+        MediaFailure.FfmpegDeclined => L.T("未下载 FFmpeg。可重新导入并同意下载，或先将文件转换为 MP4、WAV 等常见格式。"),
+        MediaFailure.FfmpegDownload => L.T("无法下载 FFmpeg，请检查网络连接后重试。"),
+        MediaFailure.FfmpegIntegrity => L.T("FFmpeg 文件校验失败，未安装。请重新导入后重试。"),
+        MediaFailure.FfmpegExtraction => L.T("FFmpeg 无法提取音轨，请确认文件可播放并含有音轨。"),
+        MediaFailure.FfmpegExtractionTimeout => L.T("提取音轨超时，请尝试较短的文件。"),
+        MediaFailure.NativeDecodeInterrupted => L.T("读取音轨中途失败，已停止识别。请先转换文件格式，再重新导入。"),
         _ => L.T("视频下载失败，请检查链接或网络"),
     };
 
@@ -60,6 +72,12 @@ public sealed class MediaImportException(MediaFailure failure, string? detail = 
         MediaFailure.Unreadable => "could not read this audio file" + (detail is { Length: > 0 } ext ? $" ({ext})" : ""),
         MediaFailure.DownloadHttp => $"video download failed (HTTP {detail})",
         MediaFailure.AudioConversion => "audio conversion failed; check the FFmpeg installation",
+        MediaFailure.FfmpegDeclined => "FFmpeg was not downloaded. Try importing again and approve the download, or convert the file to a common format such as MP4 or WAV.",
+        MediaFailure.FfmpegDownload => "Could not download FFmpeg. Check your internet connection and try again.",
+        MediaFailure.FfmpegIntegrity => "FFmpeg failed verification and was not installed. Import the file again to retry.",
+        MediaFailure.FfmpegExtraction => "FFmpeg could not extract audio. Check that the file plays and contains an audio track.",
+        MediaFailure.FfmpegExtractionTimeout => "Audio extraction timed out. Try a shorter file.",
+        MediaFailure.NativeDecodeInterrupted => "Audio decoding failed partway through and transcription stopped. Convert the file to another format before importing it again.",
         _ => "video download failed; check the link or network",
     };
 }

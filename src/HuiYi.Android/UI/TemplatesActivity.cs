@@ -43,22 +43,22 @@ public sealed class TemplatesActivity : AppCompatActivity
     private const string StateDraftJson = "templates_draft_json";
     private const string StateInitialJson = "templates_initial_json";
 
-    private static readonly int ColorInk = Color.Rgb(0x1E, 0x22, 0x35);
-    private static readonly int ColorMuted = Color.Rgb(0x64, 0x6B, 0x80);
-    private static readonly int ColorFaint = Color.Rgb(0x9A, 0xA1, 0xB2);
-    private static readonly int ColorLine = Color.Rgb(0xE3, 0xE6, 0xEE);
-    private static readonly int ColorGround = Color.Rgb(0xF5, 0xF6, 0xFA);
-    private static readonly int ColorSubCard = Color.Rgb(0xF7, 0xF8, 0xFB);
-    private static readonly int ColorTabTrack = Color.Rgb(0xE8, 0xEB, 0xF2);
-    private static readonly int ColorPrimary = Color.Rgb(0x4F, 0x5B, 0xD5);
-    private static readonly int ColorPrimarySoft = Color.Rgb(0xEC, 0xEE, 0xFC);
-    private static readonly int ColorPrimaryStroke = Color.Rgb(0xD5, 0xDA, 0xFA);
-    private static readonly int ColorOnAir = Color.Rgb(0x22, 0xB0, 0x7D);
-    private static readonly int ColorOnAirSoft = Color.Rgb(0xED, 0xF9, 0xF3);
-    private static readonly int ColorWarn = Color.Rgb(0xD9, 0x82, 0x2B);
-    private static readonly int ColorWarnSoft = Color.Rgb(0xFD, 0xF4, 0xE7);
-    private static readonly int ColorDanger = Color.Rgb(0xD5, 0x48, 0x4D);
-    private static readonly int ColorDangerStroke = Color.Rgb(0xF3, 0xC6, 0xC8);
+    private static int ColorInk => AppColors.Ink();
+    private static int ColorMuted => AppColors.Muted();
+    private static int ColorFaint => AppColors.Faint();
+    private static int ColorLine => AppColors.Line();
+    private static int ColorGround => AppColors.Ground();
+    private static int ColorSubCard => AppColors.SurfaceRaised();
+    private static int ColorTabTrack => AppColors.TabTrack();
+    private static int ColorPrimary => AppColors.Primary();
+    private static int ColorPrimarySoft => AppColors.PrimarySoft();
+    private static int ColorPrimaryStroke => AppColors.PrimaryBorder();
+    private static int ColorOnAir => AppColors.OnAir();
+    private static int ColorOnAirSoft => AppColors.OnAirSoft();
+    private static int ColorWarn => AppColors.Warn();
+    private static int ColorWarnSoft => AppColors.WarnSoft();
+    private static int ColorDanger => AppColors.Danger();
+    private static int ColorDangerStroke => AppColors.DangerBorder();
 
     private static readonly (string Style, string LabelKey)[] StyleChoices =
     [
@@ -244,18 +244,7 @@ public sealed class TemplatesActivity : AppCompatActivity
         ViewCompat.RequestApplyInsets(root);
     }
 
-    private void ConfigureStatusBar()
-    {
-        if (Window == null) return;
-        if (!OperatingSystem.IsAndroidVersionAtLeast(35))
-        {
-#pragma warning disable CA1422
-            Window.SetStatusBarColor(Color.White);
-#pragma warning restore CA1422
-        }
-        var controller = WindowCompat.GetInsetsController(Window, Window.DecorView);
-        if (controller != null) controller.AppearanceLightStatusBars = true;
-    }
+    private void ConfigureStatusBar() => AppColors.ApplyStatusBar(this);
 
     private void RestoreDraftState(Bundle? savedInstanceState)
     {
@@ -545,7 +534,7 @@ public sealed class TemplatesActivity : AppCompatActivity
             StrokeWidth = (int)Math.Max(1, dp),
             StrokeColor = ColorLine,
         };
-        card.SetCardBackgroundColor(Color.White);
+        card.SetCardBackgroundColor(AppColors.Surface(this));
         card.LayoutParameters = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MatchParent,
             ViewGroup.LayoutParams.WrapContent)
@@ -577,7 +566,7 @@ public sealed class TemplatesActivity : AppCompatActivity
             Clickable = true,
             Focusable = true,
         };
-        card.SetCardBackgroundColor(Color.White);
+        card.SetCardBackgroundColor(AppColors.Surface(this));
         card.LayoutParameters = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MatchParent,
             ViewGroup.LayoutParams.WrapContent)
@@ -1543,7 +1532,7 @@ public sealed class TemplatesActivity : AppCompatActivity
         btn.SetPadding((int)(10 * dp), (int)(4 * dp), (int)(10 * dp), (int)(4 * dp));
         btn.CornerRadius = (int)(8 * dp);
         btn.StrokeColor = ColorStateList.ValueOf(new Color(ColorLine));
-        btn.BackgroundTintList = ColorStateList.ValueOf(Color.White);
+        btn.BackgroundTintList = ColorStateList.ValueOf(new Color(AppColors.Surface(this)));
         btn.SetTextColor(new Color(fgColor));
         btn.Alpha = enabled ? 1f : 0.35f;
         return btn;

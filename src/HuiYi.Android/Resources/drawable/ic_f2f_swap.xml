@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
         android:width="18dp"
         android:height="18dp"
@@ -7,7 +7,7 @@
   <path
       android:fillColor="#00000000"
       android:pathData="M7,16L3,12L7,8M17,8L21,12L17,16M3,12H21"
-      android:strokeColor="#9AA1B2"
+      android:strokeColor="@color/huiyi_faint"
       android:strokeLineCap="round"
       android:strokeLineJoin="round"
       android:strokeWidth="2" />

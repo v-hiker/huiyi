@@ -8,13 +8,19 @@ public static class MediaImport
     /// When `saveAudioWavPath` is provided, side-taps the decoded 16 kHz mono PCM16 audio into that
     /// WAV file and keeps it only on successful recognition (incomplete files are deleted on error,
     /// cancellation, or empty recognition).
-    public static async Task<Session> Recognize(string title, double duration, IFiniteAudioSource source,
+    public static Task<Session> Recognize(string title, double duration, IFiniteAudioSource source,
         ISpeechRecognizer recognizer, ModelStore models, bool distinguishVoices, IProgress<double>? progress, CancellationToken token,
-        string? saveAudioWavPath = null)
+        string? saveAudioWavPath = null) =>
+        Recognize(title, duration, source, recognizer, models, distinguishVoices, progress, token, saveAudioWavPath,
+            allowUnknownDuration: false);
+
+    internal static async Task<Session> Recognize(string title, double duration, IFiniteAudioSource source,
+        ISpeechRecognizer recognizer, ModelStore models, bool distinguishVoices, IProgress<double>? progress, CancellationToken token,
+        string? saveAudioWavPath, bool allowUnknownDuration)
     {
         ArgumentNullException.ThrowIfNull(source);
         token.ThrowIfCancellationRequested();
-        if (duration <= 0) throw new MediaImportException(MediaFailure.NoAudioTrack);
+        if (duration <= 0 && !allowUnknownDuration) throw new MediaImportException(MediaFailure.NoAudioTrack);
         using var prints = distinguishVoices ? new Voiceprints(models) : null;
         var tagger = new SpeakerTagger(() => prints);
         var result = new Session

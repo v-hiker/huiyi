@@ -105,10 +105,10 @@
       android:layout_marginHorizontal="16dp"
       android:layout_marginBottom="8dp"
       android:visibility="gone"
-      app:cardBackgroundColor="#FFF8EC"
+      app:cardBackgroundColor="@color/huiyi_warn_soft"
       app:cardCornerRadius="12dp"
       app:cardElevation="0dp"
-      app:strokeColor="#F2D8AE"
+      app:strokeColor="@color/huiyi_warn_border"
       app:strokeWidth="1dp">
 
     <TextView
@@ -118,7 +118,7 @@
         android:lineSpacingExtra="2dp"
         android:paddingHorizontal="12dp"
         android:paddingVertical="9dp"
-        android:textColor="#9A5B13"
+        android:textColor="@color/huiyi_warn_ink"
         android:textSize="12sp" />
   </com.google.android.material.card.MaterialCardView>
 
@@ -227,7 +227,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="English ▾"
-                android:textColor="#14865F"
+                android:textColor="@color/huiyi_on_air_ink"
                 android:textSize="14sp"
                 android:textStyle="bold" />
           </LinearLayout>
@@ -517,7 +517,7 @@
               android:paddingHorizontal="12dp"
               android:paddingVertical="6dp"
               android:text="English ▾"
-              android:textColor="#137A56"
+              android:textColor="@color/huiyi_on_air_ink"
               android:textSize="13sp"
               android:textStyle="bold" />
 

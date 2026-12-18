@@ -100,7 +100,7 @@ internal sealed class VoiceRenameWindow : Window
         {
             Child = new Border
             {
-                Width = 360, Background = Theme.Surface, BorderBrush = new SolidColorBrush(Color.FromRgb(0xE3, 0xE6, 0xEE)),
+                Width = 360, Background = Theme.Surface, BorderBrush = Theme.Line,
                 BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Margin = new Thickness(12), Child = body,
                 Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 3, Opacity = .16 },
             },

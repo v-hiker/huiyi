@@ -5232,4 +5232,259 @@ D:\Apps\HuiYi 등 다른 위치를 선택하세요.</value>
   <data name="5 档 · 很快 (1.30x)" xml:space="preserve">
     <value>5단계 · 매우 빠르게 (1.30x)</value>
   </data>
+
+  <data name="会议便签" xml:space="preserve">
+    <value>회의 메모장</value>
+  </data>
+  <data name="便签" xml:space="preserve">
+    <value>메모</value>
+  </data>
+  <data name="便签 {0}" xml:space="preserve">
+    <value>메모 {0}</value>
+  </data>
+  <data name="独立会议便签：支持 Markdown 渲染，共享屏幕时对方看不到" xml:space="preserve">
+    <value>마크다운 렌더링을 지원하는 독립 메모장 (화면 공유 시 상대방에게 숨김)</value>
+  </data>
+  <data name="预览" xml:space="preserve">
+    <value>미리보기</value>
+  </data>
+  <data name="窗口置顶" xml:space="preserve">
+    <value>항상 위에 표시</value>
+  </data>
+  <data name="已置顶（点击取消置顶）" xml:space="preserve">
+    <value>상단 고정됨 (클릭하여 해제)</value>
+  </data>
+  <data name="减小字号" xml:space="preserve">
+    <value>글자 작게</value>
+  </data>
+  <data name="增大字号" xml:space="preserve">
+    <value>글자 크게</value>
+  </data>
+  <data name="复制当前便签内容" xml:space="preserve">
+    <value>현재 메모 복사</value>
+  </data>
+  <data name="共享中可见" xml:space="preserve">
+    <value>공유 시 표시</value>
+  </data>
+  <data name="共享屏幕、录屏和截图时对方看不到此便签；点击可临时允许捕获" xml:space="preserve">
+    <value>화면 공유, 녹화, 스크린샷에서 숨겨집니다. 클릭하여 일시적으로 표시할 수 있습니다</value>
+  </data>
+  <data name="当前共享屏幕和截图可见；点击重新对对方隐藏" xml:space="preserve">
+    <value>현재 화면 공유 및 스크린샷에 표시됩니다. 클릭하여 다시 숨기세요</value>
+  </data>
+  <data name="新建便签" xml:space="preserve">
+    <value>새 메모</value>
+  </data>
+  <data name="清空此便签" xml:space="preserve">
+    <value>이 메모 비우기</value>
+  </data>
+  <data name="删除此便签" xml:space="preserve">
+    <value>이 메모 삭제</value>
+  </data>
+  <data name="重命名便签" xml:space="preserve">
+    <value>메모 이름 변경</value>
+  </data>
+  <data name="透明度" xml:space="preserve">
+    <value>불투명도</value>
+  </data>
+  <data name="粘贴文字或 Markdown 提词稿…\n支持 # 标题、**加粗**、- [ ] 待办、代码块、表格，按 Ctrl+E 切换渲染预览。" xml:space="preserve">
+    <value>텍스트나 마크다운 메모를 붙여 넣으세요…\n# 제목, **굵게**, - [ ] 할 일, 코드 블록, 표를 지원합니다. Ctrl+E로 미리보기를 전환하세요.</value>
+  </data>
+  <data name="暂无内容，点击「编辑」粘贴文字或 Markdown。" xml:space="preserve">
+    <value>내용이 없습니다. '편집'을 눌러 텍스트나 마크다운을 입력하세요.</value>
+  </data>
+  <data name="已自动保存" xml:space="preserve">
+    <value>자동 저장됨</value>
+  </data>
+  <data name="保存中…" xml:space="preserve">
+    <value>저장 중…</value>
+  </data>
+  <data name="Ctrl+E 切预览" xml:space="preserve">
+    <value>Ctrl+E 미리보기</value>
+  </data>
+  <data name="Ctrl+E 切编辑" xml:space="preserve">
+    <value>Ctrl+E 편집</value>
+  </data>
+  <data name="目录" xml:space="preserve">
+    <value>목차</value>
+  </data>
+  <data name="展开目录" xml:space="preserve">
+    <value>목차 열기</value>
+  </data>
+  <data name="收起目录" xml:space="preserve">
+    <value>목차 접기</value>
+  </data>
+  <data name="最小化" xml:space="preserve">
+    <value>최소화</value>
+  </data>
+  <data name="切换浅色外观" xml:space="preserve">
+    <value>라이트 테마로 전환</value>
+  </data>
+  <data name="切换深色外观" xml:space="preserve">
+    <value>다크 테마로 전환</value>
+  </data>
+  <data name="结束当前会议？" xml:space="preserve">
+    <value>현재 회의를 종료할까요?</value>
+  </data>
+  <data name="确认后将停止收听并保存本场记录。" xml:space="preserve">
+    <value>종료하면 듣기를 중지하고 이 회의의 기록을 저장합니다.</value>
+  </data>
+  <data name="全局词库" xml:space="preserve"><value>공용 용어집</value></data>
+  <data name="同名全局词条已停用，项目词条已保留。" xml:space="preserve"><value>같은 표기의 공용 항목이 비활성화되어 프로젝트 항목을 유지했습니다.</value></data>
+  <data name="同名全局词条限定了纪要模板，项目词条已保留。" xml:space="preserve"><value>같은 표기의 공용 항목은 특정 회의록 템플릿에만 적용되어 프로젝트 항목을 유지했습니다.</value></data>
+  <data name="已保存到{0}" xml:space="preserve"><value>저장 위치: {0}</value></data>
+  <data name="已写入目标词库，原词条未能移除。请重试。" xml:space="preserve"><value>대상 용어집에 저장했지만 원본 용어를 삭제하지 못했습니다. 다시 시도하세요。</value></data>
+  <data name="已有同名词条，或词条已变更。请重新选择或改名。" xml:space="preserve"><value>같은 표기의 용어가 있거나 항목이 변경되었습니다. 다시 선택하거나 표기를 바꾸세요.</value></data>
+  <data name="所属范围" xml:space="preserve"><value>용어 범위</value></data>
+  <data name="提升为全局…" xml:space="preserve"><value>공용 용어집으로 이동…</value></data>
+  <data name="提升为全局词条？" xml:space="preserve"><value>공용 용어집으로 이동할까요?</value></data>
+  <data name="提升后适用于所有会议；启用全局词库同步时，此词条也会同步。其他项目的同名词仍优先。" xml:space="preserve"><value>이동하면 모든 회의에 적용되며 공용 용어집 동기화가 켜져 있으면 동기화됩니다. 같은 표기의 프로젝트 항목이 우선합니다.</value></data>
+  <data name="放弃修改" xml:space="preserve"><value>변경 사항 취소</value></data>
+  <data name="放弃未保存的修改？" xml:space="preserve"><value>저장하지 않은 변경 사항을 취소할까요?</value></data>
+  <data name="目标词库已有同名词条" xml:space="preserve"><value>대상 용어집에 같은 용어가 있습니다</value></data>
+  <data name="确认提升" xml:space="preserve"><value>공용 용어집으로 이동</value></data>
+  <data name="移到项目词库？" xml:space="preserve"><value>프로젝트 용어집으로 이동할까요?</value></data>
+  <data name="移动" xml:space="preserve"><value>이동</value></data>
+  <data name="移动后只在目标项目生效，不再随全局词库同步，也不再限定纪要模板。" xml:space="preserve"><value>이동 후에는 대상 프로젝트에만 적용되며 전체 용어집 동기화와 회의록 템플릿 제한이 해제됩니다.</value></data>
+  <data name="词库范围" xml:space="preserve"><value>용어집 범위</value></data>
+  <data name="请输入正确写法。" xml:space="preserve"><value>올바른 표기를 입력하세요.</value></data>
+  <data name="限定的纪要模板已不存在" xml:space="preserve"><value>지정된 회의록 템플릿이 더 이상 없습니다</value></data>
+  <data name="项目已不存在" xml:space="preserve"><value>프로젝트가 더 이상 없습니다</value></data>
+  <data name="项目已不存在，请另选保存范围。" xml:space="preserve"><value>프로젝트가 삭제되었습니다. 다른 저장 범위를 선택하세요.</value></data>
+  <data name="项目词只保存在本机。" xml:space="preserve"><value>프로젝트 용어는 이 기기에만 저장됩니다.</value></data>
+  <data name="项目词条已停用。启用后才能提升为全局。" xml:space="preserve"><value>프로젝트 항목이 비활성화되어 있습니다. 활성화한 후 공용 용어집으로 이동하세요.</value></data>
+  <data name="项目：{0}" xml:space="preserve"><value>프로젝트: {0}</value></data>
+  <data name="目标词条：&#xA;{0}&#xA;&#xA;要移动的词条：&#xA;{1}&#xA;&#xA;合并误听写法，冲突时保留目标词条的译法和说明。" xml:space="preserve"><value>대상 용어:
+{0}
+
+이동할 용어:
+{1}
+
+잘못 인식된 표현을 합치고 충돌하는 번역과 설명은 대상을 우선합니다.</value></data>
+  <data name="本次会议分组" xml:space="preserve"><value>이번 회의 그룹</value></data>
+  <data name="请先确认合并。" xml:space="preserve"><value>먼저 병합을 확인하세요.</value></data>
+  <data name="会议已不存在。" xml:space="preserve"><value>이 회의는 더 이상 존재하지 않습니다.</value></data>
+  <data name="未下载 FFmpeg。可重新导入并同意下载，或先将文件转换为 MP4、WAV 等常见格式。" xml:space="preserve">
+    <value>FFmpeg를 다운로드하지 않았습니다. 다시 가져와서 다운로드를 허용하거나 MP4, WAV 등 일반적인 형식으로 변환하세요.</value>
+  </data>
+  <data name="无法下载 FFmpeg，请检查网络连接后重试。" xml:space="preserve">
+    <value>FFmpeg를 다운로드할 수 없습니다. 인터넷 연결을 확인한 후 다시 시도하세요.</value>
+  </data>
+  <data name="FFmpeg 文件校验失败，未安装。请重新导入后重试。" xml:space="preserve">
+    <value>FFmpeg 검증에 실패하여 설치하지 않았습니다. 파일을 다시 가져와 보세요.</value>
+  </data>
+  <data name="FFmpeg 无法提取音轨，请确认文件可播放并含有音轨。" xml:space="preserve">
+    <value>FFmpeg로 오디오를 추출할 수 없습니다. 파일이 재생되고 오디오 트랙이 있는지 확인하세요.</value>
+  </data>
+  <data name="提取音轨超时，请尝试较短的文件。" xml:space="preserve">
+    <value>오디오 추출 시간이 초과되었습니다. 더 짧은 파일로 시도하세요.</value>
+  </data>
+  <data name="下载 FFmpeg？" xml:space="preserve">
+    <value>FFmpeg를 다운로드할까요?</value>
+  </data>
+  <data name="Windows 无法解码此文件。下载约 {0} MB 的 FFmpeg 后，即可在本机提取音轨。" xml:space="preserve">
+    <value>Windows에서 이 파일을 디코딩할 수 없습니다. 약 {0} MB의 FFmpeg를 다운로드하면 이 PC에서 오디오를 추출할 수 있습니다.</value>
+  </data>
+  <data name="下载并继续" xml:space="preserve">
+    <value>다운로드하고 계속</value>
+  </data>
+  <data name="正在下载并校验 FFmpeg…" xml:space="preserve">
+    <value>FFmpeg 다운로드 및 검증 중…</value>
+  </data>
+  <data name="正在提取音轨…" xml:space="preserve">
+    <value>오디오 추출 중…</value>
+  </data>
+  <data name="读取音轨中途失败，已停止识别。请先转换文件格式，再重新导入。" xml:space="preserve">
+    <value>오디오 디코딩 중 오류가 발생해 음성 인식을 중지했습니다. 파일 형식을 변환한 후 다시 가져오세요.</value>
+  </data>
+  <data name="界面主题" xml:space="preserve">
+    <value>화면 테마</value>
+  </data>
+  <data name="日间" xml:space="preserve">
+    <value>라이트</value>
+  </data>
+  <data name="夜间" xml:space="preserve">
+    <value>다크</value>
+  </data>
+  <data name="切换界面主题后立即生效；实时面板和悬浮字幕保持深色悬浮风格。" xml:space="preserve">
+    <value>테마 변경은 즉시 적용되며, 실시간 패널과 플로팅 자막은 다크 스타일을 유지합니다.</value>
+  </data>
+  <data name="界面缩放" xml:space="preserve">
+    <value>화면 배율</value>
+  </data>
+  <data name="界面缩放  {0:0}%" xml:space="preserve">
+    <value>화면 배율  {0:0}%</value>
+  </data>
+  <data name="重置为 100%" xml:space="preserve">
+    <value>100%로 초기화</value>
+  </data>
+  <data name="按比例缩放会议记录、设置等桌面窗口，高分屏下更易阅读；过窄屏幕会自动收窄避免超出桌面。" xml:space="preserve">
+    <value>회의 기록, 설정 등 데스크톱 창 전체를 확대/축소합니다. 작은 화면에서는 화면 밖으로 넘치지 않게 자동 조정됩니다.</value>
+  </data>
+  <data name="实时面板文字大小" xml:space="preserve">
+    <value>실시간 패널 글자 크기</value>
+  </data>
+  <data name="会议记录文字大小" xml:space="preserve">
+    <value>회의 기록 글자 크기</value>
+  </data>
+  <data name="会议记录与实时面板的阅读文字大小各自独立，互不影响。" xml:space="preserve">
+    <value>회의 기록과 실시간 패널의 글자 크기는 서로 독립적으로 설정됩니다.</value>
+  </data>
+  <data name="整理稿" xml:space="preserve">
+    <value>정리본</value>
+  </data>
+  <data name="基于词库 + AI 润色，未改变事实内容" xml:space="preserve">
+    <value>용어집 + AI로 다듬었으며 사실 내용은 바꾸지 않았습니다</value>
+  </data>
+  <data name="生成整理稿" xml:space="preserve">
+    <value>정리본 만들기</value>
+  </data>
+  <data name="重新生成整理稿" xml:space="preserve">
+    <value>정리본 다시 만들기</value>
+  </data>
+  <data name="正在整理…（{0}/{1}）" xml:space="preserve">
+    <value>정리 중…({0}/{1})</value>
+  </data>
+  <data name="排队中…" xml:space="preserve">
+    <value>대기 중…</value>
+  </data>
+  <data name="整理稿会去掉口头语、理顺断句，保留全部事实，方便通读和转发。" xml:space="preserve">
+    <value>정리본은 군말을 빼고 끊긴 문장을 다듬으며 사실은 모두 그대로 둡니다. 읽고 공유하기 좋습니다.</value>
+  </data>
+  <data name="在「设置 › AI 服务」里接入一个大模型后可以生成整理稿。" xml:space="preserve">
+    <value>'설정 › AI 서비스'에서 모델을 연결하면 정리본을 만들 수 있습니다.</value>
+  </data>
+  <data name="逐字稿有更新，可重新生成整理稿" xml:space="preserve">
+    <value>녹취록이 바뀌었습니다. 정리본을 다시 만들 수 있습니다</value>
+  </data>
+  <data name="保留原话" xml:space="preserve">
+    <value>원문 그대로</value>
+  </data>
+  <data name="AI 未能在不改动事实的前提下整理这一段，保留原话" xml:space="preserve">
+    <value>사실을 바꾸지 않고 다듬을 수 없어 원문 그대로 두었습니다</value>
+  </data>
+  <data name="待确认：{0}" xml:space="preserve">
+    <value>확인 필요: {0}</value>
+  </data>
+  <data name="整理稿（Markdown）" xml:space="preserve">
+    <value>정리본(Markdown)</value>
+  </data>
+  <data name="整理稿（纯文本）" xml:space="preserve">
+    <value>정리본(텍스트)</value>
+  </data>
+  <data name="生成纪要时一并生成整理稿" xml:space="preserve">
+    <value>회의록을 만들 때 정리본도 함께 만들기</value>
+  </data>
+  <data name="整理稿接近逐字稿的长度，会额外消耗与逐字稿相当的 AI 用量。" xml:space="preserve">
+    <value>정리본은 녹취록과 길이가 비슷해 그만큼의 AI 사용량이 추가로 듭니다.</value>
+  </data>
+  <data name="AI 生成整理稿超时，请检查网络或切换模型后重试" xml:space="preserve">
+    <value>정리본 만들기 시간이 초과되었습니다. 네트워크를 확인하거나 모델을 바꾼 뒤 다시 시도하세요</value>
+  </data>
+  <data name="AI 返回内容未能解析为有效整理稿，请重试或切换模型" xml:space="preserve">
+    <value>AI 응답을 정리본으로 읽을 수 없습니다. 다시 시도하거나 모델을 바꾸세요</value>
+  </data>
+  <data name="生成整理稿时发生异常，请重试" xml:space="preserve">
+    <value>정리본을 만드는 중 오류가 발생했습니다. 다시 시도하세요</value>
+  </data>
 </root>

@@ -70,6 +70,7 @@ public sealed class SelectableText : RichTextBox
         BorderThickness = new Thickness(0);
         Padding = new Thickness(0);
         Background = Brushes.Transparent;
+        SetResourceReference(ForegroundProperty, "Ink");
         VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
         Document.PagePadding = new Thickness(0);
@@ -185,7 +186,8 @@ public sealed class SelectableText : RichTextBox
             var last = segments.Last(s => s.Offset < offset + query.Length);
             var range = new TextRange(first.Start.GetPositionAtOffset(offset - first.Offset)!,
                 last.Start.GetPositionAtOffset(offset + query.Length - last.Offset)!);
-            range.ApplyPropertyValue(TextElement.BackgroundProperty, Brushes.Gold);
+            range.ApplyPropertyValue(TextElement.BackgroundProperty, Theme.SearchHighlightBg);
+            range.ApplyPropertyValue(TextElement.ForegroundProperty, Theme.SearchHighlightInk);
             matches.Add(range);
             offset += query.Length;
         }

@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>HuiYi</AssemblyName>
     <RootNamespace>HuiYi.Mac</RootNamespace>
-    <Version>0.6.26</Version>
+    <Version>0.8.0</Version>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <AvaloniaVersion>12.2.1</AvaloniaVersion>
   </PropertyGroup>

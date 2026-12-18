@@ -17,9 +17,9 @@ internal sealed class RemoteAsrFormView
 {
     private const string CustomModelTag = "__custom__";
 
-    private static readonly int ColorInk = Color.Rgb(0x1E, 0x22, 0x35);
-    private static readonly int ColorMuted = Color.Rgb(0x64, 0x6B, 0x80);
-    private static readonly int ColorLine = Color.Rgb(0xDF, 0xE3, 0xEE);
+    private int ColorInk => AppColors.Ink(ctx);
+    private int ColorMuted => AppColors.Muted(ctx);
+    private int ColorLine => AppColors.Line(ctx);
 
     private readonly Context ctx;
     private readonly float dp;
@@ -269,7 +269,7 @@ internal sealed class RemoteAsrFormView
             LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(44)),
         };
         var bg = new GradientDrawable();
-        bg.SetColor(Color.ParseColor("#F5F6FA"));
+        bg.SetColor(AppColors.SurfaceRaised(ctx));
         bg.SetCornerRadius(10f * dp);
         bg.SetStroke(Dp(1), new Color(ColorLine));
         spinner.Background = bg;
@@ -291,8 +291,10 @@ internal sealed class RemoteAsrFormView
             LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent),
         };
         edit.SetSingleLine(true);
+        edit.SetTextColor(new Color(ColorInk));
+        edit.SetHintTextColor(new Color(AppColors.Faint(ctx)));
         var bg = new GradientDrawable();
-        bg.SetColor(Color.White);
+        bg.SetColor(AppColors.Surface(ctx));
         bg.SetCornerRadius(10f * dp);
         bg.SetStroke(Dp(1), new Color(ColorLine));
         edit.Background = bg;

@@ -76,10 +76,30 @@ public static class Demo
             StartedAt = start.ToUniversalTime(), EndedAt = start.AddMinutes(32).ToUniversalTime(),
             Lines = lines, Notes = notes, TemplateId = "weekly",
             VoiceNames = new() { ["1"] = "Daniel", ["2"] = "Priya" },
+            Cleaned = new CleanTranscript
+            {
+                Paragraphs =
+                [
+                    Clean(lines, 0, "Morning, everyone. Let's start with the login module: the regression tests all passed yesterday."),
+                    Clean(lines, 1, "The payment API integration is about eighty percent done; we still need to wire up the refund flow."),
+                    Clean(lines, 2, "退款流程这周能接完吗？我们下周一就要上线。"),
+                    Clean(lines, 3, "Should be fine. We also found the timeout issue: the gateway timeout is set far too low.",
+                        new CleanFlag { Text = "gateway timeout", Note = "可能指网关的读超时，请对照原声确认" }),
+                    Clean(lines, 4, "I can fix the gateway config by Friday, then we run a load test over the weekend."),
+                    Clean(lines, 5, "好，上线日期维持下周一，压测报告我来整理。"),
+                    Clean(lines, 6, "One risk, though: the staging environment has been unstable all week."),
+                    new CleanParagraph { Lines = [lines[7].Id], T = lines[7].T, Text = lines[7].Src, Kept = true },
+                ],
+                Covered = lines.Count,
+                UpdatedAt = start.AddMinutes(33).ToUniversalTime(),
+            },
         };
     }
 
     /// Dates in the notes are real ones, counted from today, as the AI writes them.
+    private static CleanParagraph Clean(List<TranscriptLine> lines, int i, string text, params CleanFlag[] flags) =>
+        new() { Lines = [lines[i].Id], T = lines[i].T, Text = text, Flags = flags.Length > 0 ? flags.ToList() : null };
+
     private static string WeeklyNotes()
     {
         static string Day(DateTime d) => $"{d:M月d日}（{"日一二三四五六"[(int)d.DayOfWeek]}）".Replace("（", "（周");

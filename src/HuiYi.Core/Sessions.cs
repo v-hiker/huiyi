@@ -70,7 +70,11 @@ public sealed class Session
     public List<TranscriptLine> Lines { get; set; } = [];
     public bool HasAudio { get; set; }
     public MeetingNotes? Notes { get; set; }
+    /// 整理稿 (not in Cicada's format; absent until written).
+    public CleanTranscript? Cleaned { get; set; }
     public bool? Renamed { get; set; }
+    /// UTC timestamp of the last explicit title rename, enabling field-level LWW merge during sync (omitted when null).
+    public DateTime? TitleUpdatedAt { get; set; }
     /// The notes template picked for this meeting; nil follows the default.
     public string? TemplateId { get; set; }
     /// Names the user gave voices, keyed by voice id. An empty name means "not the AI's guess": the
@@ -197,7 +201,9 @@ public sealed partial class SessionStore
         sessions.Sort((a, b) => b.StartedAt.CompareTo(a.StartedAt));
     }
 
-    public Session Begin()
+    public Session Begin() => Begin(null);
+
+    public Session Begin(string? groupId)
     {
         var now = DateTime.UtcNow;
         var s = new Session
@@ -211,10 +217,17 @@ public sealed partial class SessionStore
         {
             // Two meetings in one second: keep ids unique.
             while (sessions.Any(x => x.Id == s.Id)) s.Id += "b";
+            Directory.CreateDirectory(Folder(s.Id));
+            try { BindNewMeeting(s.Id, groupId); }
+            catch
+            {
+                Directory.Delete(Folder(s.Id));
+                throw;
+            }
             sessions.Insert(0, s);
             LiveId = s.Id;
+            liveGlossaryProject = groupId;
         }
-        Directory.CreateDirectory(Folder(s.Id));
         Changed?.Invoke();
         return s;
     }
@@ -227,6 +240,7 @@ public sealed partial class SessionStore
         {
             id = LiveId;
             LiveId = null;
+            liveGlossaryProject = null;
             var s = id == null ? null : sessions.FirstOrDefault(x => x.Id == id);
             if (s == null) return;
             var now = DateTime.UtcNow;
@@ -262,7 +276,13 @@ public sealed partial class SessionStore
         Changed?.Invoke();
     }
 
-    public void SetNotes(string id, MeetingNotes notes) => Mutate(id, s => s.Notes = notes);
+    public void SetNotes(string id, MeetingNotes notes)
+    {
+        EnsureTodoIds(notes);
+        Mutate(id, s => s.Notes = notes);
+    }
+
+    public void SetCleaned(string id, CleanTranscript? cleaned) => Mutate(id, s => s.Cleaned = cleaned);
 
     /// The notes template for one meeting (nil: the default).
     public void SetTemplate(string id, string? templateId) => Mutate(id, s => s.TemplateId = templateId);
@@ -307,16 +327,75 @@ public sealed partial class SessionStore
         Mutate(id, s =>
         {
             if (s.Notes == null) return;
-            foreach (var t in TodoCopies(s.Notes, key))
+            var copies = TodoCopies(s.Notes, key).ToList();
+            if (copies.Count == 0) return;
+            found = true;
+            var stableId = copies.Select(c => c.Id).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
+                ?? Guid.NewGuid().ToString("N")[..12];
+            var prevDoneAt = copies.Where(c => c.DoneAt.HasValue).Select(c => c.DoneAt!.Value).DefaultIfEmpty().Max();
+            var stamp = MonotonicUtcSecond(prevDoneAt == default ? null : prevDoneAt);
+            foreach (var t in copies)
             {
-                found = true;
+                if (string.IsNullOrWhiteSpace(t.Id)) t.Id = stableId;
                 if ((t.Done == true) == done) continue;
                 t.Done = done ? true : null;
+                t.DoneAt = stamp;
                 changed = true;
+            }
+            if (changed)
+            {
+                // Keep all duplicate copies (Todos + todo-style Sections) aligned on both Done and DoneAt.
+                foreach (var t in copies)
+                {
+                    t.Done = done ? true : null;
+                    t.DoneAt = stamp;
+                }
             }
         });
         if (changed) SaveNow(id);
         return found;
+    }
+
+    /// Assigns a stable ID to every todo item lacking one, keeping matching copies across Todos and todo-style Sections aligned.
+    internal static void EnsureTodoIds(MeetingNotes? notes)
+    {
+        if (notes == null) return;
+        var all = new List<NoteItem>();
+        all.AddRange(notes.Todos);
+        if (notes.Sections != null)
+            foreach (var sec in notes.Sections.Where(TodoCenter.IsTodoSection))
+                all.AddRange(sec.Items);
+        var byKey = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var item in all)
+        {
+            var key = TodoCenter.ItemKey(item.Text, item.Owner, item.Due);
+            if (!string.IsNullOrWhiteSpace(item.Id)) byKey.TryAdd(key, item.Id);
+        }
+        foreach (var item in all)
+        {
+            if (!string.IsNullOrWhiteSpace(item.Id)) continue;
+            var key = TodoCenter.ItemKey(item.Text, item.Owner, item.Due);
+            if (!byKey.TryGetValue(key, out var assigned))
+            {
+                assigned = Guid.NewGuid().ToString("N")[..12];
+                byKey[key] = assigned;
+            }
+            item.Id = assigned;
+        }
+    }
+
+    /// Whole-second UTC timestamp strictly advancing past `previous` so rapid toggles stay ordered after ISO-8601 serialization.
+    internal static DateTime MonotonicUtcSecond(DateTime? previous)
+    {
+        var raw = DateTime.UtcNow;
+        var now = new DateTime(raw.Year, raw.Month, raw.Day, raw.Hour, raw.Minute, raw.Second, DateTimeKind.Utc);
+        if (previous is { } prev)
+        {
+            var p = prev.ToUniversalTime();
+            var prevSec = new DateTime(p.Year, p.Month, p.Day, p.Hour, p.Minute, p.Second, DateTimeKind.Utc);
+            if (now <= prevSec) return prevSec.AddSeconds(1);
+        }
+        return now;
     }
 
     /// Every object in the notes that is a copy of the action item with `key`; one object may be listed twice when
@@ -417,6 +496,7 @@ public sealed partial class SessionStore
     {
         s.Title = title.Trim();
         s.Renamed = true;
+        s.TitleUpdatedAt = MonotonicUtcSecond(s.TitleUpdatedAt);
     });
 
     /// The user named a voice ("" = plain 发言人 N, turning down the AI's guess).
@@ -557,7 +637,7 @@ public sealed partial class SessionStore
             return s == null ? null : new Session
             {
                 Id = s.Id, Title = s.Title, StartedAt = s.StartedAt, EndedAt = s.EndedAt, Lines = s.Lines.ToList(),
-                HasAudio = s.HasAudio, Notes = s.Notes, Renamed = s.Renamed, TemplateId = s.TemplateId,
+                HasAudio = s.HasAudio, Notes = s.Notes, Cleaned = s.Cleaned, Renamed = s.Renamed, TitleUpdatedAt = s.TitleUpdatedAt, TemplateId = s.TemplateId,
                 VoiceNames = s.VoiceNames == null ? null : new(s.VoiceNames),
                 VoiceGuesses = s.VoiceGuesses == null ? null : new(s.VoiceGuesses),
                 SpeakerDisplay = s.SpeakerDisplay,
@@ -786,6 +866,12 @@ public static class TranscriptExport
             }
             sb.AppendLine();
         }
+        if (s.Cleaned is { Paragraphs.Count: > 0 })
+        {
+            sb.AppendLine("## 整理稿");
+            sb.AppendLine();
+            AppendCleaned(sb, s, mode, markdown: true);
+        }
         sb.AppendLine("## 逐字稿");
         sb.AppendLine();
         var numbers = SpeakerLabels.Numbers(s);
@@ -799,6 +885,47 @@ public static class TranscriptExport
             sb.AppendLine();
         }
         return sb.ToString();
+    }
+
+    /// 整理稿 alone: Markdown, or plain text when `markdown` is false. Empty when none was written.
+    public static string Cleaned(Session s, SpeakerDisplayMode defaultDisplay = SpeakerDisplayMode.Name, bool markdown = true)
+    {
+        var sb = new System.Text.StringBuilder();
+        if (s.Cleaned is not { Paragraphs.Count: > 0 }) return "";
+        var start = s.StartedAt.ToLocalTime();
+        var end = s.EndedAt?.ToLocalTime();
+        sb.AppendLine(markdown ? $"# {s.DisplayTitle} · 整理稿" : $"{s.DisplayTitle} · 整理稿");
+        sb.AppendLine();
+        sb.AppendLine($"{NotesPrompt.When(start)}{(end != null ? $" – {end:HH:mm}" : "")} · 时长 {Clock(s.Duration.TotalSeconds)}");
+        sb.AppendLine();
+        AppendCleaned(sb, s, SpeakerLabels.DisplayModeOf(s, defaultDisplay), markdown);
+        return sb.ToString();
+    }
+
+    /// The speaker a 整理稿 paragraph shows: its first line's.
+    public static string CleanedWho(Session s, CleanParagraph p, IReadOnlyDictionary<string, int> numbers, IReadOnlyDictionary<int, string> names,
+        SpeakerDisplayMode mode, Func<int, string>? numbered = null, string? meLabel = null, string? fallbackLabel = null)
+    {
+        var first = p.Lines.Count > 0 ? s.Lines.FirstOrDefault(l => l.Id == p.Lines[0]) : null;
+        return first == null ? (fallbackLabel ?? "发言人") : SpeakerLabels.Who(first, numbers, names, mode, numbered, meLabel, fallbackLabel);
+    }
+
+    private static void AppendCleaned(System.Text.StringBuilder sb, Session s, SpeakerDisplayMode mode, bool markdown)
+    {
+        var start = s.StartedAt.ToLocalTime();
+        var numbers = SpeakerLabels.Numbers(s);
+        var names = SpeakerLabels.Names(s);
+        foreach (var p in s.Cleaned!.Paragraphs)
+        {
+            var who = CleanedWho(s, p, numbers, names, mode);
+            var at = NotesPrompt.ClockAt(start, p.T);
+            sb.AppendLine(markdown ? $"**{at} {who}**  " : $"[{at}] {who}");
+            sb.AppendLine(p.Text);
+            if (p.Flags is { Count: > 0 } flags)
+                foreach (var f in flags)
+                    sb.AppendLine(markdown ? $"> 待确认：{f.Text}{(f.Note.Length > 0 ? $" — {f.Note}" : "")}" : $"  待确认：{f.Text}{(f.Note.Length > 0 ? $" — {f.Note}" : "")}");
+            sb.AppendLine();
+        }
     }
 
     public enum SubtitleTrack

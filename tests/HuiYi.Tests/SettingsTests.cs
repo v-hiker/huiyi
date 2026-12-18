@@ -76,4 +76,35 @@ public class SettingsTests
         Assert.False(AppSettings.ShouldAutoPromptUpdate(UpdateCheckMode.PopupWhenIdle, null, null, null, userBusyOrFullscreen: false));
         Assert.True(AppSettings.ShouldAutoPromptUpdate(UpdateCheckMode.PopupWhenIdle, "0.6.26", "0.6.25", "0.6.24", userBusyOrFullscreen: false));
     }
+
+    [Fact]
+    public void ThemeUiScaleAndIndependentLivePanelScaleRoundTripAndClampSafely()
+    {
+        var defaults = JsonSerializer.Deserialize<AppSettings>("{}")!;
+        Assert.Equal(AppTheme.System, defaults.Theme);
+        Assert.Equal(1.0, defaults.UiScale);
+        Assert.Null(defaults.LivePanelReadingScale);
+        Assert.Equal(1.0, defaults.EffectiveLivePanelReadingScale());
+
+        // Legacy ReadingScale upgrades LivePanelReadingScale seamlessly until changed independently.
+        defaults.ReadingScale = 1.4;
+        Assert.Equal(1.4, defaults.EffectiveLivePanelReadingScale());
+        defaults.LivePanelReadingScale = 1.1;
+        Assert.Equal(1.1, defaults.EffectiveLivePanelReadingScale());
+        Assert.Equal(1.4, defaults.ReadingScale);
+
+        Assert.Equal(0.8, AppSettings.ClampUiScale(0.5));
+        Assert.Equal(1.25, AppSettings.ClampUiScale(1.24));
+        Assert.Equal(2.0, AppSettings.ClampUiScale(2.8));
+        Assert.Equal(1.0, AppSettings.ClampUiScale(double.NaN));
+
+        defaults.Theme = AppTheme.Dark;
+        defaults.UiScale = AppSettings.ClampUiScale(1.35);
+        var json = JsonSerializer.Serialize(defaults, Json.Options);
+        var back = JsonSerializer.Deserialize<AppSettings>(json, Json.Options)!;
+        Assert.Equal(AppTheme.Dark, back.Theme);
+        Assert.Equal(1.35, back.UiScale);
+        Assert.Equal(1.1, back.EffectiveLivePanelReadingScale());
+        Assert.Equal(1.4, back.ReadingScale);
+    }
 }

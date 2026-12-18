@@ -103,19 +103,20 @@ internal sealed class NotesSearchSession
 /// and light Material cards with structured todo tables and glossary learn actions for SessionDetailActivity.
 internal static class LiveNotesViewBuilder
 {
-    private sealed class Palette(bool cards)
+    private sealed class Palette(Context ctx, bool cards)
     {
         public bool Cards { get; } = cards;
-        public int Text { get; } = cards ? Color.Rgb(0x1E, 0x22, 0x35) : Color.Rgb(0xE8, 0xEA, 0xF2);
-        public int Muted { get; } = cards ? Color.Rgb(0x64, 0x6B, 0x80) : Color.Rgb(0x8E, 0x94, 0xA8);
-        public int Faint { get; } = cards ? Color.Rgb(0x9A, 0xA1, 0xB2) : Color.Rgb(0x6E, 0x74, 0x88);
-        public int Rule { get; } = cards ? Color.Rgb(0xE3, 0xE6, 0xEE) : Color.Rgb(0x33, 0x38, 0x4C);
-        public int Soft { get; } = cards ? Color.Rgb(0xEC, 0xEE, 0xFC) : Color.Rgb(0x2A, 0x2F, 0x45);
-        public int Accent { get; } = cards ? Color.Rgb(0x4F, 0x5B, 0xD5) : Color.Rgb(0x9C, 0xA5, 0xF2);
-        public int ChipBack { get; } = cards ? Color.Rgb(0xF5, 0xF6, 0xFA) : Color.Rgb(0x25, 0x29, 0x39);
-        public int OverviewChipBack { get; } = cards ? Color.White : Color.Rgb(0x25, 0x29, 0x39);
-        public int OnAir { get; } = Color.Rgb(0x22, 0xB0, 0x7D);
-        public int Warn { get; } = Color.Rgb(0xD9, 0x82, 0x2B);
+        public int Surface { get; } = cards ? AppColors.Surface(ctx) : AppColors.Night;
+        public int Text { get; } = cards ? AppColors.Ink(ctx) : Color.Rgb(0xE8, 0xEA, 0xF2);
+        public int Muted { get; } = cards ? AppColors.Muted(ctx) : Color.Rgb(0x8E, 0x94, 0xA8);
+        public int Faint { get; } = cards ? AppColors.Faint(ctx) : Color.Rgb(0x6E, 0x74, 0x88);
+        public int Rule { get; } = cards ? AppColors.Line(ctx) : Color.Rgb(0x33, 0x38, 0x4C);
+        public int Soft { get; } = cards ? AppColors.PrimarySoft(ctx) : Color.Rgb(0x2A, 0x2F, 0x45);
+        public int Accent { get; } = cards ? AppColors.Primary(ctx) : Color.Rgb(0x9C, 0xA5, 0xF2);
+        public int ChipBack { get; } = cards ? AppColors.SurfaceRaised(ctx) : Color.Rgb(0x25, 0x29, 0x39);
+        public int OverviewChipBack { get; } = cards ? AppColors.Surface(ctx) : Color.Rgb(0x25, 0x29, 0x39);
+        public int OnAir { get; } = AppColors.OnAir(ctx);
+        public int Warn { get; } = AppColors.Warn(ctx);
     }
 
     private static readonly int[] SpeakerPalette =
@@ -221,7 +222,7 @@ internal static class LiveNotesViewBuilder
     {
         container.RemoveAllViews();
         var search = new NotesSearchSession();
-        var p = new Palette(cards);
+        var p = new Palette(ctx, cards);
         var dp = ctx.Resources!.DisplayMetrics!.Density;
         var availWidthPx = Math.Max((int)(280 * dp), ctx.Resources.DisplayMetrics.WidthPixels - (int)(32 * dp));
 
@@ -320,7 +321,7 @@ internal static class LiveNotesViewBuilder
             StrokeWidth = (int)Math.Max(1, dp),
             StrokeColor = p.Rule,
         };
-        card.SetCardBackgroundColor(Color.White);
+        card.SetCardBackgroundColor(p.Surface);
         card.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
         {
             BottomMargin = (int)(bottomMarginDp * dp),
@@ -635,7 +636,7 @@ internal static class LiveNotesViewBuilder
             Orientation = Orientation.Vertical,
             ClipToOutline = true,
         };
-        var borderBg = MakeRounded(Color.White, 10 * dp);
+        var borderBg = MakeRounded(p.Surface, 10 * dp);
         borderBg.SetStroke((int)Math.Max(1, dp), new Color(p.Rule));
         table.Background = borderBg;
         table.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);

@@ -33,15 +33,15 @@ namespace HuiYi.App.UI;
 [Register("io.github.lingyichen.huiyi.UI.TodoCenterActivity")]
 public sealed class TodoCenterActivity : AppCompatActivity
 {
-    private static readonly int ColorInk = Color.Rgb(0x1E, 0x22, 0x35);
-    private static readonly int ColorMuted = Color.Rgb(0x64, 0x6B, 0x80);
-    private static readonly int ColorFaint = Color.Rgb(0x9A, 0xA1, 0xB2);
-    private static readonly int ColorLine = Color.Rgb(0xE3, 0xE6, 0xEE);
-    private static readonly int ColorGround = Color.Rgb(0xF5, 0xF6, 0xFA);
-    private static readonly int ColorPrimary = Color.Rgb(0x4F, 0x5B, 0xD5);
-    private static readonly int ColorPrimarySoft = Color.Rgb(0xEC, 0xEE, 0xFC);
-    private static readonly int ColorWarnBg = Color.Rgb(0xFF, 0xF8, 0xEB);
-    private static readonly int ColorWarnInk = Color.Rgb(0xA4, 0x62, 0x10);
+    private int ColorInk => AppColors.Ink(this);
+    private int ColorMuted => AppColors.Muted(this);
+    private int ColorFaint => AppColors.Faint(this);
+    private int ColorLine => AppColors.Line(this);
+    private int ColorGround => AppColors.Ground(this);
+    private int ColorPrimary => AppColors.Primary(this);
+    private int ColorPrimarySoft => AppColors.PrimarySoft(this);
+    private int ColorWarnBg => AppColors.WarnSoft(this);
+    private int ColorWarnInk => AppColors.WarnInk(this);
 
     private AndroidAppModel Model => HuiYiApplication.CurrentModel;
 
@@ -99,7 +99,7 @@ public sealed class TodoCenterActivity : AppCompatActivity
             LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent),
         };
         topBar.SetGravity(GravityFlags.CenterVertical);
-        topBar.SetBackgroundColor(Color.White);
+        topBar.SetBackgroundColor(new Color(AppColors.Surface(this)));
         topBar.SetPadding(Dp(8), Dp(10), Dp(14), Dp(10));
 
         var backBtn = new ImageButton(this)
@@ -152,7 +152,7 @@ public sealed class TodoCenterActivity : AppCompatActivity
             Orientation = Orientation.Horizontal,
             LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent),
         };
-        filterRow.SetBackgroundColor(Color.White);
+        filterRow.SetBackgroundColor(new Color(AppColors.Surface(this)));
         filterRow.SetPadding(Dp(16), Dp(4), Dp(16), Dp(10));
         string[] labels = [L.T("待完成"), L.T("全部"), L.T("已完成")];
         for (var i = 0; i < 3; i++)
@@ -258,7 +258,7 @@ public sealed class TodoCenterActivity : AppCompatActivity
             StrokeWidth = Math.Max(1, Dp(1)),
             StrokeColor = ColorLine,
         };
-        card.SetCardBackgroundColor(item.Done ? Color.Rgb(0xF8, 0xF9, 0xFC) : Color.White);
+        card.SetCardBackgroundColor(item.Done ? AppColors.SurfaceRaised(this) : AppColors.Surface(this));
 
         var row = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         row.SetPadding(Dp(12), Dp(12), Dp(12), Dp(12));

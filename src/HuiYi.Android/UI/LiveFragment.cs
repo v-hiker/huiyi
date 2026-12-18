@@ -34,6 +34,7 @@ namespace HuiYi.App.UI;
 public sealed class LiveFragment : Fragment
 {
     private const string StateShowNotes = "live_show_notes";
+    private const string StateSelectedProject = "live_selected_project";
     private const string PermPrefsName = "huiyi_permission_state";
     private const string KeyAskedRecordAudio = "asked_record_audio";
     private const string KeyAskedPostNotifications = "asked_post_notifications";
@@ -43,16 +44,16 @@ public sealed class LiveFragment : Fragment
     private static readonly int ColorNightBorder = Color.Rgb(0x33, 0x38, 0x4C);
     private static readonly int ColorNightText = Color.Rgb(0xE8, 0xEA, 0xF2);
     private static readonly int ColorNightMuted = Color.Rgb(0x8E, 0x94, 0xA8);
-    private static readonly int ColorPrimary = Color.Rgb(0x4F, 0x5B, 0xD5);
-    private static readonly int ColorPrimarySoft = Color.Rgb(0xEC, 0xEE, 0xFC);
-    private static readonly int ColorOnAir = Color.Rgb(0x22, 0xB0, 0x7D);
-    private static readonly int ColorOnAirSoft = Color.Rgb(0xED, 0xF9, 0xF3);
-    private static readonly int ColorWarn = Color.Rgb(0xD9, 0x82, 0x2B);
-    private static readonly int ColorWarnSoft = Color.Rgb(0xFD, 0xF4, 0xE7);
-    private static readonly int ColorDanger = Color.Rgb(0xD5, 0x48, 0x4D);
-    private static readonly int ColorMuted = Color.Rgb(0x64, 0x6B, 0x80);
-    private static readonly int ColorFaint = Color.Rgb(0x9A, 0xA1, 0xB2);
-    private static readonly int ColorSpeakerFallback = Color.Rgb(0x9A, 0xA1, 0xB2);
+    private static int ColorPrimary => AppColors.Primary();
+    private static int ColorPrimarySoft => AppColors.PrimarySoft();
+    private static int ColorOnAir => AppColors.OnAir();
+    private static int ColorOnAirSoft => AppColors.OnAirSoft();
+    private static int ColorWarn => AppColors.Warn();
+    private static int ColorWarnSoft => AppColors.WarnSoft();
+    private static int ColorDanger => AppColors.Danger();
+    private static int ColorMuted => AppColors.Muted();
+    private static int ColorFaint => AppColors.Faint();
+    private static int ColorSpeakerFallback => AppColors.Faint();
 
     private AndroidAppModel Model => HuiYiApplication.CurrentModel;
 
@@ -62,6 +63,8 @@ public sealed class LiveFragment : Fragment
     private ActivityResultLauncher? permissionLauncher;
     private ActivityResultLauncher? snapshotPickerLauncher;
     private AndroidX.AppCompat.App.AlertDialog? activeDialog;
+    private PopupWindow? endMeetingPopup;
+    private object? endMeetingRun;
 
     // Ready state views
     private View? readyView;
@@ -107,6 +110,9 @@ public sealed class LiveFragment : Fragment
     private TextView? readyRecentTitle;
     private TextView? readyRecentMeta;
     private string? recentSessionId;
+    private LinearLayout? readyProjectRow;
+    private TextView? readyProjectLabel;
+    private Spinner? readyProjectSpinner;
     private MaterialButton? readyStartBtn;
     private MaterialButton? readyFaceToFaceBtn;
     private TextView? readyPrivacyHint;
@@ -159,6 +165,10 @@ public sealed class LiveFragment : Fragment
     private bool autoFollow = true;
     private int linesScrollState = RecyclerView.ScrollStateIdle;
     private MeetingEndWatch.Pending? pendingEnd;
+    private string? selectedProjectId;
+    private List<(string? Id, string Label)> projectOptions = [];
+    private string? projectOptionsKey;
+    private bool updatingProjectSpinner;
 
     public override void OnCreate(Bundle? savedInstanceState)
     {
@@ -166,6 +176,7 @@ public sealed class LiveFragment : Fragment
         if (savedInstanceState != null)
         {
             showNotes = savedInstanceState.GetBoolean(StateShowNotes, false);
+            selectedProjectId = savedInstanceState.GetString(StateSelectedProject, null);
         }
 
         permissionLauncher = RegisterForActivityResult(
@@ -245,11 +256,14 @@ public sealed class LiveFragment : Fragment
     {
         base.OnSaveInstanceState(outState);
         outState.PutBoolean(StateShowNotes, showNotes);
+        if (!string.IsNullOrEmpty(selectedProjectId))
+            outState.PutString(StateSelectedProject, selectedProjectId);
     }
 
     public override void OnDestroyView()
     {
         StopTickAndPulse();
+        DismissEndMeetingDialog();
         activeDialog?.Dismiss();
         activeDialog = null;
 
@@ -296,6 +310,10 @@ public sealed class LiveFragment : Fragment
         readyRecentTitle = null;
         readyRecentMeta = null;
         recentSessionId = null;
+        readyProjectRow = null;
+        readyProjectLabel = null;
+        readyProjectSpinner = null;
+        projectOptionsKey = null;
         readyStartBtn = null;
         readyFaceToFaceBtn = null;
         readyPrivacyHint = null;
@@ -391,6 +409,9 @@ public sealed class LiveFragment : Fragment
         readyRecentLabel = root.FindViewById<TextView>(Resource.Id.readyRecentLabel);
         readyRecentTitle = root.FindViewById<TextView>(Resource.Id.readyRecentTitle);
         readyRecentMeta = root.FindViewById<TextView>(Resource.Id.readyRecentMeta);
+        readyProjectRow = root.FindViewById<LinearLayout>(Resource.Id.readyProjectRow);
+        readyProjectLabel = root.FindViewById<TextView>(Resource.Id.readyProjectLabel);
+        readyProjectSpinner = root.FindViewById<Spinner>(Resource.Id.readyProjectSpinner);
         readyStartBtn = root.FindViewById<MaterialButton>(Resource.Id.readyStartBtn);
         readyFaceToFaceBtn = root.FindViewById<MaterialButton>(Resource.Id.readyFaceToFaceBtn);
         readyPrivacyHint = root.FindViewById<TextView>(Resource.Id.readyPrivacyHint);
@@ -435,6 +456,13 @@ public sealed class LiveFragment : Fragment
     private void StyleDrawables()
     {
         var dp = Resources.DisplayMetrics!.Density;
+
+        if (readyProjectRow != null)
+        {
+            var bg = MakeRounded(AppColors.Surface(Context), 12 * dp);
+            bg.SetStroke((int)Math.Max(1, dp), new Color(AppColors.Line(Context)));
+            readyProjectRow.Background = bg;
+        }
 
         if (liveOnAirPill != null)
         {
@@ -569,6 +597,16 @@ public sealed class LiveFragment : Fragment
                 StartActivity(SessionDetailActivity.CreateIntent(RequireContext(), recentSessionId));
             };
 
+        if (readyProjectSpinner != null)
+        {
+            readyProjectSpinner.ItemSelected += (_, args) =>
+            {
+                if (updatingProjectSpinner) return;
+                var pos = args.Position;
+                selectedProjectId = pos >= 0 && pos < projectOptions.Count ? projectOptions[pos].Id : null;
+            };
+        }
+
         if (readyStartBtn != null)
             readyStartBtn.Click += (_, _) => OnStartClicked();
         if (readyFaceToFaceBtn != null)
@@ -590,7 +628,7 @@ public sealed class LiveFragment : Fragment
             livePauseBtn.Click += (_, _) => Model.TogglePaused();
 
         if (liveStopBtn != null)
-            liveStopBtn.Click += (_, _) => Model.StopMeeting(RequireContext());
+            liveStopBtn.Click += (_, _) => RequestEndMeeting(liveStopBtn);
 
         if (liveMicBtn != null)
             liveMicBtn.Click += (_, _) => Model.ToggleMicMuted();
@@ -613,7 +651,7 @@ public sealed class LiveFragment : Fragment
             };
 
         if (liveEndNowBtn != null)
-            liveEndNowBtn.Click += (_, _) => Model.StopMeeting(RequireContext());
+            liveEndNowBtn.Click += (_, _) => RequestEndMeeting(liveEndNowBtn);
 
         if (liveTabLines != null)
             liveTabLines.Click += (_, _) => SelectSubTab(notes: false);
@@ -665,6 +703,7 @@ public sealed class LiveFragment : Fragment
 
     private void OnModelStateChanged() => Model.Ui(() =>
     {
+        DismissEndMeetingDialogIfStale();
         if (!isStarted) return;
         if (Model.IsListening || !MeetingForegroundService.IsBusy)
         {
@@ -784,11 +823,19 @@ public sealed class LiveFragment : Fragment
 
     private void SyncAll()
     {
+        DismissEndMeetingDialogIfStale();
         if (!IsAdded || View == null) return;
 
         var listening = Model.IsListening;
-        if (listening) startingMeeting = false;
-        else if (!MeetingForegroundService.IsBusy) startingMeeting = false;
+        if (listening)
+        {
+            startingMeeting = false;
+            selectedProjectId = null;
+        }
+        else if (!MeetingForegroundService.IsBusy)
+        {
+            startingMeeting = false;
+        }
 
         if (readyView != null) readyView.Visibility = listening ? ViewStates.Gone : ViewStates.Visible;
         if (activeView != null) activeView.Visibility = listening ? ViewStates.Visible : ViewStates.Gone;
@@ -930,6 +977,8 @@ public sealed class LiveFragment : Fragment
             if (readyRecentMeta != null) readyRecentMeta.Text = FormatRecentMeta(latest);
         }
 
+        RefreshReadyProjectPicker();
+
         if (readyStartBtn != null)
         {
             readyStartBtn.Enabled = !startingMeeting;
@@ -942,6 +991,188 @@ public sealed class LiveFragment : Fragment
         }
         if (readyPrivacyHint != null)
             readyPrivacyHint.Text = L.T("本机离线识别 · 录音仅存本机");
+    }
+
+    private void RefreshReadyProjectPicker()
+    {
+        if (readyProjectRow == null || readyProjectSpinner == null || Context == null) return;
+        var groups = Model.Store.Groups;
+        var visible = !Model.IsListening && groups.Count > 0;
+        readyProjectRow.Visibility = visible ? ViewStates.Visible : ViewStates.Gone;
+        if (readyProjectLabel != null) readyProjectLabel.Text = L.T("本次会议分组");
+        if (!visible)
+        {
+            if (groups.Count == 0) selectedProjectId = null;
+            return;
+        }
+
+        if (selectedProjectId != null && groups.All(g => g.Id != selectedProjectId))
+            selectedProjectId = null;
+
+        var nextOptions = new List<(string? Id, string Label)>(groups.Count + 1)
+        {
+            (null, L.T("未分组")),
+        };
+        foreach (var g in groups)
+            nextOptions.Add((g.Id, g.Name));
+
+        var key = L.Language + "|" + string.Join("|", nextOptions.Select(o => $"{o.Id ?? ""}:{o.Label}"));
+        if (key != projectOptionsKey)
+        {
+            projectOptionsKey = key;
+            projectOptions = nextOptions;
+            var adapter = new ArrayAdapter<string>(
+                Context,
+                Android.Resource.Layout.SimpleSpinnerItem,
+                nextOptions.Select(o => o.Label).ToList());
+            adapter.SetDropDownViewResource(Android.Resource.Layout.SimpleSpinnerDropDownItem);
+            updatingProjectSpinner = true;
+            readyProjectSpinner.Adapter = adapter;
+            updatingProjectSpinner = false;
+        }
+
+        var targetIndex = 0;
+        if (selectedProjectId != null)
+        {
+            var found = projectOptions.FindIndex(o => o.Id == selectedProjectId);
+            if (found >= 0) targetIndex = found;
+        }
+        if (readyProjectSpinner.SelectedItemPosition != targetIndex)
+        {
+            updatingProjectSpinner = true;
+            readyProjectSpinner.SetSelection(targetIndex, false);
+            updatingProjectSpinner = false;
+        }
+        readyProjectSpinner.Enabled = !startingMeeting;
+    }
+
+    // A small confirmation next to the button the user tapped, not a centred dialog: the
+    // question stays where their finger is, and 继续记录 (also tap outside / back) is the default.
+    private void RequestEndMeeting(View anchor)
+    {
+        if (!IsAdded || Context == null || anchor.WindowToken == null) return;
+        var run = Model.ListeningRun;
+        if (run == null) return;
+        if (endMeetingPopup is { IsShowing: true } && ReferenceEquals(endMeetingRun, run))
+            return;
+        DismissEndMeetingDialog();
+
+        var ctx = RequireContext();
+        var dp = Resources.DisplayMetrics!.Density;
+        int Dp(float v) => (int)Math.Round(v * dp);
+
+        var card = new LinearLayout(ctx) { Orientation = Android.Widget.Orientation.Vertical };
+        card.SetPadding(Dp(16), Dp(14), Dp(16), Dp(12));
+
+        var title = new TextView(ctx) { Text = L.T("结束当前会议？"), TextSize = 15f };
+        title.SetTextColor(new Color(AppColors.Ink(ctx)));
+        title.SetTypeface(title.Typeface, TypefaceStyle.Bold);
+        card.AddView(title);
+
+        var message = new TextView(ctx) { Text = L.T("确认后将停止收听并保存本场记录。"), TextSize = 13f };
+        message.SetTextColor(new Color(AppColors.Muted(ctx)));
+        message.SetLineSpacing(Dp(2), 1f);
+        message.SetPadding(0, Dp(4), 0, 0);
+        card.AddView(message);
+
+        var buttons = new LinearLayout(ctx) { Orientation = Android.Widget.Orientation.Horizontal };
+        buttons.SetGravity(GravityFlags.End);
+        buttons.SetPadding(0, Dp(12), 0, 0);
+
+        MaterialButton MakeButton(string text)
+        {
+            var b = new MaterialButton(ctx)
+            {
+                Text = text,
+                TextSize = 13f,
+                InsetTop = 0,
+                InsetBottom = 0,
+                CornerRadius = Dp(8),
+                Elevation = 0f,
+                StateListAnimator = null,
+                LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, Dp(36)),
+            };
+            b.SetMinWidth(0);
+            b.SetMinimumWidth(0);
+            b.SetMinHeight(0);
+            b.SetMinimumHeight(0);
+            b.SetPadding(Dp(14), 0, Dp(14), 0);
+            return b;
+        }
+
+        var endBtn = MakeButton(L.T("结束会议"));
+        // Transparent, not Surface: Material tints a surface-coloured fill by the popup's elevation.
+        endBtn.BackgroundTintList = ColorStateList.ValueOf(Color.Transparent);
+        endBtn.SetTextColor(new Color(ColorDanger));
+        endBtn.StrokeColor = ColorStateList.ValueOf(new Color(AppColors.DangerBorder(ctx)));
+        endBtn.StrokeWidth = Math.Max(1, Dp(1));
+
+        var keepBtn = MakeButton(L.T("继续记录"));
+        keepBtn.BackgroundTintList = ColorStateList.ValueOf(new Color(ColorPrimary));
+        keepBtn.SetTextColor(Color.White);
+        ((LinearLayout.LayoutParams)keepBtn.LayoutParameters!).MarginStart = Dp(8);
+
+        buttons.AddView(endBtn);
+        buttons.AddView(keepBtn);
+        card.AddView(buttons);
+
+        // At night Surface is the live panel's own colour, so the card is raised a step to stand off it.
+        var night = AppColors.IsNight(ctx);
+        var bg = new GradientDrawable();
+        bg.SetColor(night ? AppColors.SurfaceRaised(ctx) : AppColors.Surface(ctx));
+        bg.SetCornerRadius(Dp(14));
+        bg.SetStroke(Math.Max(1, Dp(1)), new Color(night ? AppColors.LineStrong(ctx) : AppColors.Line(ctx)));
+
+        // Measure up front: Gravity.End alignment and the flip above the button when there
+        // is no room below both need the popup's real size, which WRAP_CONTENT doesn't give.
+        var screenWidth = Resources.DisplayMetrics!.WidthPixels;
+        var maxWidth = Math.Min(Dp(300), screenWidth - Dp(24));
+        card.Measure(
+            View.MeasureSpec.MakeMeasureSpec(maxWidth, MeasureSpecMode.AtMost),
+            View.MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified));
+
+        var popup = new PopupWindow(card, card.MeasuredWidth, card.MeasuredHeight, true)
+        {
+            OutsideTouchable = true,
+            Elevation = Dp(10),
+            AnimationStyle = Android.Resource.Style.AnimationDialog,
+        };
+        popup.SetBackgroundDrawable(bg);
+        popup.ClippingEnabled = true;
+
+        keepBtn.Click += (_, _) => popup.Dismiss();
+        endBtn.Click += (_, _) =>
+        {
+            popup.Dismiss();
+            if (IsAdded && Context != null)
+                Model.StopMeeting(RequireContext(), run);
+        };
+        popup.DismissEvent += (_, _) =>
+        {
+            if (ReferenceEquals(endMeetingPopup, popup))
+            {
+                endMeetingPopup = null;
+                endMeetingRun = null;
+            }
+        };
+
+        endMeetingRun = run;
+        endMeetingPopup = popup;
+        popup.ShowAsDropDown(anchor, 0, Dp(6), GravityFlags.End);
+    }
+
+    private void DismissEndMeetingDialogIfStale()
+    {
+        if (endMeetingPopup != null && !ReferenceEquals(endMeetingRun, Model.ListeningRun))
+            DismissEndMeetingDialog();
+    }
+
+    private void DismissEndMeetingDialog()
+    {
+        var popup = endMeetingPopup;
+        endMeetingPopup = null;
+        endMeetingRun = null;
+        try { popup?.Dismiss(); } catch { }
     }
 
     private static string ShortAsrName(AsrModel model) => model switch
@@ -1136,7 +1367,7 @@ public sealed class LiveFragment : Fragment
 
         try
         {
-            await Model.StartMeeting(RequireContext());
+            await Model.StartMeeting(RequireContext(), project: selectedProjectId);
             ScheduleStartWatchdog();
         }
         catch (Exception e)
@@ -1561,9 +1792,10 @@ public sealed class LiveFragment : Fragment
         };
         input.SetMinLines(4);
         input.SetMaxLines(8);
-        input.SetTextColor(Color.Rgb(0x1E, 0x22, 0x35));
+        input.SetTextColor(new Color(AppColors.Ink(ctx)));
+        input.SetHintTextColor(new Color(AppColors.Faint(ctx)));
         input.SetPadding((int)(12 * dp), (int)(10 * dp), (int)(12 * dp), (int)(10 * dp));
-        input.Background = MakeRounded(Color.Rgb(0xF5, 0xF6, 0xFA), 10 * dp);
+        input.Background = MakeRounded(AppColors.SurfaceRaised(ctx), 10 * dp);
 
         void AppendTag(string prefix)
         {
@@ -1591,7 +1823,7 @@ public sealed class LiveFragment : Fragment
             chip.SetTypeface(null, TypefaceStyle.Bold);
             chip.SetTextColor(new Color(ColorPrimary));
             var chipBg = MakeRounded(ColorPrimarySoft, 12 * dp);
-            chipBg.SetStroke((int)Math.Max(1, dp), Color.Rgb(0xD5, 0xDA, 0xFA));
+            chipBg.SetStroke((int)Math.Max(1, dp), new Color(AppColors.PrimaryBorder(ctx)));
             chip.Background = chipBg;
             chip.SetPadding((int)(10 * dp), (int)(5 * dp), (int)(10 * dp), (int)(5 * dp));
             chip.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent)
@@ -1704,7 +1936,7 @@ public sealed class LiveFragment : Fragment
                 + " " + L.T("输入与已有发言人相同的名字会自动合并。"),
             TextSize = 12.5f,
         };
-        helper.SetTextColor(Color.ParseColor("#646B80"));
+        helper.SetTextColor(new Color(AppColors.Muted(ctx)));
         helper.SetLineSpacing(0f, 1.3f);
         helper.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
         {
@@ -1721,7 +1953,7 @@ public sealed class LiveFragment : Fragment
             TextSize = 13f,
             Alpha = canEnroll ? 1f : 0.55f,
         };
-        rememberCheck.SetTextColor(Color.Rgb(0x1E, 0x22, 0x35));
+        rememberCheck.SetTextColor(new Color(AppColors.Ink(ctx)));
         rememberCheck.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
         {
             TopMargin = (int)(10 * dp),
@@ -1735,7 +1967,7 @@ public sealed class LiveFragment : Fragment
                 Text = L.T("历史会议未保存声纹特征，新版录制的会议可一键记住声纹"),
                 TextSize = 11.5f,
             };
-            enrollHint.SetTextColor(Color.ParseColor("#9AA1B2"));
+            enrollHint.SetTextColor(new Color(AppColors.Faint(ctx)));
             enrollHint.SetLineSpacing(0f, 1.25f);
             enrollHint.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
             {

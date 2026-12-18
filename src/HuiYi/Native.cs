@@ -16,10 +16,27 @@ internal static class Native
     private const uint WDA_NONE = 0x0;
     private const uint WDA_MONITOR = 0x1;
     private const uint WDA_EXCLUDEFROMCAPTURE = 0x11;
+    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+    private const int DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 = 19;
 
     [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
     [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
     [DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint affinity);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    /// Switches the Win10/11 standard window title bar between dark and light.
+    public static void SetDarkTitleBar(Window w, bool dark)
+    {
+        try
+        {
+            var hwnd = new WindowInteropHelper(w).Handle;
+            if (hwnd == IntPtr.Zero) return;
+            var value = dark ? 1 : 0;
+            if (DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref value, sizeof(int)) != 0)
+                DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, ref value, sizeof(int));
+        }
+        catch { }
+    }
 
     /// A panel that never takes focus from the meeting app and stays off the taskbar and Alt-Tab.
     public static void MakeNonActivating(Window w)
@@ -34,6 +51,43 @@ internal static class Native
         var hwnd = new WindowInteropHelper(w).EnsureHandle();
         if (capturable) { SetWindowDisplayAffinity(hwnd, WDA_NONE); return; }
         if (!SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)) SetWindowDisplayAffinity(hwnd, WDA_MONITOR);
+    }
+
+    // MARK: Placing a window in device pixels
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+
+    private const uint MONITOR_DEFAULTTONEAREST = 2;
+    private const uint SWP_NOSIZE = 0x0001, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
+
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromRect(ref RECT rect, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+    /// The work area (device pixels) of the monitor that holds most of `pixels`.
+    public static Rect WorkAreaOf(Rect pixels)
+    {
+        var r = new RECT { Left = (int)pixels.Left, Top = (int)pixels.Top, Right = (int)Math.Ceiling(pixels.Right), Bottom = (int)Math.Ceiling(pixels.Bottom) };
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(MonitorFromRect(ref r, MONITOR_DEFAULTTONEAREST), ref info)) return Rect.Empty;
+        return new Rect(info.rcWork.Left, info.rcWork.Top, info.rcWork.Right - info.rcWork.Left, info.rcWork.Bottom - info.rcWork.Top);
+    }
+
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
+
+    /// Whether the primary mouse button is held down right now (the hardware state, not the message queue's).
+    public static bool PrimaryButtonDown() => GetAsyncKeyState(GetSystemMetrics(23 /* SM_SWAPBUTTON */) != 0 ? 0x02 : 0x01) < 0;
+
+    /// Moves a window's top-left corner to a point in device pixels, without activating it.
+    /// (Window.Left/Top are DIPs of the window's current monitor, which is wrong across monitors.)
+    public static void MoveTo(Window w, int x, int y)
+    {
+        var hwnd = new WindowInteropHelper(w).EnsureHandle();
+        SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
     // MARK: Push-to-talk key
@@ -137,20 +191,7 @@ internal static class Native
     // MARK: Fullscreen / Focus Assist detection
 
     private const int QUNS_ACCEPTS_NOTIFICATIONS = 5;
-    private const uint MONITOR_DEFAULTTONEAREST = 2;
     private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct RECT { public int Left, Top, Right, Bottom; }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MONITORINFO
-    {
-        public int cbSize;
-        public RECT rcMonitor;
-        public RECT rcWork;
-        public uint dwFlags;
-    }
 
     [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int pquns);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();

@@ -3,11 +3,11 @@
         xmlns:local="clr-namespace:HuiYi.Mac"
         x:Class="HuiYi.Mac.RecordsWindow"
         Width="1240" Height="820" MinWidth="780" MinHeight="480"
-        Background="#F5F6FA" Foreground="#1E2235" WindowStartupLocation="CenterScreen">
+        Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}" WindowStartupLocation="CenterScreen">
     <!-- The Windows app's MainWindow (会议记录): the meetings by group on the left, one meeting on the right. -->
     <Window.Styles>
         <Style Selector="Path.tool">
-            <Setter Property="Stroke" Value="#4F5BD5"/>
+            <Setter Property="Stroke" Value="{DynamicResource Primary}"/>
             <Setter Property="StrokeThickness" Value="1.4"/>
             <Setter Property="StrokeLineCap" Value="Round"/>
             <Setter Property="StrokeJoin" Value="Round"/>
@@ -37,14 +37,14 @@
                                     <ToggleButton.Template>
                                         <ControlTemplate>
                                             <Border Background="Transparent">
-                                                <TextBlock Name="arrow" Text="›" FontSize="16" Foreground="#9AA1B2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <TextBlock Name="arrow" Text="›" FontSize="16" Foreground="{DynamicResource Faint}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                         </ControlTemplate>
                                     </ToggleButton.Template>
                                 </ToggleButton>
                                 <ContentPresenter Name="PART_HeaderPresenter" Grid.Column="1" Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
                                                   HorizontalContentAlignment="Stretch" VerticalAlignment="Center"/>
-                                <Button Grid.Column="2" Classes="ghost" Content="⋯" FontSize="15" Foreground="#9AA1B2" Padding="1" Width="23" VerticalAlignment="Center"
+                                <Button Grid.Column="2" Classes="ghost" Content="⋯" FontSize="15" Foreground="{DynamicResource Faint}" Padding="1" Width="23" VerticalAlignment="Center"
                                         HorizontalContentAlignment="Center" Click="TreeMenu_Click" AutomationProperties.Name="{local:Loc 更多操作}" ToolTip.Tip="{local:Loc 更多操作}"/>
                             </Grid>
                         </Border>
@@ -57,20 +57,20 @@
             <Setter Property="RenderTransform" Value="rotate(90deg)"/>
         </Style>
         <Style Selector="TreeViewItem /template/ Border#surface:pointerover">
-            <Setter Property="Background" Value="#F5F6FA"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
         </Style>
         <Style Selector="TreeViewItem:selected /template/ Border#surface">
-            <Setter Property="Background" Value="#ECEEFC"/>
+            <Setter Property="Background" Value="{DynamicResource PrimarySoft}"/>
         </Style>
         <!-- Meetings picked with ⌘ or Shift: while picking, only they look selected. -->
         <Style Selector="TreeViewItem /template/ Border#surface.batch">
             <Setter Property="Background" Value="Transparent"/>
         </Style>
         <Style Selector="TreeViewItem /template/ Border#surface.batch:pointerover">
-            <Setter Property="Background" Value="#F5F6FA"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
         </Style>
         <Style Selector="TreeViewItem /template/ Border#surface.multi">
-            <Setter Property="Background" Value="#ECEEFC"/>
+            <Setter Property="Background" Value="{DynamicResource PrimarySoft}"/>
         </Style>
         <!-- A transcript line: the edit pen and the speaker's ▾ show on hover. -->
         <Style Selector="Grid.lineRow Border.editLine">
@@ -81,13 +81,13 @@
         </Style>
         <Style Selector="Grid.lineRow Border.editLine:pointerover">
             <Setter Property="Opacity" Value="1"/>
-            <Setter Property="Background" Value="#ECEEFC"/>
+            <Setter Property="Background" Value="{DynamicResource PrimarySoft}"/>
         </Style>
         <Style Selector="Border.editLine:pointerover TextBlock">
-            <Setter Property="Foreground" Value="#4F5BD5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
         </Style>
         <Style Selector="Border.whoChip:pointerover">
-            <Setter Property="Background" Value="#ECEEFC"/>
+            <Setter Property="Background" Value="{DynamicResource PrimarySoft}"/>
         </Style>
         <Style Selector="Border.whoChip TextBlock.drop">
             <Setter Property="Opacity" Value="0"/>
@@ -96,24 +96,30 @@
             <Setter Property="Opacity" Value="0.85"/>
         </Style>
         <Style Selector="Border.replay.can:pointerover">
-            <Setter Property="Background" Value="#ECEEFC"/>
+            <Setter Property="Background" Value="{DynamicResource PrimarySoft}"/>
         </Style>
         <Style Selector="Border.replay.can:pointerover TextBlock">
-            <Setter Property="Foreground" Value="#4F5BD5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
         </Style>
     </Window.Styles>
 
-    <Grid ColumnDefinitions="290,*">
+    <LayoutTransformControl LayoutTransform="{x:Static local:ReadingScale.UiTransform}"><Grid ColumnDefinitions="290,*">
         <!-- Sidebar -->
-        <Border Background="White" BorderBrush="#E3E6EE" BorderThickness="0,0,1,0">
+        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
             <DockPanel Margin="14,16,8,12">
                 <StackPanel DockPanel.Dock="Top" Margin="4,0,6,10">
                     <DockPanel>
+                        <Button DockPanel.Dock="Right" Classes="ghost" Padding="8,4" VerticalAlignment="Center"
+                                ToolTip.Tip="{local:Loc 独立会议便签：支持 Markdown 渲染，共享屏幕时对方看不到}" Click="StickyNotes_Click">
+                            <TextBlock Text="{local:Loc 便签}" FontSize="12" Foreground="{DynamicResource Primary}" FontWeight="SemiBold"/>
+                        </Button>
                         <Image x:Name="Logo" Width="26" Height="26" Margin="0,0,10,0"/>
                         <TextBlock x:Name="AppName" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </DockPanel>
+                    <ComboBox x:Name="ListenProjectBox" Margin="0,14,0,0" HorizontalAlignment="Stretch" MinHeight="32"
+                              AutomationProperties.Name="{local:Loc 本次会议分组}"/>
                     <Button x:Name="ListenBtn" Classes="primary" Content="{local:Loc 开始收听}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                            Padding="0,9" Margin="0,14,0,0" Click="Listen_Click"/>
+                            Padding="0,9" Margin="0,8,0,0" Click="Listen_Click"/>
                     <UniformGrid Columns="2" Margin="0,8,0,0">
                         <Button Classes="tool" Margin="0,0,4,4" ToolTip.Tip="{local:Loc 导入本地录音、视频或视频链接}" Click="Import_Click">
                             <StackPanel Orientation="Horizontal">
@@ -123,8 +129,8 @@
                         </Button>
                         <Button Classes="tool" Margin="4,0,0,4" ToolTip.Tip="{local:Loc 全局待办中心：聚合所有会议待办并导出日历}" Click="Todos_Click">
                             <DockPanel>
-                                <Border x:Name="TodoBadge" DockPanel.Dock="Right" Background="#ECEEFC" CornerRadius="7" Padding="5,1" Margin="4,0,0,0" VerticalAlignment="Center" IsVisible="False">
-                                    <TextBlock x:Name="TodoBadgeText" FontSize="10.5" FontWeight="SemiBold" Foreground="#4F5BD5"/>
+                                <Border x:Name="TodoBadge" DockPanel.Dock="Right" Background="{DynamicResource PrimarySoft}" CornerRadius="7" Padding="5,1" Margin="4,0,0,0" VerticalAlignment="Center" IsVisible="False">
+                                    <TextBlock x:Name="TodoBadgeText" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Primary}"/>
                                 </Border>
                                 <StackPanel Orientation="Horizontal">
                                     <Path Classes="tool" Data="{x:Static local:Glyphs.Todos}"/>
@@ -151,7 +157,7 @@
                         <Path Data="{x:Static local:Glyphs.Search}" Stroke="#9AA1B2" StrokeThickness="1.4" Stretch="Uniform" Width="12" Height="12"
                               Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"/>
                     </Grid>
-                    <Border Background="#F0F1F6" CornerRadius="7" Padding="2" Margin="0,10,0,0">
+                    <Border Background="{DynamicResource SegTrack}" CornerRadius="7" Padding="2" Margin="0,10,0,0">
                         <UniformGrid Columns="3">
                             <RadioButton x:Name="ActiveScope" Classes="tab" Padding="5,5" FontSize="11.5" Content="{local:Loc 未归档}" Tag="0" GroupName="archiveScope" IsChecked="True" IsCheckedChanged="LibraryScope_Checked"/>
                             <RadioButton Classes="tab" Padding="5,5" FontSize="11.5" Content="{local:Loc 全部}" Tag="1" GroupName="archiveScope" IsCheckedChanged="LibraryScope_Checked" ToolTip.Tip="{local:Loc 包含归档}"/>
@@ -163,28 +169,32 @@
                                 AutomationProperties.Name="{local:Loc 新建分组}" ToolTip.Tip="{local:Loc 新建分组}" Click="NewGroup_Click"/>
                         <Button x:Name="MergeModeBtn" DockPanel.Dock="Right" Classes="ghost muted" Content="{local:Loc 多选合并}" FontSize="11" Padding="6,2" Margin="0,0,4,0"
                                 ToolTip.Tip="{local:Loc 勾选多条中断的会议记录合并为一场完整会议}" Click="MergeMode_Click"/>
-                        <TextBlock Text="{local:Loc 分组}" Foreground="#9AA1B2" FontSize="11" VerticalAlignment="Center"/>
+                        <TextBlock Text="{local:Loc 分组}" Foreground="{DynamicResource Faint}" FontSize="11" VerticalAlignment="Center"/>
                     </DockPanel>
-                    <Border x:Name="MergeBar" Background="#ECEEFC" BorderBrush="#D5DAFA" BorderThickness="1" CornerRadius="8" Padding="8,6" Margin="0,8,0,0" IsVisible="False">
+                    <Border x:Name="MergeBar" Background="{DynamicResource PrimarySoft}" BorderBrush="{DynamicResource LineStrong}" BorderThickness="1" CornerRadius="8" Padding="8,6" Margin="0,8,0,0" IsVisible="False">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                 <Button x:Name="MergeConfirmBtn" Classes="primary" Content="{local:Loc 合并}" FontSize="11.5" Padding="10,3" IsEnabled="False" Click="MergeSelected_Click"/>
                                 <Button Classes="ghost" Content="{local:Loc 取消}" FontSize="11.5" Padding="7,3" Margin="4,0,0,0" Click="CancelMergeMode_Click"/>
                             </StackPanel>
-                            <TextBlock x:Name="MergeCountText" FontSize="11.5" FontWeight="SemiBold" Foreground="#4F5BD5" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="MergeCountText" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Primary}" VerticalAlignment="Center"/>
                         </DockPanel>
                     </Border>
                 </StackPanel>
-                <!-- What the menu bar offers, here too: the translation switch and settings. -->
+                <!-- What the menu bar offers, here too: the translation switch, theme toggle and settings. -->
                 <DockPanel DockPanel.Dock="Bottom" Margin="4,10,6,0">
                     <Button DockPanel.Dock="Right" Classes="ghost" Width="36" Height="36" Padding="0" Margin="6,0,0,0"
                             HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                            Background="#F3F4F8" CornerRadius="9" Click="Settings_Click" AutomationProperties.Name="{local:Loc 设置}" ToolTip.Tip="{local:Loc 设置}">
-                        <Path Data="{x:Static local:Glyphs.Gear}" Stroke="#5A5F6B" StrokeThickness="1.4" StrokeJoin="Round" Stretch="Uniform" Width="15" Height="15"/>
+                            Background="{DynamicResource SurfaceRaised}" CornerRadius="9" Click="Settings_Click" AutomationProperties.Name="{local:Loc 设置}" ToolTip.Tip="{local:Loc 设置}">
+                        <Path Data="{x:Static local:Glyphs.Gear}" Stroke="{DynamicResource Muted}" StrokeThickness="1.4" StrokeJoin="Round" Stretch="Uniform" Width="15" Height="15"/>
                     </Button>
-                    <Border Background="#F3F4F8" CornerRadius="9" Padding="10,0,10,0" Height="36">
+                    <Button x:Name="ThemeToggleBtn" DockPanel.Dock="Right" Classes="ghost" Width="36" Height="36" Padding="0" Margin="6,0,0,0"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="15" Foreground="{DynamicResource Muted}"
+                            Background="{DynamicResource SurfaceRaised}" CornerRadius="9" Content="🌙" Click="ThemeToggle_Click"
+                            AutomationProperties.Name="{local:Loc 界面主题}" ToolTip.Tip="{local:Loc 切换深色外观}"/>
+                    <Border Background="{DynamicResource SurfaceRaised}" CornerRadius="9" Padding="10,0,10,0" Height="36">
                         <DockPanel>
-                            <Path DockPanel.Dock="Left" Data="{x:Static local:Glyphs.Translate}" Stroke="#4F5BD5" StrokeThickness="1.4"
+                            <Path DockPanel.Dock="Left" Data="{x:Static local:Glyphs.Translate}" Stroke="{DynamicResource Primary}" StrokeThickness="1.4"
                                   StrokeLineCap="Round" StrokeJoin="Round" Stretch="Uniform" Width="15" Height="15" Margin="0,0,8,0" VerticalAlignment="Center"/>
                             <CheckBox x:Name="TranslateOn" Classes="switch" Content="{local:Loc 翻译字幕}" FontSize="12.5" VerticalAlignment="Center"
                                       ToolTip.Tip="{local:Loc 把对方说的话实时翻译成你的语言}" Click="Translate_Click"/>
@@ -197,11 +207,11 @@
                         <TreeDataTemplate DataType="local:SessionGroupNode" ItemsSource="{Binding Children}">
                             <Grid ColumnDefinitions="21,*,Auto">
                                 <Path Data="{x:Static local:Glyphs.Folder}" Stroke="#9AA1B2" StrokeThickness="1.3" Stretch="Uniform" Width="13" Height="13" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="#646B80" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="6,0,4,0" VerticalAlignment="Center">
                                     <Path Data="{x:Static local:Glyphs.Export}" Stroke="#4F5BD5" StrokeThickness="1.3" Stretch="Uniform" Width="12" Height="12" Margin="0,0,6,0"
                                           IsVisible="{Binding HasExport}" AutomationProperties.Name="{Binding ExportFolder}" ToolTip.Tip="{Binding ExportFolder}"/>
-                                    <TextBlock Text="{Binding Count}" FontSize="11" Foreground="#9AA1B2"/>
+                                    <TextBlock Text="{Binding Count}" FontSize="11" Foreground="{DynamicResource Faint}"/>
                                 </StackPanel>
                             </Grid>
                         </TreeDataTemplate>
@@ -210,12 +220,12 @@
                                 <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" IsVisible="{Binding CheckVisible}" VerticalAlignment="Center" Margin="0,0,4,0" MinWidth="0" Click="RowCheck_Click"/>
                                 <StackPanel Grid.Column="1">
                                     <DockPanel>
-                                        <Border DockPanel.Dock="Right" Background="#EEF0F5" CornerRadius="3" Padding="4,1" Margin="5,0,0,0" VerticalAlignment="Center" IsVisible="{Binding Archived}">
-                                            <TextBlock Text="{local:Loc 已归档}" FontSize="10" Foreground="#646B80"/>
+                                        <Border DockPanel.Dock="Right" Background="{DynamicResource SurfaceRaised}" CornerRadius="3" Padding="4,1" Margin="5,0,0,0" VerticalAlignment="Center" IsVisible="{Binding Archived}">
+                                            <TextBlock Text="{local:Loc 已归档}" FontSize="10" Foreground="{DynamicResource Muted}"/>
                                         </Border>
                                         <TextBlock Text="{Binding Title}" FontSize="12.5" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}"/>
                                     </DockPanel>
-                                    <TextBlock Text="{Binding Meta}" FontSize="11" Foreground="#9AA1B2" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Meta}" FontSize="11" Foreground="{DynamicResource Faint}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
                             </Grid>
                         </DataTemplate>
@@ -230,15 +240,15 @@
                 <TextBlock x:Name="EmptyTitle" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
                 <TextBlock x:Name="EmptyHint" Classes="helper" FontSize="12.5" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0"/>
             </StackPanel>
-            <DockPanel x:Name="Detail" IsVisible="False" Margin="28,20,28,16">
+            <DockPanel x:Name="Detail" IsVisible="False" Margin="28,20,28,16" SizeChanged="Detail_SizeChanged">
                 <StackPanel DockPanel.Dock="Top">
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
                         <TextBox x:Name="TitleBox" Classes="title" FontSize="22" FontWeight="SemiBold" Margin="-7,0,16,0" ToolTip.Tip="{local:Loc 点击修改标题}"
                                  LostFocus="Title_LostFocus" KeyDown="Title_KeyDown"/>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="ResumeBtn" Content="{local:Loc 继续会议}" Foreground="#22B07D" Background="#EDF9F3" BorderBrush="#CBEEDD" Padding="10,5" Margin="0,0,8,0"
+                        <WrapPanel x:Name="MeetingActions" Grid.Column="1" VerticalAlignment="Center">
+                            <Button x:Name="ResumeBtn" Content="{local:Loc 继续会议}" Foreground="{DynamicResource OnAir}" Background="{DynamicResource OnAirSoft}" BorderBrush="{DynamicResource OnAirBorder}" Padding="10,5" Margin="0,0,8,0"
                                     Click="ResumeMeeting_Click" ToolTip.Tip="{local:Loc 在当前会议记录基础上继续录音与转写}" IsVisible="False"/>
-                            <Button x:Name="AskBtn" Content="{local:Loc AI 追问}" Foreground="#4F5BD5" Background="#ECEEFC" BorderBrush="#D5DAFA" Padding="10,5" Margin="0,0,8,0"
+                            <Button x:Name="AskBtn" Content="{local:Loc AI 追问}" Foreground="{DynamicResource Primary}" Background="{DynamicResource PrimarySoft}" BorderBrush="{DynamicResource LineStrong}" Padding="10,5" Margin="0,0,8,0"
                                     Click="AskMeeting_Click" ToolTip.Tip="{local:Loc 针对本场或同分组会议向 AI 追问细节}"/>
                             <!-- The transcript and notes text size, shared with the live panel. -->
                             <Button x:Name="TextSizeBtn" Classes="ghost" Padding="9,5" Margin="0,0,4,0" Click="TextSize_Click"
@@ -248,8 +258,8 @@
                                     <Flyout Placement="Bottom">
                                         <StackPanel Width="176">
                                             <DockPanel Margin="0,0,0,2">
-                                                <TextBlock x:Name="QuickTextSizeValue" DockPanel.Dock="Right" Text="100%" FontSize="12" FontWeight="SemiBold" Foreground="#1E2235"/>
-                                                <TextBlock Text="{local:Loc 文字大小}" FontSize="12" Foreground="#646B80"/>
+                                                <TextBlock x:Name="QuickTextSizeValue" DockPanel.Dock="Right" Text="100%" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
+                                                <TextBlock Text="{local:Loc 文字大小}" FontSize="12" Foreground="{DynamicResource Muted}"/>
                                             </DockPanel>
                                             <Slider x:Name="QuickTextSizeSlider" Classes="light" Minimum="80" Maximum="200" TickFrequency="10" IsSnapToTickEnabled="True"
                                                     ValueChanged="QuickTextSize_Changed"/>
@@ -258,16 +268,16 @@
                                 </Button.Flyout>
                             </Button>
                             <Button Classes="ghost" Content="{local:Loc 导出 ▾}" Click="Export_Click"/>
-                        </StackPanel>
+                        </WrapPanel>
                     </Grid>
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,14">
-                        <TextBlock x:Name="MetaText" Foreground="#9AA1B2" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" Margin="0,4,0,14">
+                        <TextBlock x:Name="MetaText" Foreground="{DynamicResource Faint}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         <Button x:Name="SpeakersPanel" Grid.Column="1" Classes="ghost" Padding="6,3" Margin="16,0,0,0" MaxWidth="270" IsVisible="False"
                                 Click="Speakers_Click" AutomationProperties.Name="{local:Loc 管理发言人}" ToolTip.Tip="{local:Loc 管理发言人}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock x:Name="SpeakersCount" FontSize="12" Foreground="#646B80" VerticalAlignment="Center"/>
-                                <TextBlock x:Name="SpeakersPreview" FontSize="12" Foreground="#9AA1B2" MaxWidth="130" Margin="10,0,0,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                <TextBlock Text="⌄" Foreground="#9AA1B2" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="SpeakersCount" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="SpeakersPreview" FontSize="12" Foreground="{DynamicResource Faint}" MaxWidth="130" Margin="10,0,0,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                <TextBlock Text="⌄" Foreground="{DynamicResource Faint}" Margin="7,0,0,0" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                     </Grid>
@@ -275,30 +285,31 @@
                         <Button Classes="ghost" Content="{local:Loc 打开录音文件}" Padding="6,3" Margin="0,0,8,0" Click="OpenRecording_Click"/>
                         <Button Classes="ghost" Content="{local:Loc 在文件夹中显示}" Padding="6,3" Click="RevealRecording_Click"/>
                     </WrapPanel>
-                    <TextBlock x:Name="AudioFileMissing" IsVisible="False" Foreground="#646B80" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"
+                    <TextBlock x:Name="AudioFileMissing" IsVisible="False" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"
                                Text="{local:Loc 本场会议未保留本地录音，可在「设置 › 会议」开启录音回听}"/>
                     <Grid x:Name="HeaderToolbar" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" Margin="0,0,0,12" SizeChanged="HeaderToolbar_SizeChanged">
-                        <Border Background="#E8EBF2" CornerRadius="7" Padding="2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <Border Background="{DynamicResource SegTrack}" CornerRadius="7" Padding="2" HorizontalAlignment="Left" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton x:Name="TabNotes" Classes="tab" Content="{local:Loc 纪要}" GroupName="d" IsChecked="True" IsCheckedChanged="Tab_Checked"/>
+                                <RadioButton x:Name="TabCleaned" Classes="tab" Content="{local:Loc 整理稿}" GroupName="d" IsCheckedChanged="Tab_Checked"/>
                                 <RadioButton x:Name="TabLines" Classes="tab" Content="{local:Loc 逐字稿}" GroupName="d" IsCheckedChanged="Tab_Checked"/>
                             </StackPanel>
                         </Border>
                         <StackPanel x:Name="NotesTools" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
-                            <TextBlock Text="{local:Loc 发言人显示}" Foreground="#9AA1B2" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="{local:Loc 发言人显示}" Foreground="{DynamicResource Faint}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
                             <ComboBox x:Name="SpeakerDisplayBox" Width="172" Margin="0,0,12,0" ToolTip.Tip="{local:Loc 这场会议的发言人显示方式（仅编号可用于匿名纪要）}"
                                       SelectionChanged="SpeakerDisplay_Changed"/>
-                            <TextBlock Text="{local:Loc 模板}" Foreground="#9AA1B2" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="{local:Loc 模板}" Foreground="{DynamicResource Faint}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <ComboBox x:Name="TemplateBox" Width="170" MaxDropDownHeight="420" ToolTip.Tip="{local:Loc 这场会议的纪要模板：换了就按新模板重新整理}"
                                       SelectionChanged="Template_Changed"/>
                             <Button x:Name="NotesBtn" Classes="primary" Content="{local:Loc 生成纪要}" Click="Generate_Click" Margin="10,0,0,0"/>
                         </StackPanel>
                     </Grid>
-                    <TextBlock x:Name="LibraryError" Foreground="#D9822B" FontSize="12" TextWrapping="Wrap" IsVisible="False" Margin="0,0,0,8"/>
+                    <TextBlock x:Name="LibraryError" Foreground="{DynamicResource Warn}" FontSize="12" TextWrapping="Wrap" IsVisible="False" Margin="0,0,0,8"/>
                 </StackPanel>
                 <DockPanel>
                     <StackPanel x:Name="SearchNavigation" DockPanel.Dock="Top" Orientation="Horizontal" IsVisible="False" Margin="0,0,0,8">
-                        <TextBlock x:Name="SearchCount" VerticalAlignment="Center" Foreground="#646B80" Margin="0,0,10,0"/>
+                        <TextBlock x:Name="SearchCount" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="0,0,10,0"/>
                         <Button Classes="ghost" Content="↑" Padding="9,3" Click="PreviousMatch_Click" AutomationProperties.Name="{local:Loc 上一个匹配}" ToolTip.Tip="{local:Loc 上一个匹配}"/>
                         <Button Classes="ghost" Content="↓" Padding="9,3" Click="NextMatch_Click" AutomationProperties.Name="{local:Loc 下一个匹配}" ToolTip.Tip="{local:Loc 下一个匹配}"/>
                     </StackPanel>
@@ -306,24 +317,24 @@
                         <ScrollViewer x:Name="NotesScroll" VerticalScrollBarVisibility="Auto">
                             <LayoutTransformControl LayoutTransform="{x:Static local:ReadingScale.Transform}">
                             <StackPanel Margin="0,0,10,0">
-                                <Border x:Name="UserNotesCard" Background="White" BorderBrush="#E6E9F2" BorderThickness="1.1" CornerRadius="12" Margin="0,0,0,12" Padding="16,12,14,12">
+                                <Border x:Name="UserNotesCard" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1.1" CornerRadius="12" Margin="0,0,0,12" Padding="16,12,14,12">
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,6">
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <TextBlock x:Name="UserNotesSavedHint" Foreground="#9AA1B2" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <TextBlock x:Name="UserNotesSavedHint" Foreground="{DynamicResource Faint}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                                 <Button Classes="ghost" Content="{local:Loc 截取画面}" FontSize="11.5" Padding="8,2" Margin="0,0,4,0" Click="Snip_Click"
                                                         ToolTip.Tip="{local:Loc 截取当前屏幕区域作为会议插图，可自动 AI 识图}"/>
                                                 <Button Classes="ghost" Content="{local:Loc 展开编辑}" FontSize="11.5" Padding="8,2" Click="ExpandNotes_Click"
                                                         ToolTip.Tip="{local:Loc 打开完整随手记窗口，支持快捷标签与时间戳}"/>
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Border Width="22" Height="22" CornerRadius="6" Background="#ECEEFC" Margin="0,0,8,0">
-                                                    <TextBlock Text="✎" FontSize="11.5" Foreground="#4F5BD5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <Border Width="22" Height="22" CornerRadius="6" Background="{DynamicResource PrimarySoft}" Margin="0,0,8,0">
+                                                    <TextBlock Text="✎" FontSize="11.5" Foreground="{DynamicResource Primary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>
                                                 <TextBlock Text="{local:Loc 我的笔记}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                <Border x:Name="UserNotesStarBadge" Background="#FFF8EB" BorderBrush="#F5DEB3" BorderThickness="1" CornerRadius="8"
+                                                <Border x:Name="UserNotesStarBadge" Background="{DynamicResource WarnSoft}" BorderBrush="{DynamicResource WarnBorder}" BorderThickness="1" CornerRadius="8"
                                                         Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="False">
-                                                    <TextBlock x:Name="UserNotesStarText" FontSize="11" FontWeight="Medium" Foreground="#A46210"/>
+                                                    <TextBlock x:Name="UserNotesStarText" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource Warn}"/>
                                                 </Border>
                                             </StackPanel>
                                         </DockPanel>
@@ -332,12 +343,12 @@
                                                  GotFocus="UserNotes_GotFocus" LostFocus="UserNotes_LostFocus"/>
                                     </StackPanel>
                                 </Border>
-                                <Border x:Name="SnapshotsCard" Background="White" BorderBrush="#E6E9F2" BorderThickness="1.1" CornerRadius="12" Margin="0,0,0,12" Padding="16,12" IsVisible="False">
+                                <Border x:Name="SnapshotsCard" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1.1" CornerRadius="12" Margin="0,0,0,12" Padding="16,12" IsVisible="False">
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,10">
-                                            <TextBlock x:Name="SnapshotsCountText" DockPanel.Dock="Right" Foreground="#9AA1B2" FontSize="11.5" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="SnapshotsCountText" DockPanel.Dock="Right" Foreground="{DynamicResource Faint}" FontSize="11.5" VerticalAlignment="Center"/>
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Border Width="22" Height="22" CornerRadius="6" Background="#ECEEFC" Margin="0,0,8,0">
+                                                <Border Width="22" Height="22" CornerRadius="6" Background="{DynamicResource PrimarySoft}" Margin="0,0,8,0">
                                                     <Path Data="{x:Static local:Glyphs.Snip}" Stroke="#4F5BD5" StrokeThickness="1.3" Stretch="Uniform" Width="11" Height="11"/>
                                                 </Border>
                                                 <TextBlock Text="{local:Loc 会议截图}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -352,28 +363,45 @@
                             </StackPanel>
                             </LayoutTransformControl>
                         </ScrollViewer>
+                        <!-- The transcript, or the 整理稿 in its place: both share the replay bar. -->
                         <Border x:Name="LinesScroll" Classes="panel" Padding="0" CornerRadius="8" IsVisible="False">
                             <DockPanel>
-                                <Border DockPanel.Dock="Top" Background="#FAFBFE" BorderBrush="#EEF0F5" BorderThickness="0,0,0,1" CornerRadius="8,8,0,0" Padding="18,8">
+                                <Border x:Name="CleanedHeader" DockPanel.Dock="Top" Background="{DynamicResource SurfaceRaised}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" CornerRadius="8,8,0,0" Padding="18,8" IsVisible="False">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock x:Name="CleanedProgress" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0" IsVisible="False"/>
+                                            <Button x:Name="CleanedBtn" Classes="primary" FontSize="12" Padding="12,4" Click="GenerateCleaned_Click"/>
+                                        </StackPanel>
+                                        <TextBlock VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource Faint}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"
+                                                   Text="{local:Loc 基于词库 + AI 润色，未改变事实内容}"/>
+                                    </DockPanel>
+                                </Border>
+                                <Border x:Name="LinesHeader" DockPanel.Dock="Top" Background="{DynamicResource SurfaceRaised}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" CornerRadius="8,8,0,0" Padding="18,8">
                                     <DockPanel>
                                         <Button x:Name="InsertLinesBtn" DockPanel.Dock="Right" Classes="ghost" Content="{local:Loc ＋ 补录内容}" FontSize="12" Padding="8,3"
                                                 Click="InsertLines_Click" ToolTip.Tip="{local:Loc 手工插入或按「发言人: 内容」样板批量补录遗漏的会议内容}"/>
-                                        <TextBlock VerticalAlignment="Center" FontSize="11.5" Foreground="#9AA1B2" TextTrimming="CharacterEllipsis"
+                                        <TextBlock VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource Faint}" TextTrimming="CharacterEllipsis"
                                                    Text="{local:Loc 点击任意一句右侧 ✎ 可编辑，或点右侧「补录内容」插入缺失片段}"/>
                                     </DockPanel>
                                 </Border>
-                                <Border x:Name="AudioReplayBar" DockPanel.Dock="Bottom" Background="#F8F9FC" BorderBrush="#E6E9F2" BorderThickness="0,1,0,0" CornerRadius="0,0,8,8"
+                                <Border x:Name="AudioReplayBar" DockPanel.Dock="Bottom" Background="{DynamicResource SurfaceRaised}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" CornerRadius="0,0,8,8"
                                         Padding="16,8" IsVisible="False">
                                     <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                                         <Button x:Name="AudioPlayBtn" Classes="primary" Content="▶" Padding="11,4" FontSize="12" VerticalAlignment="Center"
                                                 Click="AudioPlay_Click" ToolTip.Tip="{local:Loc 播放 / 暂停本场录音}"/>
-                                        <TextBlock x:Name="AudioClockText" Grid.Column="1" Text="00:00 / 00:00" FontSize="12" Foreground="#646B80" VerticalAlignment="Center" Margin="12,0"/>
+                                        <TextBlock x:Name="AudioClockText" Grid.Column="1" Text="00:00 / 00:00" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="12,0"/>
                                         <Slider x:Name="AudioSlider" Grid.Column="2" Classes="light" Minimum="0" Maximum="100" VerticalAlignment="Center"/>
                                         <Button Grid.Column="3" Classes="ghost" Content="{local:Loc 删除录音}" FontSize="11.5" Padding="8,3" Margin="10,0,0,0" VerticalAlignment="Center"
                                                 Click="AudioDelete_Click" ToolTip.Tip="{local:Loc 删除本场本地录音文件以释放空间}"/>
                                     </Grid>
                                 </Border>
                                 <!-- Only the lines in view are made: a long meeting has thousands. -->
+                                <Grid>
+                                <ScrollViewer x:Name="CleanedScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+                                    <LayoutTransformControl LayoutTransform="{x:Static local:ReadingScale.Transform}">
+                                        <ContentControl x:Name="CleanedHost" Margin="20,16"/>
+                                    </LayoutTransformControl>
+                                </ScrollViewer>
                                 <ItemsControl x:Name="LinesList" Padding="0,16">
                                     <ItemsControl.Template>
                                         <ControlTemplate>
@@ -403,8 +431,8 @@
                                                         <Border Classes="replay" Classes.can="{Binding CanReplay}" CornerRadius="4" Padding="3,1,4,1" Margin="-3,-1,0,-1" Background="Transparent"
                                                                 Cursor="Hand" PointerReleased="PlayLine_Click" ToolTip.Tip="{Binding ReplayTip}">
                                                             <StackPanel Orientation="Horizontal">
-                                                                <TextBlock Text="▶" Foreground="#4F5BD5" FontSize="9" Margin="0,0,3,0" VerticalAlignment="Center" IsVisible="{Binding CanReplay}"/>
-                                                                <TextBlock Text="{Binding Time}" FontSize="11" Foreground="#9AA1B2" VerticalAlignment="Center"/>
+                                                                <TextBlock Text="▶" Foreground="{DynamicResource Primary}" FontSize="9" Margin="0,0,3,0" VerticalAlignment="Center" IsVisible="{Binding CanReplay}"/>
+                                                                <TextBlock Text="{Binding Time}" FontSize="11" Foreground="{DynamicResource Faint}" VerticalAlignment="Center"/>
                                                             </StackPanel>
                                                         </Border>
                                                         <TextBlock Text="{Binding StarGlyph}" Foreground="{Binding StarBrush}" Opacity="{Binding StarOpacity}" FontSize="12" Margin="6,0,0,0"
@@ -416,22 +444,22 @@
                                                     <local:SelectableText Source="{Binding Src}" Marks="{Binding Fixes}" Query="{Binding $parent[ItemsControl].Tag}" FontSize="14"
                                                                           ContextRequested="Src_ContextRequested"/>
                                                     <local:SelectableText Source="{Binding Dst}" IsVisible="{Binding HasDst}" Query="{Binding $parent[ItemsControl].Tag}"
-                                                                          Foreground="#646B80" FontSize="13" Margin="0,3,0,0"/>
+                                                                          Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,3,0,0"/>
                                                 </StackPanel>
                                                 <Border Grid.Column="2" Classes="editLine" CornerRadius="4" Padding="5,2" Margin="8,-2,0,0" Background="Transparent"
                                                         VerticalAlignment="Top" Cursor="Hand" ToolTip.Tip="{local:Loc 编辑逐字稿}" PointerReleased="EditLine_Click">
-                                                    <TextBlock Text="✎" Foreground="#9AA1B2" FontSize="13"/>
+                                                    <TextBlock Text="✎" Foreground="{DynamicResource Faint}" FontSize="13"/>
                                                 </Border>
                                             </Grid>
                                             </LayoutTransformControl>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                </Grid>
                             </DockPanel>
                         </Border>
                     </Grid>
                 </DockPanel>
             </DockPanel>
         </Grid>
-    </Grid>
-</Window>
+    </Grid></LayoutTransformControl></Window>

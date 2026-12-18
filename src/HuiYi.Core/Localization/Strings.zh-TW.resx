@@ -5232,4 +5232,259 @@
   <data name="5 档 · 很快 (1.30x)" xml:space="preserve">
     <value>5 檔 · 很快 (1.30x)</value>
   </data>
+
+  <data name="会议便签" xml:space="preserve">
+    <value>會議便籤</value>
+  </data>
+  <data name="便签" xml:space="preserve">
+    <value>便籤</value>
+  </data>
+  <data name="便签 {0}" xml:space="preserve">
+    <value>便籤 {0}</value>
+  </data>
+  <data name="独立会议便签：支持 Markdown 渲染，共享屏幕时对方看不到" xml:space="preserve">
+    <value>獨立會議便籤：支援 Markdown 渲染，共享螢幕時對方看不到</value>
+  </data>
+  <data name="预览" xml:space="preserve">
+    <value>預覽</value>
+  </data>
+  <data name="窗口置顶" xml:space="preserve">
+    <value>視窗置頂</value>
+  </data>
+  <data name="已置顶（点击取消置顶）" xml:space="preserve">
+    <value>已置頂（點擊取消置頂）</value>
+  </data>
+  <data name="减小字号" xml:space="preserve">
+    <value>減小字號</value>
+  </data>
+  <data name="增大字号" xml:space="preserve">
+    <value>增大字號</value>
+  </data>
+  <data name="复制当前便签内容" xml:space="preserve">
+    <value>複製目前便籤內容</value>
+  </data>
+  <data name="共享中可见" xml:space="preserve">
+    <value>共享中可見</value>
+  </data>
+  <data name="共享屏幕、录屏和截图时对方看不到此便签；点击可临时允许捕获" xml:space="preserve">
+    <value>共享螢幕、錄影和截圖時對方看不到此便籤；點擊可暫時允許擷取</value>
+  </data>
+  <data name="当前共享屏幕和截图可见；点击重新对对方隐藏" xml:space="preserve">
+    <value>目前共享螢幕和截圖可見；點擊重新對對方隱藏</value>
+  </data>
+  <data name="新建便签" xml:space="preserve">
+    <value>新增便籤</value>
+  </data>
+  <data name="清空此便签" xml:space="preserve">
+    <value>清空此便籤</value>
+  </data>
+  <data name="删除此便签" xml:space="preserve">
+    <value>刪除此便籤</value>
+  </data>
+  <data name="重命名便签" xml:space="preserve">
+    <value>重新命名便籤</value>
+  </data>
+  <data name="透明度" xml:space="preserve">
+    <value>透明度</value>
+  </data>
+  <data name="粘贴文字或 Markdown 提词稿…\n支持 # 标题、**加粗**、- [ ] 待办、代码块、表格，按 Ctrl+E 切换渲染预览。" xml:space="preserve">
+    <value>貼上文字或 Markdown 提詞稿…\n支援 # 標題、**粗體**、- [ ] 待辦、程式碼區塊、表格，按 Ctrl+E 切換渲染預覽。</value>
+  </data>
+  <data name="暂无内容，点击「编辑」粘贴文字或 Markdown。" xml:space="preserve">
+    <value>暫無內容，點擊「編輯」貼上文字或 Markdown。</value>
+  </data>
+  <data name="已自动保存" xml:space="preserve">
+    <value>已自動儲存</value>
+  </data>
+  <data name="保存中…" xml:space="preserve">
+    <value>儲存中…</value>
+  </data>
+  <data name="Ctrl+E 切预览" xml:space="preserve">
+    <value>Ctrl+E 切預覽</value>
+  </data>
+  <data name="Ctrl+E 切编辑" xml:space="preserve">
+    <value>Ctrl+E 切編輯</value>
+  </data>
+  <data name="目录" xml:space="preserve">
+    <value>目錄</value>
+  </data>
+  <data name="展开目录" xml:space="preserve">
+    <value>展開目錄</value>
+  </data>
+  <data name="收起目录" xml:space="preserve">
+    <value>收起目錄</value>
+  </data>
+  <data name="最小化" xml:space="preserve">
+    <value>最小化</value>
+  </data>
+  <data name="切换浅色外观" xml:space="preserve">
+    <value>切換淺色外觀</value>
+  </data>
+  <data name="切换深色外观" xml:space="preserve">
+    <value>切換深色外觀</value>
+  </data>
+  <data name="结束当前会议？" xml:space="preserve">
+    <value>結束目前的會議？</value>
+  </data>
+  <data name="确认后将停止收听并保存本场记录。" xml:space="preserve">
+    <value>確認後將停止收聽並儲存本場會議的記錄。</value>
+  </data>
+  <data name="全局词库" xml:space="preserve"><value>全域詞庫</value></data>
+  <data name="同名全局词条已停用，项目词条已保留。" xml:space="preserve"><value>同名全域詞條已停用，已保留專案詞條。</value></data>
+  <data name="同名全局词条限定了纪要模板，项目词条已保留。" xml:space="preserve"><value>同名全域詞條限定了紀要範本，已保留專案詞條。</value></data>
+  <data name="已保存到{0}" xml:space="preserve"><value>已儲存至{0}</value></data>
+  <data name="已写入目标词库，原词条未能移除。请重试。" xml:space="preserve"><value>已寫入目標詞庫，原詞條未能移除。請重試。</value></data>
+  <data name="已有同名词条，或词条已变更。请重新选择或改名。" xml:space="preserve"><value>已有同名詞條，或詞條已變更。請重新選擇或改名。</value></data>
+  <data name="所属范围" xml:space="preserve"><value>所屬範圍</value></data>
+  <data name="提升为全局…" xml:space="preserve"><value>移至全域詞庫…</value></data>
+  <data name="提升为全局词条？" xml:space="preserve"><value>移至全域詞庫？</value></data>
+  <data name="提升后适用于所有会议；启用全局词库同步时，此词条也会同步。其他项目的同名词仍优先。" xml:space="preserve"><value>移至全域詞庫後適用於所有會議；啟用全域詞庫同步時，此詞條也會同步。其他專案的同名詞仍優先。</value></data>
+  <data name="放弃修改" xml:space="preserve"><value>捨棄修改</value></data>
+  <data name="放弃未保存的修改？" xml:space="preserve"><value>捨棄未儲存的修改？</value></data>
+  <data name="目标词库已有同名词条" xml:space="preserve"><value>目標詞庫已有同名詞條</value></data>
+  <data name="确认提升" xml:space="preserve"><value>確認移動</value></data>
+  <data name="移到项目词库？" xml:space="preserve"><value>移到專案詞庫？</value></data>
+  <data name="移动" xml:space="preserve"><value>移動</value></data>
+  <data name="移动后只在目标项目生效，不再随全局词库同步，也不再限定纪要模板。" xml:space="preserve"><value>移動後只在目標專案生效，不再隨全域詞庫同步，也不再限定紀要範本。</value></data>
+  <data name="词库范围" xml:space="preserve"><value>詞庫範圍</value></data>
+  <data name="请输入正确写法。" xml:space="preserve"><value>請輸入正確寫法。</value></data>
+  <data name="限定的纪要模板已不存在" xml:space="preserve"><value>限定的紀要範本已不存在</value></data>
+  <data name="项目已不存在" xml:space="preserve"><value>專案已不存在</value></data>
+  <data name="项目已不存在，请另选保存范围。" xml:space="preserve"><value>專案已不存在，請另選儲存範圍。</value></data>
+  <data name="项目词只保存在本机。" xml:space="preserve"><value>專案用詞只儲存在本機。</value></data>
+  <data name="项目词条已停用。启用后才能提升为全局。" xml:space="preserve"><value>專案詞條已停用。啟用後才能移至全域詞庫。</value></data>
+  <data name="项目：{0}" xml:space="preserve"><value>專案：{0}</value></data>
+  <data name="目标词条：&#xA;{0}&#xA;&#xA;要移动的词条：&#xA;{1}&#xA;&#xA;合并误听写法，冲突时保留目标词条的译法和说明。" xml:space="preserve"><value>目標詞條：
+{0}
+
+要移動的詞條：
+{1}
+
+合併誤聽寫法，衝突時保留目標詞條的譯法和說明。</value></data>
+  <data name="本次会议分组" xml:space="preserve"><value>本次會議分組</value></data>
+  <data name="请先确认合并。" xml:space="preserve"><value>請先確認合併。</value></data>
+  <data name="会议已不存在。" xml:space="preserve"><value>會議已不存在。</value></data>
+  <data name="未下载 FFmpeg。可重新导入并同意下载，或先将文件转换为 MP4、WAV 等常见格式。" xml:space="preserve">
+    <value>未下載 FFmpeg。請重新匯入並同意下載，或先將檔案轉換為 MP4、WAV 等常見格式。</value>
+  </data>
+  <data name="无法下载 FFmpeg，请检查网络连接后重试。" xml:space="preserve">
+    <value>無法下載 FFmpeg，請檢查網路連線後再試。</value>
+  </data>
+  <data name="FFmpeg 文件校验失败，未安装。请重新导入后重试。" xml:space="preserve">
+    <value>FFmpeg 檔案驗證失敗，未安裝。請重新匯入後再試。</value>
+  </data>
+  <data name="FFmpeg 无法提取音轨，请确认文件可播放并含有音轨。" xml:space="preserve">
+    <value>FFmpeg 無法擷取音軌。請確認檔案可以播放且含有音軌。</value>
+  </data>
+  <data name="提取音轨超时，请尝试较短的文件。" xml:space="preserve">
+    <value>擷取音軌逾時，請嘗試較短的檔案。</value>
+  </data>
+  <data name="下载 FFmpeg？" xml:space="preserve">
+    <value>下載 FFmpeg？</value>
+  </data>
+  <data name="Windows 无法解码此文件。下载约 {0} MB 的 FFmpeg 后，即可在本机提取音轨。" xml:space="preserve">
+    <value>Windows 無法解碼此檔案。下載約 {0} MB 的 FFmpeg 後，即可在本機擷取音軌。</value>
+  </data>
+  <data name="下载并继续" xml:space="preserve">
+    <value>下載並繼續</value>
+  </data>
+  <data name="正在下载并校验 FFmpeg…" xml:space="preserve">
+    <value>正在下載並驗證 FFmpeg…</value>
+  </data>
+  <data name="正在提取音轨…" xml:space="preserve">
+    <value>正在擷取音軌…</value>
+  </data>
+  <data name="读取音轨中途失败，已停止识别。请先转换文件格式，再重新导入。" xml:space="preserve">
+    <value>讀取音軌中途失敗，已停止辨識。請先轉換檔案格式，再重新匯入。</value>
+  </data>
+  <data name="界面主题" xml:space="preserve">
+    <value>介面主題</value>
+  </data>
+  <data name="日间" xml:space="preserve">
+    <value>日間</value>
+  </data>
+  <data name="夜间" xml:space="preserve">
+    <value>夜間</value>
+  </data>
+  <data name="切换界面主题后立即生效；实时面板和悬浮字幕保持深色悬浮风格。" xml:space="preserve">
+    <value>切換介面主題後立即生效；即時面板與懸浮字幕保持深色懸浮風格。</value>
+  </data>
+  <data name="界面缩放" xml:space="preserve">
+    <value>介面縮放</value>
+  </data>
+  <data name="界面缩放  {0:0}%" xml:space="preserve">
+    <value>介面縮放  {0:0}%</value>
+  </data>
+  <data name="重置为 100%" xml:space="preserve">
+    <value>重設為 100%</value>
+  </data>
+  <data name="按比例缩放会议记录、设置等桌面窗口，高分屏下更易阅读；过窄屏幕会自动收窄避免超出桌面。" xml:space="preserve">
+    <value>依比例縮放會議記錄、設定等桌面視窗，高分螢幕下更易閱讀；過窄螢幕會自動收窄避免超出桌面。</value>
+  </data>
+  <data name="实时面板文字大小" xml:space="preserve">
+    <value>即時面板文字大小</value>
+  </data>
+  <data name="会议记录文字大小" xml:space="preserve">
+    <value>會議記錄文字大小</value>
+  </data>
+  <data name="会议记录与实时面板的阅读文字大小各自独立，互不影响。" xml:space="preserve">
+    <value>會議記錄與即時面板的閱讀文字大小各自獨立，互不影響。</value>
+  </data>
+  <data name="整理稿" xml:space="preserve">
+    <value>整理稿</value>
+  </data>
+  <data name="基于词库 + AI 润色，未改变事实内容" xml:space="preserve">
+    <value>基於詞庫 + AI 潤飾，未改變事實內容</value>
+  </data>
+  <data name="生成整理稿" xml:space="preserve">
+    <value>生成整理稿</value>
+  </data>
+  <data name="重新生成整理稿" xml:space="preserve">
+    <value>重新生成整理稿</value>
+  </data>
+  <data name="正在整理…（{0}/{1}）" xml:space="preserve">
+    <value>正在整理…（{0}/{1}）</value>
+  </data>
+  <data name="排队中…" xml:space="preserve">
+    <value>排隊中…</value>
+  </data>
+  <data name="整理稿会去掉口头语、理顺断句，保留全部事实，方便通读和转发。" xml:space="preserve">
+    <value>整理稿會去掉口頭語、理順斷句，保留全部事實，方便通讀和轉發。</value>
+  </data>
+  <data name="在「设置 › AI 服务」里接入一个大模型后可以生成整理稿。" xml:space="preserve">
+    <value>在「設定 › AI 服務」裡接入一個大模型後可以生成整理稿。</value>
+  </data>
+  <data name="逐字稿有更新，可重新生成整理稿" xml:space="preserve">
+    <value>逐字稿有更新，可重新生成整理稿</value>
+  </data>
+  <data name="保留原话" xml:space="preserve">
+    <value>保留原話</value>
+  </data>
+  <data name="AI 未能在不改动事实的前提下整理这一段，保留原话" xml:space="preserve">
+    <value>AI 未能在不改動事實的前提下整理這一段，保留原話</value>
+  </data>
+  <data name="待确认：{0}" xml:space="preserve">
+    <value>待確認：{0}</value>
+  </data>
+  <data name="整理稿（Markdown）" xml:space="preserve">
+    <value>整理稿（Markdown）</value>
+  </data>
+  <data name="整理稿（纯文本）" xml:space="preserve">
+    <value>整理稿（純文字）</value>
+  </data>
+  <data name="生成纪要时一并生成整理稿" xml:space="preserve">
+    <value>生成紀要時一併生成整理稿</value>
+  </data>
+  <data name="整理稿接近逐字稿的长度，会额外消耗与逐字稿相当的 AI 用量。" xml:space="preserve">
+    <value>整理稿接近逐字稿的長度，會額外消耗與逐字稿相當的 AI 用量。</value>
+  </data>
+  <data name="AI 生成整理稿超时，请检查网络或切换模型后重试" xml:space="preserve">
+    <value>AI 生成整理稿逾時，請檢查網路或切換模型後重試</value>
+  </data>
+  <data name="AI 返回内容未能解析为有效整理稿，请重试或切换模型" xml:space="preserve">
+    <value>AI 回傳內容未能解析為有效整理稿，請重試或切換模型</value>
+  </data>
+  <data name="生成整理稿时发生异常，请重试" xml:space="preserve">
+    <value>生成整理稿時發生異常，請重試</value>
+  </data>
 </root>

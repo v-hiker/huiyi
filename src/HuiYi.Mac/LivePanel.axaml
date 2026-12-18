@@ -1,4 +1,4 @@
-<local:FloatingWindow xmlns="https://github.com/avaloniaui"
+<local:FloatingWindow RequestedThemeVariant="Dark" xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HuiYi.Mac"
         x:Class="HuiYi.Mac.LivePanel"
@@ -100,7 +100,7 @@
 
             <Grid Grid.Row="3" Margin="4,0,4,6">
                 <ScrollViewer x:Name="LinesScroll" VerticalScrollBarVisibility="Auto" Padding="12,4,12,4">
-                    <LayoutTransformControl LayoutTransform="{x:Static local:ReadingScale.Transform}">
+                    <LayoutTransformControl LayoutTransform="{x:Static local:ReadingScale.LivePanelTransform}">
                     <StackPanel>
                         <ItemsControl x:Name="LinesList">
                             <ItemsControl.ItemTemplate>
@@ -136,7 +136,7 @@
                     </LayoutTransformControl>
                 </ScrollViewer>
                 <ScrollViewer x:Name="NotesScroll" VerticalScrollBarVisibility="Auto" Padding="14,4,14,4" IsVisible="False">
-                    <LayoutTransformControl LayoutTransform="{x:Static local:ReadingScale.Transform}">
+                    <LayoutTransformControl LayoutTransform="{x:Static local:ReadingScale.LivePanelTransform}">
                         <ContentControl x:Name="NotesHost"/>
                     </LayoutTransformControl>
                 </ScrollViewer>

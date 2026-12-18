@@ -33,15 +33,15 @@ public sealed class AskMeetingActivity : AppCompatActivity
 {
     private const string ExtraSessionId = "session_id";
 
-    private static readonly int ColorInk = Color.Rgb(0x1E, 0x22, 0x35);
-    private static readonly int ColorMuted = Color.Rgb(0x64, 0x6B, 0x80);
-    private static readonly int ColorLine = Color.Rgb(0xE3, 0xE6, 0xEE);
-    private static readonly int ColorGround = Color.Rgb(0xF5, 0xF6, 0xFA);
-    private static readonly int ColorPrimary = Color.Rgb(0x4F, 0x5B, 0xD5);
-    private static readonly int ColorPrimarySoft = Color.Rgb(0xEC, 0xEE, 0xFC);
-    private static readonly int ColorWarnBg = Color.Rgb(0xFF, 0xF8, 0xED);
-    private static readonly int ColorWarnBorder = Color.Rgb(0xF4, 0xDC, 0xB8);
-    private static readonly int ColorWarnText = Color.Rgb(0x9A, 0x5B, 0x13);
+    private static int ColorInk => AppColors.Ink();
+    private static int ColorMuted => AppColors.Muted();
+    private static int ColorLine => AppColors.Line();
+    private static int ColorGround => AppColors.Ground();
+    private static int ColorPrimary => AppColors.Primary();
+    private static int ColorPrimarySoft => AppColors.PrimarySoft();
+    private static int ColorWarnBg => AppColors.WarnSoft();
+    private static int ColorWarnBorder => AppColors.WarnBorder();
+    private static int ColorWarnText => AppColors.WarnInk();
 
     private AndroidAppModel Model => HuiYiApplication.CurrentModel;
 
@@ -108,7 +108,7 @@ public sealed class AskMeetingActivity : AppCompatActivity
             LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent),
         };
         topBar.SetGravity(GravityFlags.CenterVertical);
-        topBar.SetBackgroundColor(Color.White);
+        topBar.SetBackgroundColor(new Color(AppColors.Surface(this)));
         topBar.SetPadding(Dp(8), Dp(10), Dp(14), Dp(10));
 
         var backBtn = new ImageButton(this)
@@ -199,7 +199,7 @@ public sealed class AskMeetingActivity : AppCompatActivity
             Orientation = Orientation.Vertical,
             LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent),
         };
-        dock.SetBackgroundColor(Color.White);
+        dock.SetBackgroundColor(new Color(AppColors.Surface(this)));
         dock.AddView(MakeDivider());
 
         statusText = new TextView(this) { TextSize = 12f, Visibility = ViewStates.Gone };
@@ -339,7 +339,7 @@ public sealed class AskMeetingActivity : AppCompatActivity
                     Clickable = true,
                     Focusable = true,
                 };
-                card.SetCardBackgroundColor(Color.White);
+                card.SetCardBackgroundColor(AppColors.Surface(this));
 
                 var inner = new LinearLayout(this) { Orientation = Orientation.Vertical };
                 inner.SetPadding(Dp(12), Dp(11), Dp(12), Dp(11));
@@ -563,7 +563,7 @@ public sealed class AskMeetingActivity : AppCompatActivity
             Clickable = true,
             Focusable = true,
         };
-        card.SetCardBackgroundColor(Color.White);
+        card.SetCardBackgroundColor(AppColors.Surface(this));
 
         var box = new LinearLayout(this) { Orientation = Orientation.Vertical };
         box.SetPadding(Dp(14), Dp(11), Dp(14), Dp(12));

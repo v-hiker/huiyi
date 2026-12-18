@@ -551,27 +551,14 @@ public sealed class MainActivity : AppCompatActivity
         if (topBar != null) topBar.Visibility = darkLiveChrome ? ViewStates.Gone : ViewStates.Visible;
         if (topBarDivider != null) topBarDivider.Visibility = darkLiveChrome ? ViewStates.Gone : ViewStates.Visible;
 
-        var topBg = Color.ParseColor(darkLiveChrome ? "#1B1E2B" : "#F5F6FA");
+        var topBg = new Color(darkLiveChrome ? AppColors.Night : AppColors.Ground(this));
         rootLayout?.SetBackgroundColor(topBg);
         tabContainer?.SetBackgroundColor(topBg);
-        bottomNavDivider?.SetBackgroundColor(Color.ParseColor(darkLiveChrome ? "#2E3346" : "#E3E6EE"));
+        bottomNavDivider?.SetBackgroundColor(new Color(darkLiveChrome ? Color.Rgb(0x2E, 0x33, 0x46) : AppColors.Line(this)));
 
         insetsListener?.ApplyCurrentPadding(darkLiveChrome);
 
-        if (Window != null)
-        {
-            if (!OperatingSystem.IsAndroidVersionAtLeast(35))
-            {
-#pragma warning disable CA1422
-                Window.SetStatusBarColor(Color.ParseColor(darkLiveChrome ? "#1B1E2B" : "#FFFFFF"));
-#pragma warning restore CA1422
-            }
-            var controller = WindowCompat.GetInsetsController(Window, Window.DecorView);
-            if (controller != null)
-            {
-                controller.AppearanceLightStatusBars = !darkLiveChrome;
-            }
-        }
+        AppColors.ApplyStatusBar(this, forceDark: darkLiveChrome);
     }
 
     private void RunKeyStoreSelfTestOnce()

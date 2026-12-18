@@ -36,8 +36,8 @@ public sealed class TermFixWindow : Window
         FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI");
         Title = L.T("改正并加入词库");
 
-        var ink = new SolidColorBrush(Color.FromRgb(0x1E, 0x22, 0x35));
-        var muted = new SolidColorBrush(Color.FromRgb(0x5A, 0x5F, 0x6B));
+        var ink = Theme.Ink;
+        var muted = Theme.Grey;
         var body = new StackPanel { Width = 380 };
         body.Children.Add(new TextBlock { Text = L.T("改正并加入词库"), FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = ink });
         body.Children.Add(new TextBlock
@@ -73,8 +73,8 @@ public sealed class TermFixWindow : Window
 
         Content = new Border
         {
-            Background = Brushes.White, CornerRadius = new CornerRadius(12), Padding = new Thickness(22, 20, 22, 18), Margin = new Thickness(16),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xE3, 0xE6, 0xEE)), BorderThickness = new Thickness(1),
+            Background = Theme.Surface, CornerRadius = new CornerRadius(12), Padding = new Thickness(22, 20, 22, 18), Margin = new Thickness(16),
+            BorderBrush = Theme.Line, BorderThickness = new Thickness(1),
             Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Opacity = 0.18, Color = Color.FromRgb(0x1B, 0x14, 0x60) },
             Child = body,
         };

@@ -70,6 +70,8 @@ public sealed class FishboneBranch
 
 public sealed class NoteItem
 {
+    /// Stable identifier for action items so completion toggles survive speaker merges and sync merges (omitted when null).
+    public string? Id { get; set; }
     public string Text { get; set; } = "";
     public string? Owner { get; set; }
     /// The deadline as a real date ("11月6日（周三）"), resolved from what was said against the meeting's date.
@@ -78,6 +80,8 @@ public sealed class NoteItem
     public double? T { get; set; }
     /// User completion check for action items (omitted from JSON when false/null to stay Cicada-compatible).
     public bool? Done { get; set; }
+    /// UTC timestamp of the last completion toggle (check or uncheck) for field-level LWW sync merges (omitted when null).
+    public DateTime? DoneAt { get; set; }
 }
 
 public sealed class NoteTerm
@@ -406,6 +410,8 @@ public sealed class NotesEngine
     public Func<string> Language = () => "Simplified Chinese";
     /// The user's glossary: notes use its spellings.
     public Glossary? Terms { get; set; }
+    public Func<bool> UseGlossary { get; set; } = () => true;
+    public Func<Session, string?> GlossaryProject { get; set; } = _ => null;
 
     /// The template a meeting's notes follow: the one picked for it, else the default.
     public Func<Session, NoteTemplate> Template = _ => NoteTemplates.BuiltIn[0];
@@ -457,7 +463,9 @@ public sealed class NotesEngine
     }
 
     /// Names for the translation glossary: "江充 (heard as 江松, 江冲)".
-    public IReadOnlyList<string> Glossary => Notes.Terms.Take(30)
+    public IReadOnlyList<string> Glossary => GlossaryFrom(Notes);
+
+    public static IReadOnlyList<string> GlossaryFrom(MeetingNotes? notes) => (notes?.Terms ?? []).Take(30)
         .Select(t => t.Heard.Count == 0 ? $"{t.Name} ({t.Note})" : $"{t.Name} ({t.Note}; misheard as {string.Join(", ", t.Heard)})").ToList();
 
     public void Begin(string id)
@@ -595,7 +603,7 @@ public sealed class NotesEngine
             var estimate = lines.Skip(Math.Max(0, from - 2)).Sum(l => (long)l.Src.Length + 100)
                 + (final ? 0 : JsonSerializer.Serialize(based, Json.Options).Length);
             // The user's glossary: the words this meeting mentions, written their way.
-            var mine = Terms?.ForNotes(string.Join("\n", lines.Select(l => l.Src)), template.Id) ?? [];
+            var mine = UseGlossary() ? Terms?.ForNotes(string.Join("\n", lines.Select(l => l.Src)), template.Id, GlossaryProject(session)) ?? [] : [];
             var glossary = mine.Count == 0 ? ""
                 : "\n\nThe user's glossary — always write these exactly so; a word that sounds like one of them is that word: " + string.Join("; ", mine);
             var userNotesParts = new List<string>();

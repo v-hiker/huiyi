@@ -31,7 +31,7 @@
           app:cardBackgroundColor="@color/huiyi_primary_soft"
           app:cardCornerRadius="14dp"
           app:cardElevation="0dp"
-          app:strokeColor="#D5DAFA"
+          app:strokeColor="@color/huiyi_primary_border"
           app:strokeWidth="1dp">
 
         <LinearLayout
@@ -184,7 +184,7 @@
             android:visibility="gone"
             app:backgroundTint="@color/huiyi_primary_soft"
             app:cornerRadius="12dp"
-            app:strokeColor="#C8D0F7"
+            app:strokeColor="@color/huiyi_primary_border"
             app:strokeWidth="1dp" />
       </LinearLayout>
 
@@ -570,7 +570,7 @@
               android:layout_width="match_parent"
               android:layout_height="1dp"
               android:layout_marginHorizontal="16dp"
-              android:background="#EFF1F6" />
+              android:background="@color/huiyi_line" />
 
           <!-- Row 2: Live translation switch -->
           <LinearLayout
@@ -638,7 +638,7 @@
               android:layout_width="match_parent"
               android:layout_height="1dp"
               android:layout_marginHorizontal="16dp"
-              android:background="#EFF1F6" />
+              android:background="@color/huiyi_line" />
 
           <!-- Row 3: Speaker separation switch -->
           <LinearLayout
@@ -793,6 +793,38 @@
           android:layout_height="0dp"
           android:layout_weight="1"
           android:minHeight="20dp" />
+
+      <!-- Pre-meeting project/group picker (visible when idle and at least one group exists) -->
+      <LinearLayout
+          android:id="@+id/readyProjectRow"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginBottom="10dp"
+          android:gravity="center_vertical"
+          android:minHeight="44dp"
+          android:orientation="horizontal"
+          android:paddingHorizontal="14dp"
+          android:paddingVertical="4dp"
+          android:visibility="gone">
+
+        <TextView
+            android:id="@+id/readyProjectLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="10dp"
+            android:text="本次会议分组"
+            android:textColor="@color/huiyi_muted"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+
+        <Spinner
+            android:id="@+id/readyProjectSpinner"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="36dp"
+            android:spinnerMode="dropdown" />
+      </LinearLayout>
 
       <com.google.android.material.button.MaterialButton
           android:id="@+id/readyStartBtn"

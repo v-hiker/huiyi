@@ -46,7 +46,7 @@ public sealed class SpeakersWindow : Window
         MinWidth = 460;
         MinHeight = 240;
         MaxHeight = 680;
-        Background = Brushes.White;
+        Background = Palette.Surface;
         Foreground = Palette.Ink;
         Icon = Icons.Window();
         WindowStartupLocation = WindowStartupLocation.CenterOwner;

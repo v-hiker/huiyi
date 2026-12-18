@@ -37,7 +37,9 @@ public static class Snapshot
         Save(new SetupWindow(model), folder, "setup");
         var main = new MainWindow(model);
         Save(main, folder, "main-notes", keepOpen: true);
-        SaveElement((FrameworkElement)main.NotesHost.Content, folder, "main-notes-terms", Brushes.White);
+        SaveElement((FrameworkElement)main.NotesHost.Content, folder, "main-notes-terms", Theme.Ground);
+        main.ShowCleanedTab();
+        Save(main, folder, "main-cleaned", keepOpen: true);
         main.ShowTab(notes: false);
         Save(main, folder, "main-lines", keepOpen: true);
         SaveMultiSelection(model, main, folder);
@@ -46,6 +48,8 @@ public static class Snapshot
         if (latest != null) Save(new SpeakersWindow(model, latest.Id), folder, "speakers");
         if (latest != null) Save(new AskMeetingWindow(model, latest.Id), folder, "ask-meeting");
         if (latest != null) Save(new ScratchpadWindow(latest, _ => { }), folder, "scratchpad");
+        Save(StickyNotesWindow.ForSnapshot(preview: false), folder, "sticky-notes-edit");
+        Save(StickyNotesWindow.ForSnapshot(preview: true), folder, "sticky-notes-preview");
         Save(new TodoCenterWindow(model, _ => { }), folder, "todos");
         Save(new GroupNameWindow(model.Store), folder, "group-new");
         Save(new MediaImportWindow(model), folder, "media-import");
@@ -71,7 +75,7 @@ public static class Snapshot
             settings.UpdateLayout();
             settings.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             if (box.Template.FindName("PART_Popup", box) is System.Windows.Controls.Primitives.Popup { Child: FrameworkElement list })
-                SaveElement(list, folder, name, new SolidColorBrush(Color.FromRgb(0xF5, 0xF6, 0xFA)));
+                SaveElement(list, folder, name, Theme.Ground);
             box.IsDropDownOpen = false;
         }
         settings.Pages.SelectedIndex = 2;
@@ -80,7 +84,7 @@ public static class Snapshot
         settings.UpdateLayout();
         settings.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if (settings.CloneVoicePanel.Parent is FrameworkElement { Parent: FrameworkElement voiceCard })
-            SaveElement(voiceCard, folder, "settings-speak-clone", new SolidColorBrush(Color.FromRgb(0xF5, 0xF6, 0xFA)));
+            SaveElement(voiceCard, folder, "settings-speak-clone", Theme.Ground);
         settings.CloneVoiceOn.IsChecked = false;
         settings.Close();
         var setup = new SetupWindow(model);
@@ -110,7 +114,7 @@ public static class Snapshot
         // Laid out on its own, not in a window: a window can't be taller than the screen.
         var sheet = new System.Windows.Controls.Border
         {
-            Width = 760, Padding = new Thickness(24), Background = new SolidColorBrush(Color.FromRgb(0xF5, 0xF6, 0xFA)),
+            Width = 760, Padding = new Thickness(24), Background = Theme.Ground,
             Child = NotesRenderer.Build(weekly, notesStart, 14, cards: true),
         };
         sheet.Measure(new Size(760, double.PositiveInfinity));
@@ -156,7 +160,7 @@ public static class Snapshot
                 : new System.Windows.Controls.MenuItem { Header = text, IsChecked = on, IsEnabled = enabled });
         var menuHost = new Window
         {
-            SizeToContent = SizeToContent.WidthAndHeight, Background = Brushes.White,
+            SizeToContent = SizeToContent.WidthAndHeight, Background = Theme.PopupBg,
             Content = new System.Windows.Controls.Border { Padding = new Thickness(4), Width = 160, Child = items },
         };
         Save(menuHost, folder, "tray-menu");
@@ -168,6 +172,7 @@ public static class Snapshot
             ["单击托盘图标先打开面板，点「开始会议」才开始录制", "在实时面板里点发言人的名字就能改名，纪要跟着变",
              "新的删除按钮和确认弹窗", "发现新版本时先问你，点「立即更新」才下载"]), folder, "update");
         Save(Dialog.ForSnapshot("删除「11月4日 支付项目周会」？", "逐字稿和纪要会一起删掉，删除后无法恢复。", "删除", true), folder, "dialog-delete");
+        Save(EndMeetingPopover.ForSnapshot(), folder, "end-meeting-popover");
 
         var subs = new SubtitleWindow(model);
         subs.Width = 900;
@@ -211,7 +216,7 @@ public static class Snapshot
                 menu.Items.RemoveAt(0);
                 items.Children.Add(item);
             }
-            Save(new Window { SizeToContent = SizeToContent.WidthAndHeight, Background = Brushes.White, Content = items }, folder, "export-recording");
+            Save(new Window { SizeToContent = SizeToContent.WidthAndHeight, Background = Theme.PopupBg, Content = items }, folder, "export-recording");
             main.Close();
             Save(Dialog.MeetingDeletion(HuiYi.Localization.L.F("删除「{0}」？", session.DisplayTitle),
                 HuiYi.Localization.L.F("逐字稿和纪要会被删除。这场会议有 {0} 个本地录音文件，可以先另存，或连同会议一起删除。",
@@ -247,7 +252,7 @@ public static class Snapshot
         box.IsDropDownOpen = true;
         window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if (box.Template.FindName("PART_Popup", box) is System.Windows.Controls.Primitives.Popup { Child: FrameworkElement list })
-            SaveElement(list, folder, "dropdown-translation-source", Brushes.White);
+            SaveElement(list, folder, "dropdown-translation-source", Theme.PopupBg);
         box.IsDropDownOpen = false;
 
         window.Pages.SelectedIndex = 1;

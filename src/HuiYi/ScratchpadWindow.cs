@@ -10,13 +10,13 @@ namespace HuiYi.App;
 /// Granola-style scratchpad dialog opened from the live panel (keeps NotesWindow WS_EX_NOACTIVATE intact).
 public sealed class ScratchpadWindow : Window
 {
-    private static readonly SolidColorBrush BgGround = Frozen(0xF5, 0xF6, 0xFA);
-    private static readonly SolidColorBrush BorderSubtle = Frozen(0xE6, 0xE9, 0xF2);
-    private static readonly SolidColorBrush BorderFocus = Frozen(0x4F, 0x5B, 0xD5);
-    private static readonly SolidColorBrush StarBg = Frozen(0xFF, 0xF8, 0xEB);
-    private static readonly SolidColorBrush StarBorder = Frozen(0xF5, 0xDE, 0xB3);
-    private static readonly SolidColorBrush StarInk = Frozen(0xA4, 0x62, 0x10);
-    private static readonly SolidColorBrush ChipHover = Frozen(0xE0, 0xE5, 0xFF);
+    private static Brush BgGround => Theme.Ground;
+    private static Brush BorderSubtle => Theme.Line;
+    private static Brush BorderFocus => Theme.Primary;
+    private static Brush StarBg => Theme.WarnSoft;
+    private static Brush StarBorder => Theme.WarnBorder;
+    private static Brush StarInk => Theme.Warn;
+    private static Brush ChipHover => Theme.PrimarySoft;
 
     private readonly TextBox editor;
     private readonly TextBlock placeholder;
@@ -84,10 +84,7 @@ public sealed class ScratchpadWindow : Window
             CornerRadius = new CornerRadius(9),
             Margin = new Thickness(0, 0, 11, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Background = new LinearGradientBrush(
-                Color.FromRgb(0xEC, 0xEE, 0xFC),
-                Color.FromRgb(0xDF, 0xE4, 0xFF),
-                45),
+            Background = Theme.PrimarySoft,
             Child = new TextBlock
             {
                 Text = "✎",

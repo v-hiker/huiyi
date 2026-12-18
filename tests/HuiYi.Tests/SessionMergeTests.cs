@@ -283,7 +283,7 @@ public sealed class SessionMergeTests : IDisposable
         var ctrl = new MeetingController(settings, store, new TranslationService(ai), new NotesEngine(ai, store), listen, () => ["zh-CN"]);
 
         var refinedDone = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        ctrl.RefineLine = (_, _) => Task.FromResult<Recognized?>(new Recognized("使用阿里云百炼部署模型。", "zh-CN"));
+        ctrl.RefineLine = (_, _, _) => Task.FromResult<Recognized?>(new Recognized("使用阿里云百炼部署模型。", "zh-CN"));
         ctrl.LineChanged += lineId =>
         {
             if (ctrl.SessionId is { } sid && store.Get(sid)?.Lines.FirstOrDefault(l => l.Id == lineId)?.Src == "使用阿里云百炼部署模型。")

@@ -7,113 +7,157 @@
               android:background="@color/huiyi_ground"
               android:orientation="vertical">
 
-  <!-- Top App Bar -->
+  <!-- Top App Bar (two-tier so narrow phones ~360dp never clip the meeting title) -->
   <LinearLayout
       android:id="@+id/detailTopBar"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:background="@color/huiyi_surface"
-      android:gravity="center_vertical"
-      android:minHeight="56dp"
-      android:orientation="horizontal"
-      android:paddingStart="6dp"
-      android:paddingTop="8dp"
-      android:paddingEnd="14dp"
-      android:paddingBottom="8dp">
-
-    <ImageButton
-        android:id="@+id/detailBackBtn"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="返回"
-        android:scaleType="centerInside"
-        android:src="@drawable/ic_arrow_back" />
+      android:orientation="vertical">
 
     <LinearLayout
-        android:id="@+id/detailTitleContainer"
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="2dp"
-        android:layout_weight="1"
-        android:clickable="true"
-        android:focusable="true"
-        android:foreground="?attr/selectableItemBackground"
-        android:orientation="vertical"
-        android:paddingHorizontal="6dp"
-        android:paddingVertical="4dp">
+        android:gravity="center_vertical"
+        android:minHeight="52dp"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="4dp">
+
+      <ImageButton
+          android:id="@+id/detailBackBtn"
+          android:layout_width="44dp"
+          android:layout_height="44dp"
+          android:background="?attr/selectableItemBackgroundBorderless"
+          android:contentDescription="返回"
+          android:scaleType="centerInside"
+          android:src="@drawable/ic_arrow_back" />
 
       <LinearLayout
-          android:layout_width="match_parent"
+          android:id="@+id/detailTitleContainer"
+          android:layout_width="0dp"
           android:layout_height="wrap_content"
-          android:gravity="center_vertical"
-          android:orientation="horizontal">
+          android:layout_marginStart="2dp"
+          android:layout_weight="1"
+          android:clickable="true"
+          android:focusable="true"
+          android:foreground="?attr/selectableItemBackground"
+          android:orientation="vertical"
+          android:paddingHorizontal="6dp"
+          android:paddingVertical="4dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+          <TextView
+              android:id="@+id/detailTitleText"
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_weight="1"
+              android:ellipsize="end"
+              android:maxLines="1"
+              android:textColor="@color/huiyi_ink"
+              android:textSize="17sp"
+              android:textStyle="bold" />
+
+          <TextView
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:layout_marginStart="4dp"
+              android:text="✎"
+              android:textColor="@color/huiyi_faint"
+              android:textSize="13sp" />
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/detailTitleText"
-            android:layout_width="0dp"
+            android:id="@+id/detailMetaText"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/huiyi_ink"
-            android:textSize="17sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:text="✎"
             android:textColor="@color/huiyi_faint"
-            android:textSize="13sp" />
+            android:textSize="11.5sp" />
       </LinearLayout>
-
-      <TextView
-          android:id="@+id/detailMetaText"
-          android:layout_width="match_parent"
-          android:layout_height="wrap_content"
-          android:layout_marginTop="2dp"
-          android:ellipsize="end"
-          android:maxLines="1"
-          android:textColor="@color/huiyi_faint"
-          android:textSize="11.5sp" />
     </LinearLayout>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/detailAskBtn"
-        style="@style/Widget.Material3.Button.TonalButton"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
-        android:insetTop="0dp"
-        android:insetBottom="0dp"
-        android:minWidth="0dp"
-        android:minHeight="36dp"
-        android:paddingHorizontal="10dp"
-        android:text="AI 追问"
-        android:textColor="@color/huiyi_primary"
-        android:textSize="12.5sp"
-        android:textStyle="bold"
-        app:backgroundTint="@color/huiyi_primary_soft"
-        app:cornerRadius="10dp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="6dp">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/detailExportBtn"
-        style="@style/Widget.Material3.Button.OutlinedButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:insetTop="0dp"
-        android:insetBottom="0dp"
-        android:minWidth="0dp"
-        android:minHeight="36dp"
-        android:paddingHorizontal="12dp"
-        android:text="导出 ▾"
-        android:textColor="@color/huiyi_ink"
-        android:textSize="13sp"
-        app:cornerRadius="10dp"
-        app:strokeColor="@color/huiyi_line" />
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/detailAskBtn"
+          style="@style/Widget.Material3.Button.TonalButton"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:insetTop="0dp"
+          android:insetBottom="0dp"
+          android:maxLines="1"
+          android:minWidth="0dp"
+          android:minHeight="32dp"
+          android:paddingHorizontal="10dp"
+          android:text="AI 追问"
+          android:textColor="@color/huiyi_primary"
+          android:textSize="12sp"
+          android:textStyle="bold"
+          app:backgroundTint="@color/huiyi_primary_soft"
+          app:cornerRadius="10dp" />
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/detailGlossaryBtn"
+          style="@style/Widget.Material3.Button.OutlinedButton"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_marginStart="8dp"
+          android:ellipsize="end"
+          android:insetTop="0dp"
+          android:insetBottom="0dp"
+          android:maxLines="1"
+          android:minWidth="0dp"
+          android:minHeight="32dp"
+          android:paddingHorizontal="10dp"
+          android:text="词库"
+          android:textColor="@color/huiyi_ink"
+          android:textSize="12sp"
+          app:cornerRadius="10dp"
+          app:strokeColor="@color/huiyi_line" />
+
+      <View
+          android:layout_width="0dp"
+          android:layout_height="0dp"
+          android:layout_weight="1" />
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/detailExportBtn"
+          style="@style/Widget.Material3.Button.OutlinedButton"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_marginStart="8dp"
+          android:ellipsize="end"
+          android:insetTop="0dp"
+          android:insetBottom="0dp"
+          android:maxLines="1"
+          android:minWidth="0dp"
+          android:minHeight="32dp"
+          android:paddingHorizontal="10dp"
+          android:text="导出 ▾"
+          android:textColor="@color/huiyi_ink"
+          android:textSize="12sp"
+          app:cornerRadius="10dp"
+          app:strokeColor="@color/huiyi_line" />
+    </LinearLayout>
   </LinearLayout>
 
   <!-- Header Controls: Speakers, Template + Generate Notes, Segmented Tabs -->
@@ -242,6 +286,20 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/detailTabCleaned"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingVertical="8dp"
+            android:text="整理稿"
+            android:textColor="@color/huiyi_muted"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <TextView
             android:id="@+id/detailTabLines"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -361,7 +419,69 @@
       android:background="@color/huiyi_line"
       android:visibility="gone" />
 
-  <!-- Main Content: Notes vs Transcript -->
+  <!-- Local audio replay bar: shown with 整理稿 and 逐字稿 when the recording exists locally -->
+  <LinearLayout
+      android:id="@+id/detailAudioBar"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:background="@color/huiyi_ground"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingHorizontal="14dp"
+      android:paddingVertical="8dp"
+      android:visibility="gone">
+
+    <TextView
+        android:id="@+id/detailAudioPlayBtn"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="▶"
+        android:textColor="@color/huiyi_surface"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+    <SeekBar
+        android:id="@+id/detailAudioSeekBar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="8dp"
+        android:layout_weight="1"
+        android:max="1000" />
+
+    <TextView
+        android:id="@+id/detailAudioTimeText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFeatureSettings="tnum"
+        android:text="00:00 / 00:00"
+        android:textColor="@color/huiyi_muted"
+        android:textSize="11.5sp" />
+
+    <TextView
+        android:id="@+id/detailAudioDeleteBtn"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="4dp"
+        android:text="✕"
+        android:textColor="@color/huiyi_muted"
+        android:textSize="13sp" />
+  </LinearLayout>
+
+  <View
+      android:id="@+id/detailAudioDivider"
+      android:layout_width="match_parent"
+      android:layout_height="1dp"
+      android:background="@color/huiyi_line"
+      android:visibility="gone" />
+
+  <!-- Main Content: Notes, cleaned transcript, transcript -->
   <FrameLayout
       android:layout_width="match_parent"
       android:layout_height="0dp"
@@ -376,6 +496,24 @@
 
       <LinearLayout
           android:id="@+id/detailNotesContainer"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:orientation="vertical"
+          android:paddingHorizontal="16dp"
+          android:paddingTop="14dp"
+          android:paddingBottom="24dp" />
+    </ScrollView>
+
+    <ScrollView
+        android:id="@+id/detailCleanedScroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:visibility="gone">
+
+      <LinearLayout
+          android:id="@+id/detailCleanedContainer"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:orientation="vertical"
@@ -419,7 +557,7 @@
             android:textColor="@color/huiyi_on_air"
             android:textSize="12sp"
             android:textStyle="bold"
-            app:backgroundTint="#EDF9F3"
+            app:backgroundTint="@color/huiyi_on_air_soft"
             app:cornerRadius="16dp" />
 
         <com.google.android.material.button.MaterialButton
@@ -440,67 +578,6 @@
             app:cornerRadius="16dp" />
       </LinearLayout>
 
-      <!-- Optional local audio replay bar (shown only when audio file exists locally) -->
-      <LinearLayout
-          android:id="@+id/detailAudioBar"
-          android:layout_width="match_parent"
-          android:layout_height="wrap_content"
-          android:background="@color/huiyi_ground"
-          android:gravity="center_vertical"
-          android:orientation="horizontal"
-          android:paddingHorizontal="14dp"
-          android:paddingVertical="8dp"
-          android:visibility="gone">
-
-        <TextView
-            android:id="@+id/detailAudioPlayBtn"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:text="▶"
-            android:textColor="@color/huiyi_surface"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
-        <SeekBar
-            android:id="@+id/detailAudioSeekBar"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="8dp"
-            android:layout_weight="1"
-            android:max="1000" />
-
-        <TextView
-            android:id="@+id/detailAudioTimeText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFeatureSettings="tnum"
-            android:text="00:00 / 00:00"
-            android:textColor="@color/huiyi_muted"
-            android:textSize="11.5sp" />
-
-        <TextView
-            android:id="@+id/detailAudioDeleteBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingHorizontal="6dp"
-            android:paddingVertical="4dp"
-            android:text="✕"
-            android:textColor="@color/huiyi_muted"
-            android:textSize="13sp" />
-      </LinearLayout>
-
-      <View
-          android:id="@+id/detailAudioDivider"
-          android:layout_width="match_parent"
-          android:layout_height="1dp"
-          android:background="@color/huiyi_line"
-          android:visibility="gone" />
 
       <FrameLayout
           android:layout_width="match_parent"

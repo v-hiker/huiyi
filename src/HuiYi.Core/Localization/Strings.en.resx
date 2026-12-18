@@ -5232,4 +5232,259 @@ Tap a bubble to hear it again.</value>
   <data name="5 档 · 很快 (1.30x)" xml:space="preserve">
     <value>5 · Very fast (1.30x)</value>
   </data>
+
+  <data name="会议便签" xml:space="preserve">
+    <value>Meeting Notes Pad</value>
+  </data>
+  <data name="便签" xml:space="preserve">
+    <value>Notes Pad</value>
+  </data>
+  <data name="便签 {0}" xml:space="preserve">
+    <value>Note {0}</value>
+  </data>
+  <data name="独立会议便签：支持 Markdown 渲染，共享屏幕时对方看不到" xml:space="preserve">
+    <value>Standalone sticky note with Markdown preview, hidden from screen sharing</value>
+  </data>
+  <data name="预览" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="窗口置顶" xml:space="preserve">
+    <value>Always on top</value>
+  </data>
+  <data name="已置顶（点击取消置顶）" xml:space="preserve">
+    <value>Pinned on top (click to unpin)</value>
+  </data>
+  <data name="减小字号" xml:space="preserve">
+    <value>Smaller text</value>
+  </data>
+  <data name="增大字号" xml:space="preserve">
+    <value>Larger text</value>
+  </data>
+  <data name="复制当前便签内容" xml:space="preserve">
+    <value>Copy current note</value>
+  </data>
+  <data name="共享中可见" xml:space="preserve">
+    <value>Visible in share</value>
+  </data>
+  <data name="共享屏幕、录屏和截图时对方看不到此便签；点击可临时允许捕获" xml:space="preserve">
+    <value>Hidden from screen sharing, recordings, and screenshots; click to allow capture temporarily</value>
+  </data>
+  <data name="当前共享屏幕和截图可见；点击重新对对方隐藏" xml:space="preserve">
+    <value>Currently visible in screen sharing and screenshots; click to hide again</value>
+  </data>
+  <data name="新建便签" xml:space="preserve">
+    <value>New note</value>
+  </data>
+  <data name="清空此便签" xml:space="preserve">
+    <value>Clear this note</value>
+  </data>
+  <data name="删除此便签" xml:space="preserve">
+    <value>Delete this note</value>
+  </data>
+  <data name="重命名便签" xml:space="preserve">
+    <value>Rename note</value>
+  </data>
+  <data name="透明度" xml:space="preserve">
+    <value>Opacity</value>
+  </data>
+  <data name="粘贴文字或 Markdown 提词稿…\n支持 # 标题、**加粗**、- [ ] 待办、代码块、表格，按 Ctrl+E 切换渲染预览。" xml:space="preserve">
+    <value>Paste text or Markdown notes…\nSupports # headings, **bold**, - [ ] tasks, code blocks, and tables. Press Ctrl+E to toggle preview.</value>
+  </data>
+  <data name="暂无内容，点击「编辑」粘贴文字或 Markdown。" xml:space="preserve">
+    <value>Nothing here yet. Switch to Edit to paste text or Markdown.</value>
+  </data>
+  <data name="已自动保存" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+  <data name="保存中…" xml:space="preserve">
+    <value>Saving…</value>
+  </data>
+  <data name="Ctrl+E 切预览" xml:space="preserve">
+    <value>Ctrl+E Preview</value>
+  </data>
+  <data name="Ctrl+E 切编辑" xml:space="preserve">
+    <value>Ctrl+E Edit</value>
+  </data>
+  <data name="目录" xml:space="preserve">
+    <value>Outline</value>
+  </data>
+  <data name="展开目录" xml:space="preserve">
+    <value>Open outline</value>
+  </data>
+  <data name="收起目录" xml:space="preserve">
+    <value>Collapse outline</value>
+  </data>
+  <data name="最小化" xml:space="preserve">
+    <value>Minimize</value>
+  </data>
+  <data name="切换浅色外观" xml:space="preserve">
+    <value>Switch to light theme</value>
+  </data>
+  <data name="切换深色外观" xml:space="preserve">
+    <value>Switch to dark theme</value>
+  </data>
+  <data name="结束当前会议？" xml:space="preserve">
+    <value>End the current meeting?</value>
+  </data>
+  <data name="确认后将停止收听并保存本场记录。" xml:space="preserve">
+    <value>This will stop listening and save this meeting’s record.</value>
+  </data>
+  <data name="全局词库" xml:space="preserve"><value>Global glossary</value></data>
+  <data name="同名全局词条已停用，项目词条已保留。" xml:space="preserve"><value>The matching global entry is disabled. The project entry was kept.</value></data>
+  <data name="同名全局词条限定了纪要模板，项目词条已保留。" xml:space="preserve"><value>The matching global entry is limited to certain notes templates. The project entry was kept.</value></data>
+  <data name="已保存到{0}" xml:space="preserve"><value>Saved to {0}</value></data>
+  <data name="已写入目标词库，原词条未能移除。请重试。" xml:space="preserve"><value>Saved to the target glossary, but the source term could not be removed. Try again.</value></data>
+  <data name="已有同名词条，或词条已变更。请重新选择或改名。" xml:space="preserve"><value>A term with this spelling exists, or the entry has changed. Reselect it or change the spelling.</value></data>
+  <data name="所属范围" xml:space="preserve"><value>Term scope</value></data>
+  <data name="提升为全局…" xml:space="preserve"><value>Move to global…</value></data>
+  <data name="提升为全局词条？" xml:space="preserve"><value>Move to the global glossary?</value></data>
+  <data name="提升后适用于所有会议；启用全局词库同步时，此词条也会同步。其他项目的同名词仍优先。" xml:space="preserve"><value>The term will apply to all meetings and sync if global glossary sync is enabled. Matching project entries still take precedence.</value></data>
+  <data name="放弃修改" xml:space="preserve"><value>Discard changes</value></data>
+  <data name="放弃未保存的修改？" xml:space="preserve"><value>Discard unsaved changes?</value></data>
+  <data name="目标词库已有同名词条" xml:space="preserve"><value>The target glossary already has this term</value></data>
+  <data name="确认提升" xml:space="preserve"><value>Move to global</value></data>
+  <data name="移到项目词库？" xml:space="preserve"><value>Move to the project glossary?</value></data>
+  <data name="移动" xml:space="preserve"><value>Move</value></data>
+  <data name="移动后只在目标项目生效，不再随全局词库同步，也不再限定纪要模板。" xml:space="preserve"><value>After moving, this term applies only to the target project and no longer syncs or follows a notes template.</value></data>
+  <data name="词库范围" xml:space="preserve"><value>Glossary scope</value></data>
+  <data name="请输入正确写法。" xml:space="preserve"><value>Enter the correct spelling.</value></data>
+  <data name="限定的纪要模板已不存在" xml:space="preserve"><value>The linked notes templates no longer exist</value></data>
+  <data name="项目已不存在" xml:space="preserve"><value>Project no longer exists</value></data>
+  <data name="项目已不存在，请另选保存范围。" xml:space="preserve"><value>This project no longer exists. Choose another scope.</value></data>
+  <data name="项目词只保存在本机。" xml:space="preserve"><value>Project terms are stored on this device only.</value></data>
+  <data name="项目词条已停用。启用后才能提升为全局。" xml:space="preserve"><value>This project entry is disabled. Enable it before moving it to the global glossary.</value></data>
+  <data name="项目：{0}" xml:space="preserve"><value>Project: {0}</value></data>
+  <data name="目标词条：&#xA;{0}&#xA;&#xA;要移动的词条：&#xA;{1}&#xA;&#xA;合并误听写法，冲突时保留目标词条的译法和说明。" xml:space="preserve"><value>Target term:
+{0}
+
+Term to move:
+{1}
+
+Merge misheard forms and keep the target translations and note if they conflict.</value></data>
+  <data name="本次会议分组" xml:space="preserve"><value>Group for this meeting</value></data>
+  <data name="请先确认合并。" xml:space="preserve"><value>Confirm the merge first.</value></data>
+  <data name="会议已不存在。" xml:space="preserve"><value>This meeting no longer exists.</value></data>
+  <data name="未下载 FFmpeg。可重新导入并同意下载，或先将文件转换为 MP4、WAV 等常见格式。" xml:space="preserve">
+    <value>FFmpeg was not downloaded. Try importing again and approve the download, or convert the file to a common format such as MP4 or WAV.</value>
+  </data>
+  <data name="无法下载 FFmpeg，请检查网络连接后重试。" xml:space="preserve">
+    <value>Could not download FFmpeg. Check your internet connection and try again.</value>
+  </data>
+  <data name="FFmpeg 文件校验失败，未安装。请重新导入后重试。" xml:space="preserve">
+    <value>FFmpeg failed verification and was not installed. Import the file again to retry.</value>
+  </data>
+  <data name="FFmpeg 无法提取音轨，请确认文件可播放并含有音轨。" xml:space="preserve">
+    <value>FFmpeg could not extract audio. Check that the file plays and contains an audio track.</value>
+  </data>
+  <data name="提取音轨超时，请尝试较短的文件。" xml:space="preserve">
+    <value>Audio extraction timed out. Try a shorter file.</value>
+  </data>
+  <data name="下载 FFmpeg？" xml:space="preserve">
+    <value>Download FFmpeg?</value>
+  </data>
+  <data name="Windows 无法解码此文件。下载约 {0} MB 的 FFmpeg 后，即可在本机提取音轨。" xml:space="preserve">
+    <value>Windows cannot decode this file. Download about {0} MB to extract its audio locally.</value>
+  </data>
+  <data name="下载并继续" xml:space="preserve">
+    <value>Download and continue</value>
+  </data>
+  <data name="正在下载并校验 FFmpeg…" xml:space="preserve">
+    <value>Downloading and verifying FFmpeg…</value>
+  </data>
+  <data name="正在提取音轨…" xml:space="preserve">
+    <value>Extracting audio…</value>
+  </data>
+  <data name="读取音轨中途失败，已停止识别。请先转换文件格式，再重新导入。" xml:space="preserve">
+    <value>Audio decoding failed partway through and transcription stopped. Convert the file to another format before importing it again.</value>
+  </data>
+  <data name="界面主题" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="日间" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="夜间" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="切换界面主题后立即生效；实时面板和悬浮字幕保持深色悬浮风格。" xml:space="preserve">
+    <value>Applies immediately; the live panel and floating subtitles stay dark.</value>
+  </data>
+  <data name="界面缩放" xml:space="preserve">
+    <value>Interface scale</value>
+  </data>
+  <data name="界面缩放  {0:0}%" xml:space="preserve">
+    <value>Interface scale  {0:0}%</value>
+  </data>
+  <data name="重置为 100%" xml:space="preserve">
+    <value>Reset to 100%</value>
+  </data>
+  <data name="按比例缩放会议记录、设置等桌面窗口，高分屏下更易阅读；过窄屏幕会自动收窄避免超出桌面。" xml:space="preserve">
+    <value>Scales meeting records, settings, and desktop windows for HiDPI screens; automatically clamps on small displays.</value>
+  </data>
+  <data name="实时面板文字大小" xml:space="preserve">
+    <value>Live panel text size</value>
+  </data>
+  <data name="会议记录文字大小" xml:space="preserve">
+    <value>Meeting records text size</value>
+  </data>
+  <data name="会议记录与实时面板的阅读文字大小各自独立，互不影响。" xml:space="preserve">
+    <value>Reading text sizes for meeting records and the live panel are independent.</value>
+  </data>
+  <data name="整理稿" xml:space="preserve">
+    <value>Clean copy</value>
+  </data>
+  <data name="基于词库 + AI 润色，未改变事实内容" xml:space="preserve">
+    <value>Polished by AI with your glossary; facts unchanged</value>
+  </data>
+  <data name="生成整理稿" xml:space="preserve">
+    <value>Create clean copy</value>
+  </data>
+  <data name="重新生成整理稿" xml:space="preserve">
+    <value>Recreate clean copy</value>
+  </data>
+  <data name="正在整理…（{0}/{1}）" xml:space="preserve">
+    <value>Cleaning up… ({0}/{1})</value>
+  </data>
+  <data name="排队中…" xml:space="preserve">
+    <value>Queued…</value>
+  </data>
+  <data name="整理稿会去掉口头语、理顺断句，保留全部事实，方便通读和转发。" xml:space="preserve">
+    <value>A clean copy drops filler words and fixes broken sentences while keeping every fact, so it's easy to read and share.</value>
+  </data>
+  <data name="在「设置 › AI 服务」里接入一个大模型后可以生成整理稿。" xml:space="preserve">
+    <value>Connect a model in Settings › AI services to create a clean copy.</value>
+  </data>
+  <data name="逐字稿有更新，可重新生成整理稿" xml:space="preserve">
+    <value>The transcript has changed; you can recreate the clean copy</value>
+  </data>
+  <data name="保留原话" xml:space="preserve">
+    <value>As said</value>
+  </data>
+  <data name="AI 未能在不改动事实的前提下整理这一段，保留原话" xml:space="preserve">
+    <value>The AI couldn't tidy this part without changing facts, so it's kept as said</value>
+  </data>
+  <data name="待确认：{0}" xml:space="preserve">
+    <value>Check: {0}</value>
+  </data>
+  <data name="整理稿（Markdown）" xml:space="preserve">
+    <value>Clean copy (Markdown)</value>
+  </data>
+  <data name="整理稿（纯文本）" xml:space="preserve">
+    <value>Clean copy (plain text)</value>
+  </data>
+  <data name="生成纪要时一并生成整理稿" xml:space="preserve">
+    <value>Create a clean copy along with the notes</value>
+  </data>
+  <data name="整理稿接近逐字稿的长度，会额外消耗与逐字稿相当的 AI 用量。" xml:space="preserve">
+    <value>A clean copy is about as long as the transcript, so it uses about as much AI again.</value>
+  </data>
+  <data name="AI 生成整理稿超时，请检查网络或切换模型后重试" xml:space="preserve">
+    <value>Creating the clean copy timed out. Check your network or switch models, then retry.</value>
+  </data>
+  <data name="AI 返回内容未能解析为有效整理稿，请重试或切换模型" xml:space="preserve">
+    <value>The AI's reply couldn't be read as a clean copy. Retry or switch models.</value>
+  </data>
+  <data name="生成整理稿时发生异常，请重试" xml:space="preserve">
+    <value>Something went wrong creating the clean copy. Please retry.</value>
+  </data>
 </root>

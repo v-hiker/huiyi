@@ -71,7 +71,7 @@ public sealed class SelectableText : SelectableTextBlock
 /// unmarked runs are kept, so a new search (or none) starts from them.
 public static class TextHighlight
 {
-    public static readonly IBrush Hit = Palette.Solid(0xFF, 0xD6, 0x4A);
+    public static IBrush Hit => Palette.SearchHighlightBg;
     private static readonly ConditionalWeakTable<TextBlock, List<Run>> Original = new();
 
     /// Marks `query` in `box` (""/null clears); how many hits.

@@ -54,8 +54,8 @@ public sealed class UpdateWindow : Window
         FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI");
         Icon = Icons.Mark(64, false);
 
-        var ink = new SolidColorBrush(Color.FromRgb(0x1E, 0x22, 0x35));
-        var grey = new SolidColorBrush(Color.FromRgb(0x6B, 0x70, 0x80));
+        var ink = Theme.Ink;
+        var grey = Theme.Grey;
 
         // Title row: mark, 发现新版本, close.
         var close = UiText.Bind(new Button
@@ -109,8 +109,8 @@ public sealed class UpdateWindow : Window
         body.Children.Add(buttons);
         Content = new Border
         {
-            Background = Brushes.White, CornerRadius = new CornerRadius(12), Padding = new Thickness(22, 18, 22, 20), Margin = new Thickness(16),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xE3, 0xE6, 0xEE)), BorderThickness = new Thickness(1),
+            Background = Theme.Surface, CornerRadius = new CornerRadius(12), Padding = new Thickness(22, 18, 22, 20), Margin = new Thickness(16),
+            BorderBrush = Theme.Line, BorderThickness = new Thickness(1),
             Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Opacity = 0.18, Color = Color.FromRgb(0x1B, 0x14, 0x60) },
             Child = body,
         };
@@ -124,7 +124,7 @@ public sealed class UpdateWindow : Window
         notesHost.Children.Clear();
         if (lines.Count == 0)
         {
-            notesHost.Children.Add(UiText.Bind(new TextBlock { Text = L.T("改进了使用体验，修复了一些问题。"), FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(0x3A, 0x3F, 0x4E)) }, ("Text", () => L.T("改进了使用体验，修复了一些问题。"))));
+            notesHost.Children.Add(UiText.Bind(new TextBlock { Text = L.T("改进了使用体验，修复了一些问题。"), FontSize = 13, Foreground = Theme.Ink }, ("Text", () => L.T("改进了使用体验，修复了一些问题。"))));
             return;
         }
         foreach (var line in lines)
@@ -136,7 +136,7 @@ public sealed class UpdateWindow : Window
             row.Children.Add(new TextBlock
             {
                 Text = line, FontSize = 13, TextWrapping = TextWrapping.Wrap, LineHeight = 20,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x3A, 0x3F, 0x4E)),
+                Foreground = Theme.Ink,
             });
             notesHost.Children.Add(row);
         }

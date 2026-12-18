@@ -1,9 +1,11 @@
+using System.Reflection;
 using HuiYi.Audio;
 using HuiYi.Speech;
 using Xunit;
 
 namespace HuiYi.Tests;
 
+[Collection("AI key store")]
 public sealed class MeetingPauseTests
 {
     private sealed class PushAudioSource : IAudioSource
@@ -17,13 +19,83 @@ public sealed class MeetingPauseTests
         public void Fail(string msg) => Failed?.Invoke(msg);
     }
 
+    [Theory]
+    [InlineData(0, 9215, 9215)]
+    [InlineData(8704, 9215, 511)]
+    [InlineData(9215, 9215, 0)]
+    [InlineData(0, 9216, 9216)]
+    public void ListenEngine_PauseFlushKeepsOnlyUncommittedRealSamples(int consumed, int fed, int count)
+    {
+        // Also check a resumed interval, where VAD starts at zero but the audio clock does not.
+        const int intervalStart = 9215;
+        var padded = Enumerable.Range(0, 9216).Select(i => (float)i).ToArray();
+        var (start, samples) = ListenEngine.TrimPauseFlush(padded, intervalStart, intervalStart + consumed, intervalStart + fed);
+
+        Assert.Equal(intervalStart + consumed, start);
+        Assert.Equal(padded.AsSpan(consumed, count).ToArray(), samples);
+        Assert.Equal(intervalStart + fed, start + samples.Length);
+    }
+
+    [Fact]
+    public void MeetingController_PauseBoundaryRejectsLateDraftButKeepsFinalAndStartsNewLine()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"huiyi-pause-test-{Guid.NewGuid():N}");
+        var previousLocal = Paths.Local;
+        var models = new ModelStore();
+        Paths.Local = root;
+        try
+        {
+            var store = new SessionStore(root);
+            var ai = new AiClient();
+            using var listen = new ListenEngine(null!, models);
+            var controller = new MeetingController(new AppSettings(), store, new TranslationService(ai),
+                new NotesEngine(ai, store), listen, () => ["zh-CN"]);
+            MeetingController.Subtitle? shown = null;
+            controller.SubtitleChanged += value => shown = value;
+            controller.Start(new PushAudioSource());
+            try
+            {
+                var id = controller.SessionId!;
+                var onPartial = typeof(MeetingController).GetMethod("OnPartial", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                var onFinal = typeof(MeetingController).GetMethod("OnFinal", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                var before = listen.InputEpoch;
+                controller.SetPaused(true);
+                onPartial.Invoke(controller, ["late draft", "en", before]);
+                Assert.Empty(shown!.Partial);
+
+                controller.SetPaused(false);
+                var after = listen.InputEpoch;
+                onPartial.Invoke(controller, ["resumed draft", "en", after]);
+                onPartial.Invoke(controller, ["late draft", "en", before]);
+                Assert.Equal("resumed draft", shown!.Partial);
+
+                onFinal.Invoke(controller, [new HeardSegment("before pause", "en", 0, 1, false) { InputEpoch = before }]);
+                Assert.Equal("before pause", Assert.Single(store.Get(id)!.Lines).Src);
+                Assert.Equal("resumed draft", shown!.Partial);
+
+                // With zero audio-clock gap these short segments would otherwise join.
+                onFinal.Invoke(controller, [new HeardSegment("after resume", "en", 1, 2, false)
+                    { StartsAfterPause = true, InputEpoch = after }]);
+                Assert.Equal(new[] { "before pause", "after resume" }, store.Get(id)!.Lines.Select(line => line.Src));
+            }
+            finally { controller.Stop(); }
+        }
+        finally
+        {
+            Paths.Local = previousLocal;
+            try { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); } catch { }
+        }
+    }
+
     [Fact]
     public void MeetingController_PauseFreezesElapsedAndResumesCleanly()
     {
         var tempRoot = Path.Combine(Path.GetTempPath(), $"huiyi-pause-test-{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempRoot);
+        var models = new ModelStore();
         var prevRoaming = Paths.Roaming;
-        Paths.Roaming = tempRoot;
+        var prevLocal = Paths.Local;
+        Paths.Roaming = Paths.Local = tempRoot;
         try
         {
             var settings = new AppSettings();
@@ -31,7 +103,6 @@ public sealed class MeetingPauseTests
             var ai = new AiClient();
             var translator = new TranslationService(ai);
             var notes = new NotesEngine(ai, store);
-            var models = new ModelStore();
             using var listen = new ListenEngine(null!, models);
             var controller = new MeetingController(settings, store, translator, notes, listen, () => ["zh-CN"]);
 
@@ -78,6 +149,7 @@ public sealed class MeetingPauseTests
         finally
         {
             Paths.Roaming = prevRoaming;
+            Paths.Local = prevLocal;
             try { if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true); } catch { }
         }
     }

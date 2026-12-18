@@ -1,4 +1,4 @@
-<local:FloatingWindow xmlns="https://github.com/avaloniaui"
+<local:FloatingWindow RequestedThemeVariant="Dark" xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HuiYi.Mac"
         x:Class="HuiYi.Mac.SubtitleWindow"

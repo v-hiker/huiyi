@@ -64,25 +64,29 @@ public sealed class GlossaryTerm
 /// The user's glossary, kept in %APPDATA%\HuiYi\glossary.json for every meeting. Recognized text is
 /// corrected against it (TermFixer), translations keep its spellings and fixed translations, and
 /// notes are written with its words. Thread-safe.
-public sealed class Glossary
+public sealed partial class Glossary
 {
     private readonly object gate = new();
     private readonly string path;
     private List<GlossaryTerm> terms = [];
+    private long globalRevision;
+    private bool globalUnreadable;
     /// Per group, the notes templates whose meetings use it (none listed: every meeting).
     private Dictionary<string, List<string>> scopes = [];
-    /// Correctors per template id ("" when none is known), built on first use.
-    private readonly Dictionary<string, TermFixer> fixers = [];
+    /// Correctors per template and project, built on first use.
+    private readonly Dictionary<(string?, string?), TermFixer> fixers = [];
     public event Action? Changed;
 
     /// The template of the meeting being heard now (the app sets it); groups limited to other
     /// templates stay out of corrections, translations and notes.
     public Func<string?> CurrentTemplate { get; set; } = () => null;
 
-    public Glossary(string? path = null)
+    public Glossary(string? path = null, Func<string, bool>? projectExists = null)
     {
         this.path = path ?? Path.Combine(Paths.Roaming, "glossary.json");
+        this.projectExists = projectExists;
         Load();
+        LoadProjects();
     }
 
     private string ScopesPath => Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + "-groups.json");
@@ -93,15 +97,30 @@ public sealed class Glossary
     /// The templates a group is limited to (empty: every meeting).
     public IReadOnlyList<string> TemplatesOf(string group) { lock (gate) return scopes.TryGetValue(group, out var l) ? [.. l] : []; }
 
-    public void SetTemplates(string group, IEnumerable<string> templateIds)
+    public bool SetTemplates(string group, IEnumerable<string> templateIds)
     {
         lock (gate)
         {
             var list = templateIds.Distinct().ToList();
-            if (list.Count == 0) scopes.Remove(group); else scopes[group] = list;
-            Commit();
+            var next = new Dictionary<string, List<string>>(scopes);
+            if (list.Count == 0 || terms.All(t => t.Group != group)) next.Remove(group); else next[group] = list;
+            if (globalUnreadable) return false;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                Write(ScopesPath, JsonSerializer.Serialize(next, Json.Options));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Debug($"glossary: template scope write failed ({e.GetType().Name})");
+                return false;
+            }
+            scopes = next;
+            globalRevision++;
+            fixers.Clear();
         }
         Changed?.Invoke();
+        return true;
     }
 
     /// Whether a term counts in a meeting with this template.
@@ -109,12 +128,13 @@ public sealed class Glossary
         t.Enabled && (t.Group.Length == 0 || !scopes.TryGetValue(t.Group, out var only) || only.Count == 0
                       || (template != null && only.Contains(template)));
 
-    private TermFixer FixerFor(string? template)
+    private TermFixer FixerFor(string? template, string? project = null)
     {
+        project = ValidProject(project);
         lock (gate)
         {
-            var key = template ?? "";
-            if (!fixers.TryGetValue(key, out var f)) fixers[key] = f = new TermFixer(terms.Where(t => Active(t, template)));
+            var key = (template, project);
+            if (!fixers.TryGetValue(key, out var f)) fixers[key] = f = new TermFixer(Effective(template, project));
             return f;
         }
     }
@@ -130,16 +150,18 @@ public sealed class Glossary
             if (File.Exists(ScopesPath))
                 scopes = JsonSerializer.Deserialize<Dictionary<string, List<string>>>(File.ReadAllText(ScopesPath), Json.Options) ?? [];
         }
-        catch (Exception e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
-            Log.Debug($"glossary: can't read {e.Message}");
-            terms = [];
+            globalUnreadable = true;
+            Log.Debug($"glossary: global data unreadable ({e.GetType().Name})");
         }
     }
 
     private void Commit()
     {
+        globalRevision++;
         fixers.Clear();
+        if (globalUnreadable) return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -218,10 +240,13 @@ public sealed class Glossary
     }
 
     /// Thread-safe snapshot of terms and group template scopes for cloud sync.
-    public (List<GlossaryTerm> Terms, Dictionary<string, List<string>> Scopes) ExportSnapshot()
+    public (List<GlossaryTerm> Terms, Dictionary<string, List<string>> Scopes) ExportSnapshot() => ExportSnapshot(out _);
+
+    internal (List<GlossaryTerm> Terms, Dictionary<string, List<string>> Scopes) ExportSnapshot(out long revision)
     {
         lock (gate)
         {
+            revision = globalRevision;
             return (
                 terms.Select(t => t.Clone()).ToList(),
                 scopes.ToDictionary(kv => kv.Key, kv => kv.Value.ToList())
@@ -232,13 +257,28 @@ public sealed class Glossary
     /// Replaces terms and group scopes with a merged cloud sync snapshot.
     public void ApplySynced(IEnumerable<GlossaryTerm> syncedTerms, IReadOnlyDictionary<string, List<string>> syncedScopes)
     {
+        lock (gate) ApplySyncedCore(syncedTerms, syncedScopes);
+        Changed?.Invoke();
+    }
+
+    // A network result can only replace the global state from which it was merged.
+    internal bool TryApplySynced(long revision, Sync.SyncGlossaryPayload? merged)
+    {
         lock (gate)
         {
-            terms = syncedTerms.Select(t => t.Clone()).Where(t => !string.IsNullOrWhiteSpace(t.Text)).ToList();
-            scopes = syncedScopes.ToDictionary(kv => kv.Key, kv => kv.Value.Distinct().ToList());
-            Commit();
+            if (revision != globalRevision) return false;
+            if (merged == null) return true;
+            ApplySyncedCore(merged.Terms, merged.Scopes);
         }
         Changed?.Invoke();
+        return true;
+    }
+
+    private void ApplySyncedCore(IEnumerable<GlossaryTerm> syncedTerms, IReadOnlyDictionary<string, List<string>> syncedScopes)
+    {
+        terms = syncedTerms.Select(t => t.Clone()).Where(t => !string.IsNullOrWhiteSpace(t.Text)).ToList();
+        scopes = syncedScopes.ToDictionary(kv => kv.Key, kv => kv.Value.Distinct().ToList());
+        Commit();
     }
 
     /// How often `part` occurs in `text` (not overlapping).
@@ -253,31 +293,32 @@ public sealed class Glossary
     /// Recognized text with the glossary's spellings (for the current meeting's template).
     public string Fix(string text) => FixerFor(CurrentTemplate()).Fix(text).Text;
     public (string Text, IReadOnlyList<TermFix> Fixes) FixWithDetails(string text) => FixerFor(CurrentTemplate()).Fix(text);
-    public (string Text, IReadOnlyList<TermFix> Fixes) FixWithDetails(string text, string? template) => FixerFor(template).Fix(text);
+    public (string Text, IReadOnlyList<TermFix> Fixes) FixWithDetails(string text, string? template, string? project = null) => FixerFor(template, project).Fix(text);
 
     /// Words that sound close to a term but not close enough to be replaced ("犯成" for 帆船):
     /// what the AI check looks at.
-    public IReadOnlyList<(string Heard, string Term)> Suspects(string text, string? template) => FixerFor(template).Suspects(text);
+    public IReadOnlyList<(string Heard, string Term)> Suspects(string text, string? template, string? project = null) => FixerFor(template, project).Suspects(text);
 
     /// The terms active for this template (all of them, enabled).
-    public List<GlossaryTerm> ActiveTerms(string? template) { lock (gate) return terms.Where(t => Active(t, template)).Select(t => t.Clone()).ToList(); }
+    public List<GlossaryTerm> ActiveTerms(string? template, string? project = null)
+    {
+        project = ValidProject(project);
+        lock (gate) return Effective(template, project);
+    }
 
     /// The active terms that occur in `text` (by their spelling), longest first.
     public List<GlossaryTerm> In(string text) => In(text, CurrentTemplate());
 
-    public List<GlossaryTerm> In(string text, string? template)
-    {
-        lock (gate)
-            return terms.Where(t => Active(t, template) && t.Text.Length > 0 && text.Contains(t.Text, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(t => t.Text.Length).Select(t => t.Clone()).ToList();
-    }
+    public List<GlossaryTerm> In(string text, string? template, string? project = null) =>
+        ActiveTerms(template, project).Where(t => t.Text.Length > 0 && text.Contains(t.Text, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(t => t.Text.Length).ToList();
 
     /// For the AI translator, one hint per term in the text: its fixed translation ("网关 → gateway");
     /// else the meaning from another language's translation; else that it is a name to render the
     /// same way every time. Never "keep this spelling": the model then left 伊丽静 in Chinese in an
     /// English subtitle, and 压测 in Chinese in a Japanese one (2026-11-14, deepseek-chat).
-    public List<string> Hints(string text, string target) =>
-        In(text).Select(t => t.TranslationFor(target) is { } tr ? $"{t.Text} → {tr}"
+    public List<string> Hints(string text, string target, GlossaryContext? context = null) =>
+        In(text, context is { } c ? c.Template : CurrentTemplate(), context?.Project).Select(t => t.TranslationFor(target) is { } tr ? $"{t.Text} → {tr}"
             : t.Translations.Values.FirstOrDefault() is { } meaning ? $"{t.Text} (means \"{meaning}\": translate it with that meaning)"
             : t.Text.Any(Pinyin.IsHan) && !(target.StartsWith("zh") || target.StartsWith("ja"))
                 ? $"{t.Text} (a name or term: never leave Chinese characters in the translation — spell a name in pinyin, translate a term; the same way every time)"
@@ -285,9 +326,9 @@ public sealed class Glossary
 
     /// For a translator that takes no instructions (Google): each term with a fixed translation for
     /// the target is put in already translated, so it comes back as written.
-    public string Pretranslate(string text, string target)
+    public string Pretranslate(string text, string target, GlossaryContext? context = null)
     {
-        foreach (var t in In(text))
+        foreach (var t in In(text, context is { } c ? c.Template : CurrentTemplate(), context?.Project))
             if (t.TranslationFor(target) is { } tr) text = Replace(text, t.Text, tr);
         return text;
     }
@@ -295,12 +336,11 @@ public sealed class Glossary
     /// For the notes: every active term the transcript mentions — spelled right, or still the way
     /// it was misheard (a meeting recorded before the term was added, a sound-alike), then with how
     /// the transcript writes it, so the notes use the right spelling.
-    public List<string> ForNotes(string transcript, string? template)
+    public List<string> ForNotes(string transcript, string? template, string? project = null)
     {
-        var heard = FixerFor(template).Fix(transcript).Fixes.GroupBy(f => f.To)
+        var active = ActiveTerms(template, project);
+        var heard = new TermFixer(active).Fix(transcript).Fixes.GroupBy(f => f.To)
             .ToDictionary(g => g.Key, g => g.Select(f => f.From).Distinct().ToList());
-        List<GlossaryTerm> active;
-        lock (gate) active = terms.Where(t => Active(t, template)).Select(t => t.Clone()).ToList();
         return active.Where(t => transcript.Contains(t.Text, StringComparison.OrdinalIgnoreCase) || heard.ContainsKey(t.Text))
             .OrderByDescending(t => heard.ContainsKey(t.Text)).ThenByDescending(t => t.Text.Length).Take(40)
             .Select(t =>
@@ -341,6 +381,7 @@ public sealed class Glossary
         int added = 0, updated = 0;
         lock (gate)
         {
+            var next = terms.Select(t => t.Clone()).ToList();
             foreach (var raw in text.Split('\n'))
             {
                 var line = raw.TrimEnd('\r').Trim();
@@ -353,10 +394,10 @@ public sealed class Glossary
                 var tr = cols.Length > 2 ? GlossaryTerm.ParseTranslations(cols[2]) : [];
                 var note = cols.Length > 3 ? cols[3].Trim() : "";
                 var group = cols.Length > 4 ? cols[4].Trim() : "";
-                var known = terms.FirstOrDefault(t => t.Text == spelling);
+                var known = next.FirstOrDefault(t => t.Text == spelling);
                 if (known == null)
                 {
-                    terms.Add(new GlossaryTerm { Text = spelling, Misheard = misheard.Where(m => m != spelling).ToList(), Translations = tr, Note = note, Group = group });
+                    next.Add(new GlossaryTerm { Text = spelling, Misheard = misheard.Where(m => m != spelling).ToList(), Translations = tr, Note = note, Group = group });
                     added++;
                     continue;
                 }
@@ -367,7 +408,8 @@ public sealed class Glossary
                 if (known.Group.Length == 0) known.Group = group;
                 if (JsonSerializer.Serialize(known, Json.Options) != before) updated++;
             }
-            if (added + updated > 0) Commit();
+            if (added + updated > 0 && !PersistList(null, next))
+                throw new IOException("The glossary could not be saved.");
         }
         if (added + updated > 0) Changed?.Invoke();
         return (added, updated);

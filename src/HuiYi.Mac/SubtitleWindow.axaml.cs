@@ -253,5 +253,6 @@ public partial class SubtitleWindow : FloatingWindow
 
     private static string Tail(string s, int max) => s.Length <= max ? s : s[^max..];
 
-    private async void Stop_Click(object? sender, RoutedEventArgs e) => await App.Instance.ToggleListening();
+    private void Stop_Click(object? sender, RoutedEventArgs e) =>
+        App.Instance.RequestEndMeeting(Model.ListeningRun, sender as Control);
 }

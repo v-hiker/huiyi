@@ -40,6 +40,7 @@ public sealed class HuiYiApplication : Application
         AndroidPaths.Init(this);
         AIKey.Backend = new AndroidKeyStore();
         CurrentModel = new AndroidAppModel();
+        UI.AppColors.ApplyAppTheme(CurrentModel.Settings.Theme);
         CurrentModel.IsBackgroundServiceBusy = () => MeetingForegroundService.IsBusy;
         CurrentModel.OnStartMeetingRequested = ctx =>
         {

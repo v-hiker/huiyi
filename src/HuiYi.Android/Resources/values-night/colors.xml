@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- HuiYi Night palette matching desktop App.xaml and Theme.cs -->
+  <color name="huiyi_ground">#131622</color>
+  <color name="huiyi_surface">#1B1E2B</color>
+  <color name="huiyi_surface_raised">#24293B</color>
+  <color name="huiyi_ink">#E8EAF2</color>
+  <color name="huiyi_muted">#9AA0B4</color>
+  <color name="huiyi_faint">#6E758C</color>
+  <color name="huiyi_line">#2B3044</color>
+  <color name="huiyi_line_strong">#3A4058</color>
+  <color name="huiyi_primary">#7D88FF</color>
+  <color name="huiyi_primary_soft">#262C47</color>
+  <color name="huiyi_primary_border">#3E4878</color>
+  <color name="huiyi_on_primary">#FFFFFF</color>
+  <color name="huiyi_on_air">#28C28B</color>
+  <color name="huiyi_on_air_soft">#16322A</color>
+  <color name="huiyi_on_air_ink">#5CE0AF</color>
+  <color name="huiyi_warn">#F5A623</color>
+  <color name="huiyi_warn_soft">#352815</color>
+  <color name="huiyi_warn_border">#6D4E1D</color>
+  <color name="huiyi_warn_ink">#F7C676</color>
+  <color name="huiyi_danger">#FF6B78</color>
+  <color name="huiyi_danger_soft">#3B1E24</color>
+  <color name="huiyi_danger_border">#7A323E</color>
+  <color name="huiyi_hero_start">#1F2437</color>
+  <color name="huiyi_hero_center">#1B2032</color>
+  <color name="huiyi_hero_end">#232A45</color>
+  <color name="huiyi_hero_stroke">#343C5C</color>
+  <color name="huiyi_mic_halo">#2B3358</color>
+  <color name="huiyi_f2f_top_start">#162C26</color>
+  <color name="huiyi_f2f_bottom_end">#1B2038</color>
+  <color name="huiyi_switch_track_off">#353B52</color>
+  <color name="huiyi_switch_track_disabled_on">#4A5294</color>
+  <color name="huiyi_switch_track_disabled_off">#262B3D</color>
+  <color name="huiyi_switch_thumb_disabled">#6E758C</color>
+  <color name="huiyi_night">#1B1E2B</color>
+  <color name="huiyi_night_raised">#252939</color>
+  <color name="huiyi_night_text">#E8EAF2</color>
+  <color name="huiyi_night_muted">#8E94A8</color>
+</resources>

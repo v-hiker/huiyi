@@ -15,6 +15,7 @@ public sealed class SyncEngineTests
         public int DeleteCount { get; private set; }
         public int InjectPreconditionFailuresOnManifestPut { get; set; }
         public Action? BeforeNextManifestPut { get; set; }
+        public Func<Task>? BeforeNextGlossaryGet { get; set; }
 
         public byte[]? RawFile(string path)
         {
@@ -32,16 +33,21 @@ public sealed class SyncEngineTests
         public Task EnsureDirectoryAsync(string relativeDir, CancellationToken ct = default) =>
             Task.CompletedTask;
 
-        public Task<SyncBlobResult> GetAsync(string relativePath, string? ifNoneMatch = null, CancellationToken ct = default)
+        public async Task<SyncBlobResult> GetAsync(string relativePath, string? ifNoneMatch = null, CancellationToken ct = default)
         {
+            if (relativePath == "meta/glossary.dat" && BeforeNextGlossaryGet is { } hook)
+            {
+                BeforeNextGlossaryGet = null;
+                await hook().WaitAsync(ct);
+            }
             lock (gate)
             {
                 GetCount++;
                 if (!files.TryGetValue(relativePath, out var entry))
-                    return Task.FromResult(new SyncBlobResult(SyncBlobStatus.NotFound));
+                    return new SyncBlobResult(SyncBlobStatus.NotFound);
                 if (!string.IsNullOrEmpty(ifNoneMatch) && string.Equals(ifNoneMatch, entry.ETag, StringComparison.Ordinal))
-                    return Task.FromResult(new SyncBlobResult(SyncBlobStatus.NotModified, ETag: entry.ETag));
-                return Task.FromResult(new SyncBlobResult(SyncBlobStatus.Ok, entry.Data.ToArray(), entry.ETag));
+                    return new SyncBlobResult(SyncBlobStatus.NotModified, ETag: entry.ETag);
+                return new SyncBlobResult(SyncBlobStatus.Ok, entry.Data.ToArray(), entry.ETag);
             }
         }
 
@@ -102,7 +108,7 @@ public sealed class SyncEngineTests
             Root = Path.Combine(Path.GetTempPath(), "huiyi-sync-test-" + Guid.NewGuid().ToString("N")[..10]);
             Directory.CreateDirectory(Root);
             Store = new SessionStore(Path.Combine(Root, "Sessions"));
-            Glossary = new Glossary(Path.Combine(Root, "glossary.json"));
+            Glossary = new Glossary(Path.Combine(Root, "glossary.json"), Store.HasGroup);
             Passphrase = passphrase;
             Settings = new SyncSettings
             {
@@ -161,6 +167,86 @@ public sealed class SyncEngineTests
         Assert.Equal(SyncValidationError.MissingPassphrase, cfg.Validate("pwd", "").Error);
 
         Assert.True(cfg.Validate("pwd", "my-secret").Ok);
+    }
+
+    [Fact]
+    public async Task MovingBackToGlobalSurvivesTheOriginalIdsDeletionAcrossSyncs()
+    {
+        var remote = new InMemorySyncTransport();
+        using var first = new DeviceFixture(remote);
+        using var second = new DeviceFixture(remote);
+        var project = first.Store.CreateGroup("Synthetic round trip");
+        var original = new GlossaryTerm { Text = "Round trip", Misheard = ["roundtrip"], Note = "Original note" };
+        Assert.Equal(GlossaryWriteResult.Saved, first.Glossary.SaveIn(null, original));
+        Assert.True((await first.Engine.SyncNowAsync()).Ok);
+        Assert.True((await second.Engine.SyncNowAsync()).Ok);
+        Assert.Equal(original.Id, Assert.Single(second.Glossary.Terms).Id);
+
+        Assert.Equal((GlossaryWriteResult.Saved, original.Id), first.Glossary.MoveTerm(original.Id, null, project.Id));
+        Assert.True((await first.Engine.SyncNowAsync()).Ok);
+        Assert.True((await second.Engine.SyncNowAsync()).Ok);
+        Assert.Empty(first.Glossary.Terms);
+        Assert.Empty(second.Glossary.Terms);
+        var projectTerm = Assert.Single(first.Glossary.TermsIn(project.Id));
+        Assert.Equal(original.Id, projectTerm.Id);
+
+        var (result, targetId) = first.Glossary.MoveTerm(projectTerm.Id, project.Id, null);
+        Assert.Equal(GlossaryWriteResult.Saved, result);
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.True((await first.Engine.SyncNowAsync()).Ok);
+            Assert.True((await second.Engine.SyncNowAsync()).Ok);
+        }
+        var restored = Assert.Single(first.Glossary.Terms);
+        Assert.NotEqual(original.Id, restored.Id);
+        Assert.Equal(targetId, restored.Id);
+        Assert.Equal((restored.Id, original.Text, original.Note),
+            Assert.Single(second.Glossary.Terms.Select(t => (t.Id, t.Text, t.Note))));
+        Assert.Equal(original.Misheard, Assert.Single(second.Glossary.Terms).Misheard);
+        Assert.Empty(first.Glossary.TermsIn(project.Id));
+        var payload = System.Text.Json.JsonSerializer.Deserialize<SyncGlossaryPayload>(
+            SyncCodec.Decode(remote.RawFile("meta/glossary.dat")!, null), Json.Options)!;
+        Assert.Contains(original.Id, payload.DeletedIds.Keys);
+        Assert.Equal(restored.Id, Assert.Single(payload.Terms).Id);
+    }
+
+    [Fact]
+    public async Task MoveToProjectDuringRemoteReadDoesNotRestoreOrUploadProjectTerms()
+    {
+        var remote = new InMemorySyncTransport();
+        using var first = new DeviceFixture(remote);
+        using var second = new DeviceFixture(remote);
+        var project = first.Store.CreateGroup("Synthetic project");
+        var term = new GlossaryTerm { Text = "Moving term" };
+        var projectTerm = new GlossaryTerm { Text = term.Text, Note = "Project-only note" };
+        Assert.Equal(GlossaryWriteResult.Saved, first.Glossary.SaveIn(null, term));
+        Assert.Equal(GlossaryWriteResult.Saved, first.Glossary.SaveIn(project.Id, projectTerm));
+        Assert.True((await first.Engine.SyncNowAsync()).Ok);
+        Assert.True((await second.Engine.SyncNowAsync()).Ok);
+        Assert.Equal(term.Id, Assert.Single(second.Glossary.Terms).Id);
+        second.Glossary.Save(new() { Text = "Remote addition" });
+        Assert.True((await second.Engine.SyncNowAsync()).Ok);
+
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        remote.BeforeNextGlossaryGet = () => { waiting.SetResult(); return resume.Task; };
+        var syncing = first.Engine.SyncNowAsync();
+        try
+        {
+            await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal((GlossaryWriteResult.Saved, projectTerm.Id), first.Glossary.MoveTerm(term.Id, null, project.Id, confirmedTarget: projectTerm));
+        }
+        finally { resume.TrySetResult(); }
+        Assert.True((await syncing).Ok);
+        Assert.True((await second.Engine.SyncNowAsync()).Ok);
+        Assert.True((await first.Engine.SyncNowAsync()).Ok);
+        Assert.All(new[] { first, second }, device => Assert.Equal("Remote addition", Assert.Single(device.Glossary.Terms).Text));
+        Assert.Equal(projectTerm.Id, Assert.Single(first.Glossary.TermsIn(project.Id)).Id);
+        Assert.Empty(second.Glossary.TermsIn(project.Id));
+        var payload = System.Text.Json.JsonSerializer.Deserialize<SyncGlossaryPayload>(
+            SyncCodec.Decode(remote.RawFile("meta/glossary.dat")!, null), Json.Options)!;
+        Assert.Contains(term.Id, payload.DeletedIds.Keys);
+        Assert.Equal("Remote addition", Assert.Single(payload.Terms).Text);
     }
 
     [Fact]
@@ -264,6 +350,133 @@ public sealed class SyncEngineTests
         var res = await dev.Engine.SyncNowAsync();
         Assert.True(res.Ok);
         Assert.Equal(0, remote.InjectPreconditionFailuresOnManifestPut);
+        Assert.Single(remote.Paths.Where(p => p.StartsWith("sessions/")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TodoUncheckAndTitleRename_PreservedInBothSyncOrders(bool uncheckSyncsFirst)
+    {
+        var remote = new InMemorySyncTransport();
+        using var a = new DeviceFixture(remote);
+        using var b = new DeviceFixture(remote);
+
+        var m = a.AddCompletedMeeting("初始标题", "请发言人1周五前提交方案");
+        a.Store.SetNotes(m.Id, new MeetingNotes
+        {
+            Summary = "初始纪要",
+            UpdatedAt = DateTime.UtcNow.AddMinutes(-10),
+            Todos = [new NoteItem { Text = "提交方案", Owner = "发言人1", Due = "周五" }],
+        });
+        a.Store.SetTodoDone(m.Id, "提交方案", "发言人1", "周五", true);
+        Assert.True((await a.Engine.SyncNowAsync()).Ok);
+        Assert.True((await b.Engine.SyncNowAsync()).Ok);
+
+        // Device A unchecks the todo; Device B renames the meeting without touching the todo.
+        Assert.True(a.Store.SetTodoDone(m.Id, "提交方案", "发言人1", "周五", false));
+        b.Store.Rename(m.Id, "更新后的正式标题");
+        b.Store.SaveNow(m.Id);
+
+        if (uncheckSyncsFirst)
+        {
+            Assert.True((await a.Engine.SyncNowAsync()).Ok);
+            Assert.True((await b.Engine.SyncNowAsync()).Ok);
+            Assert.True((await a.Engine.SyncNowAsync()).Ok);
+        }
+        else
+        {
+            Assert.True((await b.Engine.SyncNowAsync()).Ok);
+            Assert.True((await a.Engine.SyncNowAsync()).Ok);
+            Assert.True((await b.Engine.SyncNowAsync()).Ok);
+        }
+
+        foreach (var store in new[] { a.Store, b.Store })
+        {
+            var final = store.Get(m.Id)!;
+            Assert.Equal("更新后的正式标题", final.Title);
+            Assert.False(final.Notes!.Todos[0].Done == true);
+        }
+    }
+
+    [Fact]
+    public async Task TodoUncheck_SurvivesSpeakerMergeOnOtherDevice()
+    {
+        var remote = new InMemorySyncTransport();
+        using var a = new DeviceFixture(remote);
+        using var b = new DeviceFixture(remote);
+
+        var m = a.AddCompletedMeeting("合并发言人测试", "这是发言人一的第一句完整发言内容");
+        a.Store.Mutate(m.Id, s =>
+        {
+            s.Lines[0].Voice = 1;
+            s.Lines.Add(new TranscriptLine { Id = "l1b", Speaker = "them", Voice = 1, Src = "这是发言人一的第二句完整发言内容", T = 2 });
+            s.Lines.Add(new TranscriptLine { Id = "l2a", Speaker = "them", Voice = 2, Src = "这是发言人二的第一句完整发言内容", T = 3 });
+            s.Lines.Add(new TranscriptLine { Id = "l2b", Speaker = "them", Voice = 2, Src = "这是发言人二的第二句完整发言内容", T = 4 });
+            s.Lines.Add(new TranscriptLine { Id = "l3a", Speaker = "them", Voice = 3, Src = "这是发言人三的第一句完整发言内容", T = 5 });
+            s.Lines.Add(new TranscriptLine { Id = "l3b", Speaker = "them", Voice = 3, Src = "这是发言人三的第二句完整发言内容", T = 6 });
+        });
+        a.Store.SetNotes(m.Id, new MeetingNotes
+        {
+            Summary = "纪要",
+            UpdatedAt = DateTime.UtcNow.AddMinutes(-10),
+            Todos = [new NoteItem { Text = "发言人3跟进合同", Owner = "发言人3" }],
+        });
+        a.Store.SetTodoDone(m.Id, "发言人3跟进合同", "发言人3", null, true);
+        Assert.True((await a.Engine.SyncNowAsync()).Ok);
+        Assert.True((await b.Engine.SyncNowAsync()).Ok);
+
+        // Device A unchecks the todo; Device B merges voice 2 into voice 1 (renumbering 发言人3 -> 发言人2 in notes).
+        Assert.True(a.Store.SetTodoDone(m.Id, "发言人3跟进合同", "发言人3", null, false));
+        b.Store.Mutate(m.Id, s => SpeakerLabels.MergeVoice(s, from: 2, into: 1));
+        b.Store.SaveNow(m.Id);
+        Assert.Equal("发言人2", b.Store.Get(m.Id)!.Notes!.Todos[0].Owner);
+
+        Assert.True((await b.Engine.SyncNowAsync()).Ok);
+        Assert.True((await a.Engine.SyncNowAsync()).Ok);
+        Assert.True((await b.Engine.SyncNowAsync()).Ok);
+
+        Assert.False(a.Store.Get(m.Id)!.Notes!.Todos[0].Done == true);
+        Assert.False(b.Store.Get(m.Id)!.Notes!.Todos[0].Done == true);
+    }
+
+    [Fact]
+    public async Task RegeneratedNotes_DoNotInheritStaleTodoCheckmarks()
+    {
+        var remote = new InMemorySyncTransport();
+        using var a = new DeviceFixture(remote);
+        using var b = new DeviceFixture(remote);
+
+        var m = a.AddCompletedMeeting("重生成纪要测试", "原句");
+        a.Store.SetNotes(m.Id, new MeetingNotes
+        {
+            Summary = "旧纪要",
+            UpdatedAt = DateTime.UtcNow.AddMinutes(-20),
+            Todos = [new NoteItem { Text = "发送会议纪要", Owner = "张三" }],
+        });
+        a.Store.SetTodoDone(m.Id, "发送会议纪要", "张三", null, true);
+        Assert.True((await a.Engine.SyncNowAsync()).Ok);
+        Assert.True((await b.Engine.SyncNowAsync()).Ok);
+
+        // Device A regenerates notes (newer UpdatedAt, fresh todo IDs, unchecked); Device B renames title.
+        a.Store.SetNotes(m.Id, new MeetingNotes
+        {
+            Summary = "全新纪要",
+            UpdatedAt = DateTime.UtcNow.AddSeconds(5),
+            Todos = [new NoteItem { Text = "发送会议纪要", Owner = "张三" }],
+        });
+        a.Store.SaveNow(m.Id);
+        b.Store.Rename(m.Id, "新标题");
+        b.Store.SaveNow(m.Id);
+
+        Assert.True((await b.Engine.SyncNowAsync()).Ok);
+        Assert.True((await a.Engine.SyncNowAsync()).Ok);
+        Assert.True((await b.Engine.SyncNowAsync()).Ok);
+
+        var final = a.Store.Get(m.Id)!;
+        Assert.Equal("新标题", final.Title);
+        Assert.Equal("全新纪要", final.Notes!.Summary);
+        Assert.False(final.Notes.Todos[0].Done == true);
     }
 
     [Fact]

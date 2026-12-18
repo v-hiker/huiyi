@@ -235,6 +235,8 @@ public sealed class SpeakEngine
         }
     }
 
+    public Func<GlossaryContext>? GlossaryContextFor { get; set; }
+
     private async Task TranslateAndSpeak(string text, string srcLang)
     {
         try
@@ -248,7 +250,7 @@ public sealed class SpeakEngine
             }
             else
             {
-                var t = await translator.Translate(text, srcLang, target, TranslationService.Kind.Speak);
+                var t = await translator.Translate(text, srcLang, target, TranslationService.Kind.Speak, context: GlossaryContextFor?.Invoke());
                 if (t == null || !TranslationService.LooksTranslated(text, t, target))
                 {
                     Problem?.Invoke(L.T("翻译没成功，这句没有说出去"));

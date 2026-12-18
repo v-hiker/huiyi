@@ -111,25 +111,21 @@ public sealed class VoiceLibraryWindow : Window
 /// Pieces the records' secondary windows share (追问, 待办中心, 声纹库): soft badges, white bars, cards.
 public static class Badges
 {
-    public static readonly IBrush Subtle = Palette.Solid(0xE6, 0xE9, 0xF2);
+    public static IBrush Subtle => Palette.Line;
 
     public static Border Soft(string glyph, double size, double glyphSize, double radius = 10) => new()
     {
         Width = size, Height = size, CornerRadius = new CornerRadius(radius), VerticalAlignment = VerticalAlignment.Center,
-        Background = new LinearGradientBrush
-        {
-            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
-            GradientStops = { new GradientStop(Color.FromRgb(0xEC, 0xEE, 0xFC), 0), new GradientStop(Color.FromRgb(0xDF, 0xE4, 0xFF), 1) },
-        },
+        Background = Palette.PrimarySoft,
         Child = new TextBlock { Text = glyph, FontSize = glyphSize, Foreground = Palette.Primary, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
     };
 
-    /// A white bar across the top (or bottom) of a window.
+    /// A bar across the top (or bottom) of a window.
     public static Border Bar(Control child, bool top)
     {
         var bar = new Border
         {
-            Background = Brushes.White, BorderBrush = Subtle, BorderThickness = top ? new Thickness(0, 0, 0, 1) : new Thickness(0, 1, 0, 0),
+            Background = Palette.Surface, BorderBrush = Subtle, BorderThickness = top ? new Thickness(0, 0, 0, 1) : new Thickness(0, 1, 0, 0),
             Padding = top ? new Thickness(20, 15, 20, 14) : new Thickness(20, 11), Child = child,
         };
         DockPanel.SetDock(bar, top ? Dock.Top : Dock.Bottom);
@@ -138,13 +134,13 @@ public static class Badges
 
     public static Border Card(Control child, IBrush? background = null) => new()
     {
-        Background = background ?? Brushes.White, BorderBrush = Subtle, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
+        Background = background ?? Palette.Surface, BorderBrush = Subtle, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
         Padding = new Thickness(14, 10, 12, 10), Margin = new Thickness(0, 0, 0, 8), Child = child,
     };
 
     public static Border EmptyCard(string title, string text) => new()
     {
-        Background = Brushes.White, BorderBrush = Subtle, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14),
+        Background = Palette.Surface, BorderBrush = Subtle, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14),
         Padding = new Thickness(22, 30), Margin = new Thickness(0, 8, 0, 0),
         Child = new StackPanel
         {

@@ -11,9 +11,9 @@ namespace HuiYi.Mac;
 /// a box to add more, and 恢复默认 (the Windows app builds this inside its settings window).
 public sealed class KeywordsWindow : CardWindow<List<string>>
 {
-    private static readonly IBrush ChipBack = Palette.Solid(0xEC, 0xEE, 0xFC);
-    private static readonly IBrush ChipLine = Palette.Solid(0xD5, 0xDA, 0xFA);
-    private static readonly IBrush ChipInk = Palette.Solid(0x36, 0x40, 0xA8);
+    private static readonly IBrush ChipBack = Palette.PrimarySoft;
+    private static readonly IBrush ChipLine = Palette.LineStrong;
+    private static readonly IBrush ChipInk = Palette.Primary;
 
     /// The words to keep, or null when cancelled.
     public static Task<List<string>?> Ask(Window owner, List<string> current) => new KeywordsWindow(current).Ask(owner);

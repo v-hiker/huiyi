@@ -161,32 +161,47 @@ public sealed class FileSource(string path, bool realTime = true) : IFiniteAudio
     public event Action<string>? Failed;
     public event Action? Finished;
     private CancellationTokenSource? cts;
+    internal Func<WaveStream>? OpenReader { get; init; }
+    internal bool DetectDecoderFailure { get; init; }
+    internal bool DecoderFailed { get; private set; }
+    internal bool AudioSubmitted { get; private set; }
+    internal Task Completion { get; private set; } = Task.CompletedTask;
 
     public void Start()
     {
         cts = new CancellationTokenSource();
         var token = cts.Token;
-        Task.Run(async () =>
+        Completion = Task.Run(async () =>
         {
             try
             {
-                using var reader = new MediaFoundationReader(path);
+                using var reader = Decode(() => OpenReader?.Invoke() ?? new MediaFoundationReader(path));
                 var format = reader.WaveFormat;
                 var resampler = new Resampler(format.SampleRate);
                 var chunk = new byte[format.AverageBytesPerSecond / 10 / format.BlockAlign * format.BlockAlign];
                 int n;
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 double fed = 0;
-                while (!token.IsCancellationRequested && (n = reader.Read(chunk, 0, chunk.Length)) > 0)
+                while (!token.IsCancellationRequested && (n = Decode(() => reader.Read(chunk, 0, chunk.Length))) > 0)
                 {
-                    var mono = format.ToMonoFloat(chunk, n);
-                    Samples?.Invoke(resampler.Process(mono));
+                    var mono = Decode(() => format.ToMonoFloat(chunk, n));
+                    var output = resampler.Process(mono);
+                    if (output.Length > 0 && Samples is { } submit)
+                    {
+                        AudioSubmitted = true;
+                        submit(output);
+                    }
                     fed += (double)mono.Length / format.SampleRate;
                     if (realTime)
                     {
                         var ahead = fed - clock.Elapsed.TotalSeconds;
                         if (ahead > 0) await Task.Delay(TimeSpan.FromSeconds(ahead), token);
                     }
+                }
+                if (!AudioSubmitted && DetectDecoderFailure && !token.IsCancellationRequested)
+                {
+                    DecoderFailed = true;
+                    throw new InvalidDataException(L.T("文件没有可识别的音轨"));
                 }
                 // A little silence so the last sentence ends.
                 for (var i = 0; i < 20 && !token.IsCancellationRequested; i++)
@@ -201,7 +216,17 @@ public sealed class FileSource(string path, bool realTime = true) : IFiniteAudio
             {
                 Failed?.Invoke(e.Message);
             }
-        }, token);
+        });
+    }
+
+    private T Decode<T>(Func<T> action)
+    {
+        try { return action(); }
+        catch (Exception error) when (DetectDecoderFailure && HuiYi.Speech.WindowsMediaImport.IsDecoderError(error))
+        {
+            DecoderFailed = true;
+            throw;
+        }
     }
 
     public void Stop() => cts?.Cancel();

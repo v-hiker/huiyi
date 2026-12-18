@@ -58,9 +58,9 @@ public sealed class MergeSessionsWindow : CardWindow<MergeSessionsResult>
         body.Children.Add(generate);
         body.Children.Add(new Border
         {
-            Background = Palette.Solid(0xFF, 0xF5, 0xF0), BorderBrush = Palette.Solid(0xF5, 0xC6, 0xB3), BorderThickness = new Thickness(1),
+            Background = Palette.WarnSoft, BorderBrush = Palette.WarnBorder, BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8),
-            Child = UiText.Bind(new TextBlock { FontSize = 12, Foreground = Palette.Solid(0xB5, 0x47, 0x08), TextWrapping = TextWrapping.Wrap },
+            Child = UiText.Bind(new TextBlock { FontSize = 12, Foreground = Palette.Warn, TextWrapping = TextWrapping.Wrap },
                 (TextBlock.TextProperty, () => L.T("提示：合并后原有多条片段将被删除且不可撤销；原局部纪要会清空，合并完成后可重新生成完整纪要。"))),
         });
         var ok = Btn(() => L.T("确认合并"), "primary", () =>

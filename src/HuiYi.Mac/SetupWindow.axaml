@@ -3,7 +3,7 @@
         xmlns:local="clr-namespace:HuiYi.Mac"
         x:Class="HuiYi.Mac.SetupWindow"
         Title="{local:Loc 开始使用}" Width="740" Height="600" CanResize="False" WindowStartupLocation="CenterScreen"
-        Background="White" Foreground="#1E2235">
+        Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}">
     <!-- The Windows app's SetupWindow.xaml, with a step for the Mac's permissions. -->
     <Grid ColumnDefinitions="220,*">
         <!-- Left: brand and the steps -->
@@ -36,13 +36,13 @@
                         <TextBlock x:Name="SetupLocalHint" Classes="helper" FontSize="11.5" Margin="0,2,0,0"
                                    Text="{local:Loc '推荐：日常中/英/日/韩/粤会议请优先用 SenseVoice（标点全、速度最快）；遇到俄语、德语、法语等小语种时再切到 Whisper。'}"/>
                         <StackPanel x:Name="SetupLocalDownloadPanel">
-                            <ProgressBar x:Name="ModelProgress" Height="8" Margin="0,12,0,0" Maximum="1" Foreground="#4F5BD5" Background="#ECEEFC"/>
+                            <ProgressBar x:Name="ModelProgress" Height="8" Margin="0,12,0,0" Maximum="1" Foreground="{DynamicResource Primary}" Background="{DynamicResource PrimarySoft}"/>
                             <DockPanel Margin="0,10,0,0">
                                 <Button x:Name="ModelBtn" DockPanel.Dock="Right" Classes="primary" Content="{local:Loc 下载}" Click="Model_Click"/>
-                                <TextBlock x:Name="ModelText" VerticalAlignment="Center" FontSize="13" Foreground="#646B80" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="ModelText" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
                             </DockPanel>
                         </StackPanel>
-                        <Border x:Name="SetupRemotePanel" IsVisible="False" Background="#F5F6FA" BorderBrush="#E2E5EF" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,8,0,0">
+                        <Border x:Name="SetupRemotePanel" IsVisible="False" Background="{DynamicResource Ground}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,8,0,0">
                             <StackPanel Spacing="8">
                                 <TextBlock Classes="helper" Margin="0"
                                            Text="{local:Loc '启用远程识别后，本机仅运行轻量语音检测（几乎不占 CPU），语音片段将发往所选服务商完成转写；请注意隐私与接口费用。'}"/>
@@ -76,7 +76,7 @@
                                     <Button x:Name="SetupRemoteTestBtn" Content="{local:Loc 测试连接}" Click="SetupRemoteTest_Click"/>
                                     <Button x:Name="SetupRemoteSaveBtn" Classes="primary" Content="{local:Loc 保存并启用}" Click="SetupRemoteSave_Click"/>
                                 </StackPanel>
-                                <TextBlock x:Name="SetupRemoteStatus" FontSize="12" Foreground="#646B80" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="SetupRemoteStatus" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -87,7 +87,7 @@
                     <TextBlock Text="{local:Loc 允许会译听到会议}" FontSize="22" FontWeight="SemiBold"/>
                     <TextBlock Classes="helper" FontSize="13" Margin="0,8,0,0"
                                Text="{local:Loc 'macOS 会分别询问这两项。会译只在你开始会议后收听，声音在本机识别，不会上传录音。'}"/>
-                    <Border Classes="panel" Background="#F5F6FA" BorderThickness="0" Margin="0,22,0,0">
+                    <Border Classes="panel" Background="{DynamicResource Ground}" BorderThickness="0" Margin="0,22,0,0">
                         <StackPanel Spacing="16">
                             <DockPanel>
                                 <Button x:Name="SystemAudioBtn" DockPanel.Dock="Right" Classes="primary" Click="SystemAudio_Click"/>
@@ -96,7 +96,7 @@
                                     <TextBlock x:Name="SystemAudioText" Classes="helper" FontSize="12"/>
                                 </StackPanel>
                             </DockPanel>
-                            <Rectangle Height="1" Fill="#E3E6EE"/>
+                            <Rectangle Height="1" Fill="{DynamicResource Line}"/>
                             <DockPanel>
                                 <Button x:Name="MicPermBtn" DockPanel.Dock="Right" Classes="primary" Click="MicPerm_Click"/>
                                 <StackPanel>
@@ -147,7 +147,7 @@
                     <TextBlock Text="{local:Loc 让对方听懂你说的话}" FontSize="22" FontWeight="SemiBold"/>
                     <TextBlock Classes="helper" FontSize="13" Margin="0,8,0,0"
                                Text="{local:Loc '按住右 Option 说话，松开后自动译成对方的语言，通过虚拟麦克风播报进会议。打开后会译会把系统麦克风切到虚拟麦克风，会议软件的麦克风用「默认」即可。'}"/>
-                    <Border Classes="panel" Background="#F5F6FA" BorderThickness="0" Margin="0,22,0,0">
+                    <Border Classes="panel" Background="{DynamicResource Ground}" BorderThickness="0" Margin="0,22,0,0">
                         <StackPanel>
                             <TextBlock x:Name="VirtualMicText" FontSize="13" TextWrapping="Wrap"/>
                             <TextBlock x:Name="VirtualMicHelp" Classes="helper" Margin="0,4,0,0"/>

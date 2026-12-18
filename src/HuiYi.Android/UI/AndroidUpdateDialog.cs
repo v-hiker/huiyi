@@ -18,16 +18,16 @@ namespace HuiYi.App.UI;
 /// and a balanced full-width primary button + horizontal secondary actions.
 public static class AndroidUpdateDialog
 {
-    private static readonly int ColorSurface = Color.Rgb(0xFF, 0xFF, 0xFF);
-    private static readonly int ColorInk = Color.Rgb(0x1E, 0x22, 0x35);
-    private static readonly int ColorBody = Color.Rgb(0x4A, 0x51, 0x68);
-    private static readonly int ColorMuted = Color.Rgb(0x64, 0x6B, 0x80);
-    private static readonly int ColorGround = Color.Rgb(0xF5, 0xF6, 0xFA);
-    private static readonly int ColorLine = Color.Rgb(0xE3, 0xE6, 0xEE);
-    private static readonly int ColorPrimary = Color.Rgb(0x4F, 0x5B, 0xD5);
-    private static readonly int ColorPrimaryDisabled = Color.Rgb(0x9A, 0xA1, 0xE8);
-    private static readonly int ColorPrimarySoft = Color.Rgb(0xEC, 0xEE, 0xFC);
-    private static readonly int ColorWarn = Color.Rgb(0xD9, 0x82, 0x2B);
+    private static int ColorSurface => AppColors.Surface();
+    private static int ColorInk => AppColors.Ink();
+    private static int ColorBody => AppColors.IsNight() ? Color.Rgb(0xC8, 0xCD, 0xDE) : Color.Rgb(0x4A, 0x51, 0x68);
+    private static int ColorMuted => AppColors.Muted();
+    private static int ColorGround => AppColors.Ground();
+    private static int ColorLine => AppColors.Line();
+    private static int ColorPrimary => AppColors.Primary();
+    private static int ColorPrimaryDisabled => AppColors.IsNight() ? Color.Rgb(0x4A, 0x52, 0x94) : Color.Rgb(0x9A, 0xA1, 0xE8);
+    private static int ColorPrimarySoft => AppColors.PrimarySoft();
+    private static int ColorWarn => AppColors.Warn();
 
     public static AndroidX.AppCompat.App.AlertDialog Show(
         Activity activity,

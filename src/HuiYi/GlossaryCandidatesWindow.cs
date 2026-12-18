@@ -22,12 +22,12 @@ public sealed class GlossaryCandidatesWindow : Window
         this.model = model;
         UiText.Set(this, "Title", () => L.T("从会议里找词"));
         Width = 560; Height = 640; MinWidth = 420; MinHeight = 360;
-        Background = new SolidColorBrush(Color.FromRgb(0xF5, 0xF6, 0xFA));
+        Background = Theme.Ground;
         FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI");
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        var ink = new SolidColorBrush(Color.FromRgb(0x1E, 0x22, 0x35));
-        var muted = new SolidColorBrush(Color.FromRgb(0x64, 0x6B, 0x80));
+        var ink = Theme.Ink;
+        var muted = Theme.Grey;
         var root = new DockPanel { Margin = new Thickness(20, 18, 20, 16) };
 
         var head = new StackPanel();
@@ -78,7 +78,7 @@ public sealed class GlossaryCandidatesWindow : Window
             text.Children.Add(new TextBlock
             {
                 Text = string.Join(" · ", detail), FontSize = 12, TextWrapping = TextWrapping.Wrap,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x64, 0x6B, 0x80)), Margin = new Thickness(0, 2, 0, 0),
+                Foreground = Theme.Grey, Margin = new Thickness(0, 2, 0, 0),
             });
             // A spelling the transcript got wrong is the clearest win, so it starts ticked.
             var box = new CheckBox { IsChecked = c.Heard.Count > 0, Content = text, Margin = new Thickness(0, 0, 0, 12), VerticalContentAlignment = VerticalAlignment.Top };

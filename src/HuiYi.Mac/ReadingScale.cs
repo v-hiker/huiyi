@@ -2,21 +2,46 @@ using Avalonia.Media;
 
 namespace HuiYi.Mac;
 
-/// The size of the reading text (transcript lines and notes), shared by the live panel and the
-/// records window, as on Windows. Their reading areas sit in a LayoutTransformControl with this one
-/// transform, so a change reaches every open window at once.
+/// Independent reading transforms (Records vs LivePanel) and overall desktop UI scale (80%–200%).
 public static class ReadingScale
 {
-    public static ScaleTransform Transform { get; } = new(1, 1);
+    public static ScaleTransform RecordsTransform { get; } = new(1, 1);
+    public static ScaleTransform LivePanelTransform { get; } = new(1, 1);
+    public static ScaleTransform UiTransform { get; } = new(1, 1);
+
+    /// Legacy alias for RecordsTransform.
+    public static ScaleTransform Transform => RecordsTransform;
 
     public static double Factor
     {
-        get => Transform.ScaleX;
+        get => RecordsTransform.ScaleX;
         set
         {
             value = AppSettings.ClampReadingScale(value);
-            if (value == Transform.ScaleX) return;
-            Transform.ScaleX = Transform.ScaleY = value;
+            if (Math.Abs(value - RecordsTransform.ScaleX) < 0.0001) return;
+            RecordsTransform.ScaleX = RecordsTransform.ScaleY = value;
+        }
+    }
+
+    public static double LivePanelFactor
+    {
+        get => LivePanelTransform.ScaleX;
+        set
+        {
+            value = AppSettings.ClampReadingScale(value);
+            if (Math.Abs(value - LivePanelTransform.ScaleX) < 0.0001) return;
+            LivePanelTransform.ScaleX = LivePanelTransform.ScaleY = value;
+        }
+    }
+
+    public static double UiFactor
+    {
+        get => UiTransform.ScaleX;
+        set
+        {
+            value = AppSettings.ClampUiScale(value);
+            if (Math.Abs(value - UiTransform.ScaleX) < 0.0001) return;
+            UiTransform.ScaleX = UiTransform.ScaleY = value;
         }
     }
 }

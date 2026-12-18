@@ -50,8 +50,8 @@ public sealed class LineEditWindow : Window
         FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI");
         UiText.Set(this, "Title", () => L.T("编辑逐字稿"));
 
-        var ink = new SolidColorBrush(Color.FromRgb(0x1E, 0x22, 0x35));
-        var muted = new SolidColorBrush(Color.FromRgb(0x64, 0x6B, 0x80));
+        var ink = Theme.Ink;
+        var muted = Theme.Grey;
         var dangerInk = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D));
 
         var body = new StackPanel { Width = 468 };
@@ -162,11 +162,11 @@ public sealed class LineEditWindow : Window
 
         Content = new Border
         {
-            Background = Brushes.White,
+            Background = Theme.Surface,
             CornerRadius = new CornerRadius(12),
             Padding = new Thickness(22, 20, 22, 18),
             Margin = new Thickness(16),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xE3, 0xE6, 0xEE)),
+            BorderBrush = Theme.Line,
             BorderThickness = new Thickness(1),
             Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Opacity = 0.18, Color = Color.FromRgb(0x1B, 0x14, 0x60) },
             Child = body,

@@ -37,15 +37,15 @@ namespace HuiYi.App.UI;
 [Register("io.github.lingyichen.huiyi.UI.CloudSyncActivity")]
 public sealed class CloudSyncActivity : AppCompatActivity
 {
-    private static readonly int ColorInk = Color.Rgb(0x1E, 0x22, 0x35);
-    private static readonly int ColorMuted = Color.Rgb(0x64, 0x6B, 0x80);
-    private static readonly int ColorLine = Color.Rgb(0xE3, 0xE6, 0xEE);
-    private static readonly int ColorGround = Color.Rgb(0xF5, 0xF6, 0xFA);
-    private static readonly int ColorPrimary = Color.Rgb(0x4F, 0x5B, 0xD5);
-    private static readonly int ColorPrimarySoft = Color.Rgb(0xEC, 0xEE, 0xFC);
-    private static readonly int ColorOnAir = Color.Rgb(0x22, 0xB0, 0x7D);
-    private static readonly int ColorWarn = Color.Rgb(0xD9, 0x82, 0x2B);
-    private static readonly int ColorDanger = Color.Rgb(0xD5, 0x48, 0x4D);
+    private static int ColorInk => AppColors.Ink();
+    private static int ColorMuted => AppColors.Muted();
+    private static int ColorLine => AppColors.Line();
+    private static int ColorGround => AppColors.Ground();
+    private static int ColorPrimary => AppColors.Primary();
+    private static int ColorPrimarySoft => AppColors.PrimarySoft();
+    private static int ColorOnAir => AppColors.OnAir();
+    private static int ColorWarn => AppColors.Warn();
+    private static int ColorDanger => AppColors.Danger();
 
     private AndroidAppModel Model => HuiYiApplication.CurrentModel;
 
@@ -129,7 +129,7 @@ public sealed class CloudSyncActivity : AppCompatActivity
             LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent),
         };
         topBar.SetGravity(GravityFlags.CenterVertical);
-        topBar.SetBackgroundColor(Color.White);
+        topBar.SetBackgroundColor(new Color(AppColors.Surface(this)));
         topBar.SetPadding(Dp(8), Dp(10), Dp(16), Dp(10));
 
         var backBtn = new ImageButton(this)
@@ -387,7 +387,7 @@ public sealed class CloudSyncActivity : AppCompatActivity
             StrokeWidth = (int)Math.Max(1, dp),
             StrokeColor = ColorLine,
         };
-        card.SetCardBackgroundColor(Color.White);
+        card.SetCardBackgroundColor(AppColors.Surface(this));
         var box = new LinearLayout(this)
         {
             Orientation = Orientation.Vertical,

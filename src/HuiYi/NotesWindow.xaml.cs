@@ -228,7 +228,7 @@ public partial class NotesWindow : Window
     private async void Start_Click(object sender, RoutedEventArgs e)
     {
         if (model.IsListening) return;
-        await ((App)Application.Current).ToggleListening();
+        await ((App)Application.Current).StartListening();
     }
 
     public void ShowNoFocus()
@@ -332,6 +332,13 @@ public partial class NotesWindow : Window
             var why = pending.Reason is MeetingEndWatch.Reason.AppLeft a ? L.F("看起来 {0} 的会议已经结束", a.Name) : L.T("已经有一阵没人说话了");
             UiText.Set(EndText, "Text", () => L.F("{0}，{1} 秒后自动结束本场记录。", why, left));
         }
+    }
+
+    internal Rect EndContinueBounds(System.Windows.Media.Matrix toDip)
+    {
+        if (!KeepGoingBtn.IsVisible) return Rect.Empty;
+        return new Rect(toDip.Transform(KeepGoingBtn.PointToScreen(new Point(0, 0))),
+            toDip.Transform(KeepGoingBtn.PointToScreen(new Point(KeepGoingBtn.ActualWidth, KeepGoingBtn.ActualHeight))));
     }
 
     public void ShowEndPending(MeetingEndWatch.Pending? p)
@@ -550,10 +557,8 @@ public partial class NotesWindow : Window
         NotesScroll.Visibility = notes ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private async void Stop_Click(object sender, RoutedEventArgs e)
-    {
-        if (model.IsListening) await ((App)Application.Current).ToggleListening();
-    }
+    private void Stop_Click(object sender, RoutedEventArgs e) =>
+        ((App)Application.Current).RequestEndMeeting(model.ListeningRun, sender as FrameworkElement);
 
     private void Hide_Click(object sender, RoutedEventArgs e)
     {

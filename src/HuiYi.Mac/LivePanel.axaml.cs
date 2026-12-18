@@ -218,7 +218,7 @@ public partial class LivePanel : FloatingWindow
 
     private void ApplyTextSizeValue()
     {
-        var pct = Math.Round(AppSettings.ClampReadingScale(Model.Settings.ReadingScale) * 100);
+        var pct = Math.Round(Model.Settings.EffectiveLivePanelReadingScale() * 100);
         syncingTextSize = true;
         QuickTextSizeSlider.Value = pct;
         QuickTextSizeValue.Text = $"{pct:0}%";
@@ -229,7 +229,7 @@ public partial class LivePanel : FloatingWindow
     {
         QuickTextSizeValue.Text = $"{QuickTextSizeSlider.Value:0}%";
         if (syncingTextSize || Model == null) return;
-        Model.SetReadingScale(QuickTextSizeSlider.Value / 100.0);
+        Model.SetLivePanelReadingScale(QuickTextSizeSlider.Value / 100.0);
     }
 
     private void QuickOpacityChanged()
@@ -318,7 +318,7 @@ public partial class LivePanel : FloatingWindow
     private async void Start_Click(object? sender, RoutedEventArgs e)
     {
         if (Model.IsListening) return;
-        await App.Instance.ToggleListening();
+        await App.Instance.StartListening();
     }
 
     /// The meeting's view: a new meeting starts from an empty page.
@@ -509,10 +509,8 @@ public partial class LivePanel : FloatingWindow
         NotesScroll.IsVisible = notes;
     }
 
-    private async void Stop_Click(object? sender, RoutedEventArgs e)
-    {
-        if (Model.IsListening) await App.Instance.ToggleListening();
-    }
+    private void Stop_Click(object? sender, RoutedEventArgs e) =>
+        App.Instance.RequestEndMeeting(Model.ListeningRun, sender as Control);
 
     private void Hide_Click(object? sender, RoutedEventArgs e)
     {

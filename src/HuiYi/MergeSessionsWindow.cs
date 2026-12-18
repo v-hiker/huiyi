@@ -38,8 +38,8 @@ public sealed class MergeSessionsWindow : Window
         FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI");
         UiText.Set(this, "Title", () => L.T("合并会议记录"));
 
-        var ink = new SolidColorBrush(Color.FromRgb(0x1E, 0x22, 0x35));
-        var muted = new SolidColorBrush(Color.FromRgb(0x64, 0x6B, 0x80));
+        var ink = Theme.Ink;
+        var muted = Theme.Grey;
 
         var body = new StackPanel { Width = 492 };
 
@@ -63,8 +63,8 @@ public sealed class MergeSessionsWindow : Window
         // Chronological source list
         var listCard = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0xF5, 0xF6, 0xFA)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xE3, 0xE6, 0xEE)),
+            Background = Theme.Ground,
+            BorderBrush = Theme.Line,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(12, 8, 12, 8),
@@ -155,8 +155,8 @@ public sealed class MergeSessionsWindow : Window
         // Irreversible warning banner
         var warnBox = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0xFF, 0xF5, 0xF0)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xF5, 0xC6, 0xB3)),
+            Background = Theme.WarnSoft,
+            BorderBrush = Theme.WarnBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(10, 8, 10, 8),
@@ -165,7 +165,7 @@ public sealed class MergeSessionsWindow : Window
             {
                 Text = L.T("提示：合并后原有多条片段将被删除且不可撤销；原局部纪要会清空，合并完成后可重新生成完整纪要。"),
                 FontSize = 12,
-                Foreground = new SolidColorBrush(Color.FromRgb(0xB5, 0x47, 0x08)),
+                Foreground = Theme.Warn,
                 TextWrapping = TextWrapping.Wrap,
             },
         };
@@ -198,8 +198,8 @@ public sealed class MergeSessionsWindow : Window
 
         var card = new Border
         {
-            Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xE3, 0xE6, 0xEE)),
+            Background = Theme.Surface,
+            BorderBrush = Theme.Line,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
             Padding = new Thickness(22, 20, 22, 18),

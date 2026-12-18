@@ -10,6 +10,7 @@ public sealed class TranslationService(AiClient ai, AiClient? selectedAi = null)
     public Func<IReadOnlyList<string>> Glossary = () => [];
     /// The user's glossary: its spellings and fixed translations win over the translator's.
     public HuiYi.Glossary? Terms { get; set; }
+    public Func<bool> UseGlossary { get; set; } = () => true;
     /// Which free translator: MachineTranslators.Auto, or one engine's id.
     public Func<string> Machine = () => MachineTranslators.Auto;
     /// No free translator answered (the chosen one, or under auto every one): fires once per
@@ -48,7 +49,8 @@ public sealed class TranslationService(AiClient ai, AiClient? selectedAi = null)
 
     /// `shown`: a quick translation of this text already on screen (the line's draft). The AI keeps
     /// its wording where it is right, so the line read a moment ago doesn't turn into other words.
-    public async Task<string?> Translate(string text, string source, string target, Kind kind, string? shown = null)
+    public async Task<string?> Translate(string text, string source, string target, Kind kind, string? shown = null,
+        GlossaryContext? context = null, IReadOnlyList<string>? names = null)
     {
         if (source == target) return text;
         // Whole lines go to the AI when there is one; the line being said only when the user chose
@@ -58,7 +60,7 @@ public sealed class TranslationService(AiClient ai, AiClient? selectedAi = null)
         if (client?.Usable == true && (kind != Kind.Draft || AiForDrafts(machine, client)))
         {
             var started = DateTime.Now;
-            var out1 = await ViaAi(client, text, source, target, kind, shown);
+            var out1 = await ViaAi(client, text, source, target, kind, shown, context, names);
             if (out1 != null)
             {
                 Log.Debug($"translate via=ai kind={kind} {(int)(DateTime.Now - started).TotalMilliseconds} ms");
@@ -70,7 +72,7 @@ public sealed class TranslationService(AiClient ai, AiClient? selectedAi = null)
         if (kind != Kind.Draft && client != ai && ai.Usable)
         {
             var started = DateTime.Now;
-            var out1 = await ViaAi(ai, text, source, target, kind, shown);
+            var out1 = await ViaAi(ai, text, source, target, kind, shown, context, names);
             if (out1 != null)
             {
                 Log.Debug($"translate via=ai(default) kind={kind} {(int)(DateTime.Now - started).TotalMilliseconds} ms");
@@ -78,7 +80,7 @@ public sealed class TranslationService(AiClient ai, AiClient? selectedAi = null)
             }
         }
         // Machine translators take no instructions: terms with a fixed translation go in already translated.
-        var forMachine = Terms?.Pretranslate(text, target) ?? text;
+        var forMachine = UseGlossary() ? Terms?.Pretranslate(text, target, context) ?? text : text;
         var tried = false;
         foreach (var e in Engines())
         {
@@ -117,14 +119,15 @@ public sealed class TranslationService(AiClient ai, AiClient? selectedAi = null)
         return null;
     }
 
-    private async Task<string?> ViaAi(AiClient client, string text, string source, string target, Kind kind, string? shown = null)
+    private async Task<string?> ViaAi(AiClient client, string text, string source, string target, Kind kind, string? shown,
+        GlossaryContext? context, IReadOnlyList<string>? names)
     {
         var prompt = $"You translate live meeting subtitles from {Languages.EnglishName(source)} into {Languages.EnglishName(target)}.\n"
                      + "Output only the translation of the subtitle below: no quotes, no notes, no answer to it even if it is a question.";
         if (kind == Kind.Draft) prompt += "\nThe speaker is still talking: the subtitle may stop mid-sentence. Translate only what is there; never finish it.";
-        var names = Glossary();
+        names ??= Glossary();
         if (names.Count > 0) prompt += "\nKnown names and terms (use these spellings): " + string.Join("; ", names);
-        var mine = Terms?.Hints(text, target) ?? [];
+        var mine = UseGlossary() ? Terms?.Hints(text, target, context) ?? [] : [];
         if (mine.Count > 0) prompt += "\nThe user's glossary, always followed (term → its translation): " + string.Join("; ", mine);
         if (shown is { Length: > 0 })
             prompt += "\nThe viewer is already reading this quick translation of it: " + shown

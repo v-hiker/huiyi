@@ -72,10 +72,13 @@ public partial class RecordsWindow : Window
         void StoreChanged() => Dispatcher.UIThread.Post(RequestList);
         void StateChanged() => Dispatcher.UIThread.Post(() => { Refresh(); RefreshSelectedDetails(); });
         void GlossaryChanged() => Dispatcher.UIThread.Post(() => { glossaryRevision++; RefreshSelectedDetails(); });
+        void ThemeChanged() => Dispatcher.UIThread.Post(() => { notesKey = null; RefreshThemeToggle(); RefreshSelectedDetails(); });
         model.Store.Changed += StoreChanged;
         model.StateChanged += StateChanged;
         model.NotesChanged += OnNotesChanged;
+        model.CleanupChanged += OnCleanupChanged;
         model.Glossary.Changed += GlossaryChanged;
+        Palette.ThemeChanged += ThemeChanged;
         // Deletes also come from the command-line tool: let go of the audio before, refresh after.
         void BeforeDelete(IReadOnlyList<string> ids) { if (selected != null && ids.Contains(selected)) ApplyAudioPath(null); }
         void AfterDelete()
@@ -95,7 +98,9 @@ public partial class RecordsWindow : Window
             model.Store.Changed -= StoreChanged;
             model.StateChanged -= StateChanged;
             model.NotesChanged -= OnNotesChanged;
+            model.CleanupChanged -= OnCleanupChanged;
             model.Glossary.Changed -= GlossaryChanged;
+            Palette.ThemeChanged -= ThemeChanged;
             model.MeetingsDeleting -= BeforeDelete;
             model.MeetingsDeleted -= AfterDelete;
         };
@@ -114,6 +119,8 @@ public partial class RecordsWindow : Window
         ListenBtn.Classes.Set("onair", model.IsListening);
         LiveBtn.IsVisible = model.IsListening;
         TranslateOn.IsChecked = model.Settings.TranslationOn;
+        RefreshThemeToggle();
+        RefreshListeningProject();
         RequestList();
     }
 
@@ -135,8 +142,19 @@ public partial class RecordsWindow : Window
     private void Live_Click(object? sender, RoutedEventArgs e) => App.Instance.ShowLive();
     private void Templates_Click(object? sender, RoutedEventArgs e) =>
         App.Instance.OpenTemplates(selected is { } id ? model.TemplateFor(model.Store.Get(id)).Id : null);
-    private void Glossary_Click(object? sender, RoutedEventArgs e) => App.Instance.OpenGlossary();
+    private void Glossary_Click(object? sender, RoutedEventArgs e) =>
+        App.Instance.OpenGlossary(selected is { } id ? model.Store.GroupOf(id) : null);
+    private void StickyNotes_Click(object? sender, RoutedEventArgs e) => App.Instance.OpenStickyNotes();
     private void Settings_Click(object? sender, RoutedEventArgs e) => App.Instance.OpenSettings();
+
+    private void ThemeToggle_Click(object? sender, RoutedEventArgs e) =>
+        model.SetTheme(Palette.IsDark ? AppTheme.Light : AppTheme.Dark);
+
+    private void RefreshThemeToggle()
+    {
+        ThemeToggleBtn.Content = Palette.IsDark ? "☀" : "🌙";
+        ToolTip.SetTip(ThemeToggleBtn, Palette.IsDark ? L.T("切换浅色外观") : L.T("切换深色外观"));
+    }
 
     private void Translate_Click(object? sender, RoutedEventArgs e) => model.SetTranslation(TranslateOn.IsChecked == true);
 
@@ -145,6 +163,7 @@ public partial class RecordsWindow : Window
         listTimer.Stop();
         listPending = false;
         listShown = DateTime.Now;
+        RefreshListeningProject();
         RefreshTodoBadge();
         var q = (SearchBox.Text ?? "").Trim();
         var rows = model.Store.All
@@ -212,7 +231,9 @@ public partial class RecordsWindow : Window
     }
 
     /// Opens a meeting, as from the to-do centre or the panel's 查看纪要.
-    public void ShowSession(string id, bool notes)
+    public void ShowSession(string id, bool notes) => ShowSession(id, notes ? RecordsTab.Notes : RecordsTab.Lines);
+
+    public void ShowSession(string id, RecordsTab tab)
     {
         if (model.Store.Get(id) is not { } s) return;
         if (!InLibraryScope(s))
@@ -223,7 +244,7 @@ public partial class RecordsWindow : Window
         selected = id;
         SearchBox.Text = "";
         RefreshList();
-        ShowTab(notes);
+        ShowTab(tab);
     }
 
     /// Searches at once (the snapshot's 网关), without waiting for typing to pause.
@@ -273,7 +294,7 @@ public partial class RecordsWindow : Window
         ToolTip.SetTip(NotesBtn, generating ? L.T("AI 正在通读整场会议…") : s.Notes?.UpdatedAt is { } at ? L.F("纪要更新于 {0:M月d日 HH:mm}", at.ToLocalTime()) : null);
         var names = SpeakerLabels.Names(s);
         var builtIn = model.TemplateFor(s).BuiltIn;
-        var key = string.Join("|", s.Id, L.Language, model.Ai.HasKey, generating, notesErr ?? "", glossaryRevision, builtIn, displayMode,
+        var key = string.Join("|", s.Id, model.Store.GroupOf(s.Id), L.Language, Palette.IsDark, model.Ai.HasKey, generating, notesErr ?? "", glossaryRevision, builtIn, displayMode,
             string.Join(",", names.OrderBy(n => n.Key).Select(n => $"{n.Key}={n.Value}")),
             s.Notes is { IsEmpty: false } ? System.Text.Json.JsonSerializer.Serialize(s.Notes) : "");
         if (key != notesKey || NotesHost.Content == null)
@@ -281,6 +302,7 @@ public partial class RecordsWindow : Window
             notesKey = key;
             NotesHost.Content = BuildNotesContent(s, generating, notesErr, names, builtIn, displayMode);
         }
+        RenderCleaned(id, switched, displayMode);
         if (!keepTab && switched) ShowTab(s.Notes is { IsEmpty: false });
         QueueSearch();
     }
@@ -290,7 +312,7 @@ public partial class RecordsWindow : Window
         if (s.Notes is { IsEmpty: false } n)
         {
             var rendered = TextHighlight.MakeSelectable(NotesRenderer.Build(n, s.StartedAt, 14, cards: true, names: names, localizeHeadings: builtIn,
-                termExtra: LearnButton, displayMode: displayMode));
+                termExtra: term => LearnButton(s.Id, term), displayMode: displayMode));
             if (!generating && string.IsNullOrEmpty(notesErr)) return rendered;
             return new StackPanel { Children = { NotesStatusBanner(generating, notesErr), rendered } };
         }
@@ -325,11 +347,11 @@ public partial class RecordsWindow : Window
             stack.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 4, Margin = new Thickness(0, 8, 0, 0) });
             return new Border
             {
-                Background = Palette.Solid(0xF3, 0xF5, 0xFF), BorderBrush = Palette.Solid(0xD5, 0xDA, 0xFA), BorderThickness = new Thickness(1),
+                Background = Palette.PrimarySoft, BorderBrush = Palette.LineStrong, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10), Margin = new Thickness(0, 0, 0, 12), Child = stack,
             };
         }
-        stack.Children.Add(new TextBlock { Text = L.T("纪要生成未完成"), FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Palette.Solid(0xB5, 0x47, 0x08) });
+        stack.Children.Add(new TextBlock { Text = L.T("纪要生成未完成"), FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Palette.Warn });
         stack.Children.Add(new TextBlock { Text = notesErr ?? L.T("纪要这次没刷新"), FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10) });
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var retry = new Button { Content = L.T("重试生成"), Classes = { "primary" }, Padding = new Thickness(14, 5) };
@@ -344,7 +366,7 @@ public partial class RecordsWindow : Window
         stack.Children.Add(actions);
         return new Border
         {
-            Background = Palette.Solid(0xFF, 0xF5, 0xF0), BorderBrush = Palette.Solid(0xF5, 0xC6, 0xB3), BorderThickness = new Thickness(1),
+            Background = Palette.WarnSoft, BorderBrush = Palette.WarnBorder, BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10), Margin = new Thickness(0, 0, 0, 12), Child = stack,
         };
     }
@@ -428,21 +450,31 @@ public partial class RecordsWindow : Window
 
     // MARK: Tabs and search
 
-    public void ShowTab(bool notes)
+    public void ShowTab(bool notes) => ShowTab(notes ? RecordsTab.Notes : RecordsTab.Lines);
+
+    public void ShowTab(RecordsTab tab)
     {
-        TabNotes.IsChecked = notes;
-        TabLines.IsChecked = !notes;
-        NotesScroll.IsVisible = notes;
-        LinesScroll.IsVisible = !notes;
+        TabNotes.IsChecked = tab == RecordsTab.Notes;
+        TabCleaned.IsChecked = tab == RecordsTab.Cleaned;
+        TabLines.IsChecked = tab == RecordsTab.Lines;
+        ApplyTab(tab);
     }
 
     private void Tab_Checked(object? sender, RoutedEventArgs e)
     {
         if (NotesScroll == null || sender is not RadioButton { IsChecked: true }) return;
-        // The tab just picked, not TabNotes' state: the other tab is unchecked only after this event.
-        var notes = sender == TabNotes;
-        NotesScroll.IsVisible = notes;
-        LinesScroll.IsVisible = !notes;
+        // The tab just picked, not the others' state: they are unchecked only after this event.
+        ApplyTab(sender == TabNotes ? RecordsTab.Notes : sender == TabCleaned ? RecordsTab.Cleaned : RecordsTab.Lines);
+    }
+
+    /// The 整理稿 sits in the transcript's panel in place of its lines, so the replay bar serves both.
+    private void ApplyTab(RecordsTab tab)
+    {
+        var cleaned = tab == RecordsTab.Cleaned;
+        NotesScroll.IsVisible = tab == RecordsTab.Notes;
+        LinesScroll.IsVisible = tab != RecordsTab.Notes;
+        LinesHeader.IsVisible = LinesList.IsVisible = tab == RecordsTab.Lines;
+        CleanedHeader.IsVisible = CleanedScroll.IsVisible = cleaned;
     }
 
     private void Search_Changed(object? sender, TextChangedEventArgs e)
@@ -526,9 +558,35 @@ public partial class RecordsWindow : Window
 
     // MARK: Meetings
 
+    private void RefreshListeningProject()
+    {
+        var groups = model.Store.Groups;
+        ListenProjectBox.IsVisible = !model.IsListening && groups.Count > 0;
+        ListenProjectBox.IsEnabled = !model.IsListening;
+        ListenBtn.Margin = new Thickness(0, ListenProjectBox.IsVisible ? 8 : 14, 0, 0);
+        var selectedProject = (ListenProjectBox.SelectedItem as Choice)?.Tag;
+        var options = new[] { new Choice("", L.T("未分组")) }
+            .Concat(groups.Select(g => new Choice(g.Id, g.Name)))
+            .ToList();
+        if (ListenProjectBox.ItemsSource is List<Choice> old &&
+            old.Select(c => (c.Tag, c.Label)).SequenceEqual(options.Select(c => (c.Tag, c.Label)))) return;
+        ListenProjectBox.ItemsSource = options;
+        ListenProjectBox.SelectedItem = options.FirstOrDefault(c => c.Tag == selectedProject) ?? options[0];
+    }
+
     private async void Listen_Click(object? sender, RoutedEventArgs e)
     {
-        await App.Instance.ToggleListening();
+        if (model.ListeningRun is { } run)
+        {
+            App.Instance.RequestEndMeeting(run, sender as Control);
+        }
+        else
+        {
+            var project = (ListenProjectBox.SelectedItem as Choice)?.Tag is { Length: > 0 } id ? id : null;
+            await App.Instance.StartListening(project);
+            if (model.IsListening && ListenProjectBox.ItemsSource is List<Choice> { Count: > 0 } options)
+                ListenProjectBox.SelectedItem = options[0];
+        }
         Refresh();
     }
 
@@ -639,10 +697,11 @@ public partial class RecordsWindow : Window
     }
 
     /// Under a name or term the AI found misheard: add it to the glossary, or say it is there.
-    private Control? LearnButton(NoteTerm t)
+    private Control? LearnButton(string meetingId, NoteTerm t)
     {
         if (t.Heard.Count == 0 || t.Name.Trim().Length == 0) return null;
-        if (model.Glossary.Knows(t.Name, t.Heard))
+        if (!model.Store.TryGroupOf(meetingId, out var project)) return null;
+        if (model.Glossary.KnowsIn(project, t.Name, t.Heard))
             return new TextBlock { Text = L.T("✓ 已在词库"), FontSize = 11, Foreground = Palette.OnAir, Margin = new Thickness(0, 4, 0, 0) };
         var b = new Button
         {
@@ -652,8 +711,8 @@ public partial class RecordsWindow : Window
         ToolTip.SetTip(b, L.F("以后识别成「{0}」时自动改成「{1}」", string.Join("、", t.Heard), t.Name));
         b.Click += (_, _) =>
         {
-            model.Glossary.Learn(t.Name, t.Heard, t.Note);
-            model.Say(L.F("「{0}」已加入词库", t.Name));
+            if (LearnForMeeting(meetingId, t.Name, t.Heard, t.Note))
+                model.Say(L.F("「{0}」已加入词库", t.Name));
         };
         return b;
     }
@@ -670,9 +729,10 @@ public partial class RecordsWindow : Window
         var copy = new MenuItem { Header = L.T("复制"), IsEnabled = picked.Length > 0 };
         copy.Click += (_, _) => box.Copy();
         menu.Items.Add(copy);
-        var usable = picked.Length is > 0 and <= 30 && !picked.Contains('\n');
+        var meetingId = selected;
+        var usable = meetingId != null && picked.Length is > 0 and <= 30 && !picked.Contains('\n');
         var fix = new MenuItem { Header = usable ? L.F("改正「{0}」并加入词库…", picked) : L.T("选中认错的字，可以改正并加入词库"), IsEnabled = usable };
-        fix.Click += (_, _) => FixWord(picked);
+        if (meetingId != null) fix.Click += (_, _) => FixWord(meetingId, picked);
         menu.Items.Add(fix);
         if (box.DataContext is LineVM vm && selected != null)
         {
@@ -720,21 +780,28 @@ public partial class RecordsWindow : Window
         model.Say(L.T("已删除该句"));
     }
 
-    private async void FixWord(string heard)
+    private async void FixWord(string id, string heard)
     {
-        if (selected is not { } id || model.Store.Get(id) is not { } s) return;
+        if (model.Store.Get(id) is not { } s) return;
         var count = s.Lines.Sum(l => Glossary.CountOf(l.Src, heard));
         if (await TermFixWindow.Ask(this, heard, count) is not { } answer) return;
-        if (answer.Text == heard)
-        {
-            // Written right already: keep the spelling, so sound-alikes are corrected to it.
-            model.Glossary.Learn(heard, []);
-            model.Say(L.F("「{0}」已加入词库", heard));
-            return;
-        }
-        model.Glossary.Learn(answer.Text, [heard]);
-        var changed = answer.Everywhere ? model.CorrectMeeting(id, heard, answer.Text) : 0;
+        var unchanged = answer.Text == heard;
+        if (!LearnForMeeting(id, answer.Text, unchanged ? [] : [heard])) return;
+        var changed = !unchanged && answer.Everywhere ? model.CorrectMeeting(id, heard, answer.Text) : 0;
         model.Say(changed > 0 ? L.F("已加入词库，这场会议改正了 {0} 处", changed) : L.F("「{0}」已加入词库", answer.Text));
+    }
+
+    private bool LearnForMeeting(string id, string text, IEnumerable<string> misheard, string note = "")
+    {
+        if (!model.Store.TryGroupOf(id, out var project))
+        {
+            model.Say(L.T("会议已不存在。"));
+            return false;
+        }
+        var result = model.Glossary.LearnIn(project, text, misheard, note);
+        if (result == GlossaryWriteResult.Saved) return true;
+        model.Say(GlossaryScopeUi.Error(result));
+        return false;
     }
 
     private void StarLine_Click(object? sender, PointerReleasedEventArgs e)
@@ -801,6 +868,7 @@ public partial class RecordsWindow : Window
             var item = new MenuItem { Header = L.T(label) };
             item.Click += (_, _) => _ = ExportTo(fmt);
             menu.Items.Add(item);
+            if (fmt == "txt") AddCleanedExport(menu, id);
         }
         AddRecordingExport(menu, id);
         return menu;
@@ -812,6 +880,8 @@ public partial class RecordsWindow : Window
     private async Task ExportTo(string format)
     {
         if (selected == null || model.Store.Snapshot(selected) is not { } s) return;
+        // The store's Snapshot doesn't copy the 整理稿; the exports that carry it need it.
+        s.Cleaned ??= model.Store.Get(selected)?.Cleaned;
         var name = string.Concat(s.DisplayTitle.Split(Path.GetInvalidFileNameChars().Append(':').ToArray()));
         var (extension, label) = format switch
         {
@@ -820,8 +890,12 @@ public partial class RecordsWindow : Window
             "srt-bilingual" => ("srt", L.T("双语字幕 (.srt)")),
             "srt-source" => ("srt", L.T("原文字幕 (.srt)")),
             "vtt-bilingual" => ("vtt", L.T("双语字幕 (.vtt)")),
+            "cleaned-md" => ("md", L.T("整理稿（Markdown）")),
+            "cleaned-txt" => ("txt", L.T("整理稿（纯文本）")),
             _ => ("txt", L.T("文本 (.txt)")),
         };
+        // Beside the full export in the same folder, the 整理稿 mustn't take its file name.
+        if (format.StartsWith("cleaned-", StringComparison.Ordinal)) name += " · " + L.T("整理稿");
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             SuggestedFileName = name + "." + extension, DefaultExtension = extension,
@@ -839,6 +913,8 @@ public partial class RecordsWindow : Window
                 case "srt-bilingual": await File.WriteAllTextAsync(temporary, TranscriptExport.Srt(s, TranscriptExport.SubtitleTrack.Bilingual, includeSpeaker: false, display), utf8); break;
                 case "srt-source": await File.WriteAllTextAsync(temporary, TranscriptExport.Srt(s, TranscriptExport.SubtitleTrack.SourceOnly, includeSpeaker: false, display), utf8); break;
                 case "vtt-bilingual": await File.WriteAllTextAsync(temporary, TranscriptExport.Vtt(s, TranscriptExport.SubtitleTrack.Bilingual, includeSpeaker: false, display), utf8); break;
+                case "cleaned-md": await File.WriteAllTextAsync(temporary, TranscriptExport.Cleaned(s, display, markdown: true), utf8); break;
+                case "cleaned-txt": await File.WriteAllTextAsync(temporary, TranscriptExport.Cleaned(s, display, markdown: false), utf8); break;
                 default: await File.WriteAllTextAsync(temporary, TranscriptExport.Markdown(s, display)); break;
             }
             File.Move(temporary, path, overwrite: true);
@@ -856,6 +932,38 @@ public partial class RecordsWindow : Window
         }
     }
 
+    private void Detail_SizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged) return;
+        // Reserve a readable title and metadata line when the translated controls need most of the width.
+        var compact = e.NewSize.Width < 640;
+        Grid.SetColumnSpan(TitleBox, compact ? 2 : 1);
+        TitleBox.Margin = compact ? new Thickness(-7, 0, 0, 0) : new Thickness(-7, 0, 16, 0);
+        if (compact)
+        {
+            TitleBox.TextWrapping = TextWrapping.Wrap;
+            TitleBox.MaxLines = 2;
+        }
+        else
+        {
+            TitleBox.ClearValue(TextBox.TextWrappingProperty);
+            TitleBox.ClearValue(TextBox.MaxLinesProperty);
+        }
+        Grid.SetRow(MeetingActions, compact ? 1 : 0);
+        Grid.SetColumn(MeetingActions, compact ? 0 : 1);
+        Grid.SetColumnSpan(MeetingActions, compact ? 2 : 1);
+        MeetingActions.Margin = compact ? new Thickness(0, 4, 0, 0) : new Thickness(0);
+
+        Grid.SetColumnSpan(MetaText, compact ? 2 : 1);
+        MetaText.TextWrapping = compact ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        MetaText.TextTrimming = compact ? TextTrimming.None : TextTrimming.CharacterEllipsis;
+        Grid.SetRow(SpeakersPanel, compact ? 1 : 0);
+        Grid.SetColumn(SpeakersPanel, compact ? 0 : 1);
+        Grid.SetColumnSpan(SpeakersPanel, compact ? 2 : 1);
+        SpeakersPanel.HorizontalAlignment = compact ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        SpeakersPanel.Margin = compact ? new Thickness(0, 4, 0, 0) : new Thickness(16, 0, 0, 0);
+    }
+
     private void HeaderToolbar_SizeChanged(object? sender, SizeChangedEventArgs e)
     {
         if (NotesTools == null) return;
@@ -871,7 +979,7 @@ public partial class RecordsWindow : Window
 
     private void UserNotes_LostFocus(object? sender, FocusChangedEventArgs e)
     {
-        UserNotesCard.BorderBrush = Palette.Solid(0xE6, 0xE9, 0xF2);
+        UserNotesCard.BorderBrush = Palette.Line;
         if (selected is not { } id || model.Store.Get(id) is not { } s) return;
         var next = string.IsNullOrWhiteSpace(UserNotesBox.Text) ? null : UserNotesBox.Text.Trim();
         if (string.Equals(s.UserNotes, next, StringComparison.Ordinal)) return;
@@ -960,7 +1068,7 @@ public partial class RecordsWindow : Window
             }
             SnapshotsStrip.Children.Add(new Border
             {
-                Width = 204, Background = Palette.Solid(0xF8, 0xF9, 0xFC), BorderBrush = Palette.Solid(0xE6, 0xE9, 0xF2), BorderThickness = new Thickness(1),
+                Width = 204, Background = Palette.SurfaceRaised, BorderBrush = Palette.Line, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10), Padding = new Thickness(8), Margin = new Thickness(0, 0, 10, 0), Child = stack,
             });
         }
@@ -1055,6 +1163,12 @@ public partial class RecordsWindow : Window
     {
         if (e.InitialPressMouseButton != MouseButton.Left || sender is not Control { DataContext: LineVM vm } || selected is not { } id) return;
         e.Handled = true;
+        PlayFrom(id, vm.T);
+    }
+
+    /// Plays the meeting's recording from `t` seconds (a little before, so the first word isn't cut).
+    private void PlayFrom(string id, double t)
+    {
         var path = AudioArchive.FindAudioFile(model.Store.SessionFolder(id));
         ApplyAudioPath(path);
         if (path == null)
@@ -1062,7 +1176,7 @@ public partial class RecordsWindow : Window
             model.Say(L.T("本场会议未保留本地录音，可在「设置 › 会议」开启录音回听"));
             return;
         }
-        audioPlayer.PlayFrom(path, Math.Max(0, vm.T - 0.3));
+        audioPlayer.PlayFrom(path, Math.Max(0, t - 0.3));
         RefreshAudioBar();
     }
 

@@ -44,8 +44,8 @@ public sealed class InsertLinesWindow : Window
             ? Math.Round((session.Lines[^1].End ?? session.Lines[^1].T) + 1.0, 0)
             : 0;
 
-        var ink = new SolidColorBrush(Color.FromRgb(0x1E, 0x22, 0x35));
-        var muted = new SolidColorBrush(Color.FromRgb(0x64, 0x6B, 0x80));
+        var ink = Theme.Ink;
+        var muted = Theme.Grey;
 
         var body = new StackPanel { Width = 504 };
         body.Children.Add(new TextBlock
@@ -150,8 +150,8 @@ public sealed class InsertLinesWindow : Window
 
         var card = new Border
         {
-            Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xE3, 0xE6, 0xEE)),
+            Background = Theme.Surface,
+            BorderBrush = Theme.Line,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
             Padding = new Thickness(22, 20, 22, 18),

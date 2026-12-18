@@ -44,7 +44,7 @@ dotnet build tests/HuiYi.Tests -p:HuiYiPlatform=windows -p:EnableWindowsTargetin
 
 Run the app and check the behaviour, not just the build. Use `huiyi-cli loopback` with a clip to drive the real capture path, read `%LOCALAPPDATA%\HuiYi\debug.log`. To check the UI without taking over the desktop, run the app with `--snapshot <folder>`: every window renders to PNG off screen (the capture-proof ones too); `--feed <audio>` listens to a file instead of the PC. VB-CABLE, a real meeting and a real voice need a person.
 
-On a Mac, `scripts/mac-app.sh` builds and starts the app as a bundle (needed for permissions); `--show setup|ready`, `--listen` and `--feed <audio>` work as on Windows, and `dotnet src/HuiYi.Mac/bin/Debug/net8.0/HuiYi.dll --snapshot <folder> [--demo]` renders the windows off screen. `huiyi-cli` (`tools/HuiYi.Cli/Program.Mac.cs`) has `models`, `transcribe`, `listen`, `loopback`, `mic`, `both`, `mics` and `permissions`; run the ones that capture through `scripts/mac-cli.sh` (a plain Terminal works too, asking in Terminal's name). The debug log is `~/Library/Application Support/HuiYi/Local/debug.log`.
+On a Mac, `scripts/mac-app.sh` builds and starts the app as a bundle (needed for permissions); `--show setup|ready`, `--listen` and `--feed <audio>` work as on Windows, and `dotnet src/HuiYi.Mac/bin/Debug/net8.0/HuiYi.dll --snapshot <folder> [--demo] [--theme dark]` renders the windows off screen. `huiyi-cli` (`tools/HuiYi.Cli/Program.Mac.cs`) has `models`, `transcribe`, `listen`, `loopback`, `mic`, `both`, `mics` and `permissions`; run the ones that capture through `scripts/mac-cli.sh` (a plain Terminal works too, asking in Terminal's name). The debug log is `~/Library/Application Support/HuiYi/Local/debug.log`.
 
 ## Conventions
 

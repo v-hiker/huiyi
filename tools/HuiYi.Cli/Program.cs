@@ -90,7 +90,7 @@ switch (cmd)
         if (Environment.GetEnvironmentVariable("HUIYI_AICHECK") == "1" && GlossaryFile() is { } checkGlossary)
         {
             var checkAi = AppAi();
-            meeting.CheckLine = async text =>
+            meeting.CheckLine = async (_, text) =>
             {
                 var suspects = checkGlossary.Suspects(text, null);
                 if (suspects.Count == 0) return null;

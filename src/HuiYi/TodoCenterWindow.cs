@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Windows;
@@ -13,12 +14,12 @@ namespace HuiYi.App;
 /// one-click jump back to the source meeting, and RFC 5545 (.ics) calendar export.
 public sealed class TodoCenterWindow : Window
 {
-    private static readonly SolidColorBrush BgGround = Frozen(0xF5, 0xF6, 0xFA);
-    private static readonly SolidColorBrush BorderSubtle = Frozen(0xE6, 0xE9, 0xF2);
-    private static readonly SolidColorBrush WarnBg = Frozen(0xFF, 0xF8, 0xEB);
-    private static readonly SolidColorBrush WarnBorder = Frozen(0xF5, 0xDE, 0xB3);
-    private static readonly SolidColorBrush WarnInk = Frozen(0xA4, 0x62, 0x10);
-    private static readonly SolidColorBrush DoneBg = Frozen(0xF8, 0xF9, 0xFC);
+    private static Brush BgGround => Theme.Ground;
+    private static Brush BorderSubtle => Theme.Line;
+    private static Brush WarnBg => Theme.WarnSoft;
+    private static Brush WarnBorder => Theme.WarnBorder;
+    private static Brush WarnInk => Theme.Warn;
+    private static Brush DoneBg => Theme.SurfaceRaised;
 
     private readonly AppModel model;
     private readonly Action<string> onJumpSession;
@@ -29,6 +30,7 @@ public sealed class TodoCenterWindow : Window
     private readonly ComboBox groupBox;
     private readonly TextBox searchBox;
     private readonly TextBlock searchHint;
+    private readonly FilterPanel filterPanel;
     private readonly StackPanel listPanel = new() { Margin = new Thickness(20, 14, 20, 20) };
 
     private int filterStatus; // 0 = pending, 1 = all, 2 = done
@@ -50,7 +52,7 @@ public sealed class TodoCenterWindow : Window
         Foreground = Theme.Ink;
         FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI");
 
-        var root = new DockPanel();
+        var root = new DockPanel { LayoutTransform = (Transform)Application.Current.FindResource("UiScaleTransform") };
 
         // 1. Elevated White Header Bar
         var headerBar = new Border
@@ -84,10 +86,7 @@ public sealed class TodoCenterWindow : Window
             CornerRadius = new CornerRadius(10),
             Margin = new Thickness(0, 0, 12, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Background = new LinearGradientBrush(
-                Color.FromRgb(0xEC, 0xEE, 0xFC),
-                Color.FromRgb(0xDF, 0xE4, 0xFF),
-                45),
+            Background = Theme.PrimarySoft,
             Child = new TextBlock
             {
                 Text = "✓",
@@ -120,9 +119,6 @@ public sealed class TodoCenterWindow : Window
         topDock.Children.Add(leftHead);
         headerStack.Children.Add(topDock);
 
-        // Filter row: status segmented pill + owner dropdown + group dropdown + search
-        var filterDock = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
-
         var segBorder = new Border
         {
             Background = BgGround,
@@ -151,18 +147,12 @@ public sealed class TodoCenterWindow : Window
         AddSeg("全部", 1, false);
         AddSeg("已完成", 2, false);
         segBorder.Child = segStack;
-        DockPanel.SetDock(segBorder, Dock.Left);
-        filterDock.Children.Add(segBorder);
 
-        ownerBox = new ComboBox { Width = 126, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        ownerBox = new ComboBox { MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
         ownerBox.SelectionChanged += (_, _) => { if (!suppressFilter) RenderList(); };
-        DockPanel.SetDock(ownerBox, Dock.Left);
-        filterDock.Children.Add(ownerBox);
 
-        groupBox = new ComboBox { Width = 126, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        groupBox = new ComboBox { MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
         groupBox.SelectionChanged += (_, _) => { if (!suppressFilter) RenderList(); };
-        DockPanel.SetDock(groupBox, Dock.Left);
-        filterDock.Children.Add(groupBox);
 
         var searchWrap = new Grid { VerticalAlignment = VerticalAlignment.Center };
         searchBox = new TextBox
@@ -182,14 +172,14 @@ public sealed class TodoCenterWindow : Window
         };
         searchBox.TextChanged += (_, _) =>
         {
-            searchHint.Visibility = string.IsNullOrEmpty(searchBox.Text) ? Visibility.Visible : Visibility.Collapsed;
+            searchHint.Visibility = string.IsNullOrEmpty(searchBox.Text) ? Visibility.Visible : Visibility.Hidden;
             RenderList();
         };
         searchWrap.Children.Add(searchBox);
         searchWrap.Children.Add(searchHint);
-        filterDock.Children.Add(searchWrap);
-
-        headerStack.Children.Add(filterDock);
+        filterPanel = new FilterPanel(segBorder, ownerBox, groupBox, searchWrap, searchHint)
+            { Margin = new Thickness(0, 14, 0, 0) };
+        headerStack.Children.Add(filterPanel);
         headerBar.Child = headerStack;
         DockPanel.SetDock(headerBar, Dock.Top);
         root.Children.Add(headerBar);
@@ -209,6 +199,98 @@ public sealed class TodoCenterWindow : Window
         Closed += (_, _) => model.Store.Changed -= OnStoreChanged;
 
         RebuildFiltersAndRender();
+    }
+
+    private sealed class FilterPanel : Panel
+    {
+        private const double Gap = 8;
+        private const double DefaultDropdownWidth = 170;
+
+        private readonly FrameworkElement status;
+        private readonly ComboBox owner;
+        private readonly ComboBox group;
+        private readonly FrameworkElement search;
+        private readonly TextBlock hint;
+        private double ownerWidth, groupWidth, filterHeight, searchHeight;
+        private bool wrapSearch, wrapDropdowns;
+
+        public FilterPanel(FrameworkElement status, ComboBox owner, ComboBox group, FrameworkElement search, TextBlock hint)
+        {
+            this.status = status;
+            this.owner = owner;
+            this.group = group;
+            this.search = search;
+            this.hint = hint;
+            Children.Add(status);
+            Children.Add(owner);
+            Children.Add(group);
+            Children.Add(search);
+        }
+
+        private static double DropdownLabelWidth(ComboBox box)
+        {
+            // Use the localized "all" option so the layout does not shift on each selection.
+            if (box.Items.Count == 0 || box.Items[0] is not ComboBoxItem { Content: string label })
+                return DefaultDropdownWidth;
+            var text = new FormattedText(label, CultureInfo.CurrentUICulture, box.FlowDirection,
+                new Typeface(box.FontFamily, box.FontStyle, box.FontWeight, box.FontStretch),
+                box.FontSize, box.Foreground, VisualTreeHelper.GetDpi(box).PixelsPerDip);
+            // Leave room for the selection presenter's left inset and the arrow in the ComboBox template.
+            return Math.Ceiling(text.Width) + 41;
+        }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            var unconstrained = new Size(double.PositiveInfinity, double.PositiveInfinity);
+            status.Measure(unconstrained);
+            hint.Measure(unconstrained);
+            var statusWidth = status.DesiredSize.Width;
+            var ownerMinimum = DropdownLabelWidth(owner);
+            var groupMinimum = DropdownLabelWidth(group);
+            ownerWidth = Math.Max(DefaultDropdownWidth, ownerMinimum);
+            groupWidth = Math.Max(DefaultDropdownWidth, groupMinimum);
+            var searchMinimum = Math.Clamp(hint.DesiredSize.Width, 128, DefaultDropdownWidth);
+            var width = double.IsPositiveInfinity(availableSize.Width)
+                ? statusWidth + ownerWidth + groupWidth + 2 * Gap + searchMinimum
+                : availableSize.Width;
+            var inlineSearchWidth = width - statusWidth - ownerWidth - groupWidth - 2 * Gap;
+            wrapSearch = inlineSearchWidth < searchMinimum;
+            wrapDropdowns = wrapSearch && statusWidth + ownerMinimum + groupMinimum + Gap > width;
+            if (wrapSearch)
+            {
+                var dropdownSpace = width - (wrapDropdowns ? 0 : statusWidth) - Gap;
+                var extra = Math.Max(0, (dropdownSpace - ownerMinimum - groupMinimum) / 2);
+                ownerWidth = Math.Min(ownerWidth, ownerMinimum + extra);
+                groupWidth = Math.Min(groupWidth, groupMinimum + extra);
+            }
+
+            owner.Measure(new Size(ownerWidth, availableSize.Height));
+            group.Measure(new Size(groupWidth, availableSize.Height));
+            search.Measure(new Size(wrapSearch ? width : inlineSearchWidth, availableSize.Height));
+            filterHeight = Math.Max(owner.DesiredSize.Height, group.DesiredSize.Height);
+            if (!wrapDropdowns) filterHeight = Math.Max(filterHeight, status.DesiredSize.Height);
+            searchHeight = search.DesiredSize.Height;
+            var height = wrapSearch ? filterHeight + Gap + searchHeight : Math.Max(filterHeight, searchHeight);
+            if (wrapDropdowns) height += status.DesiredSize.Height + Gap;
+            return new Size(width, height);
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            var statusWidth = status.DesiredSize.Width;
+            var top = wrapDropdowns ? status.DesiredSize.Height + Gap : 0;
+            var rowHeight = wrapSearch ? filterHeight : finalSize.Height;
+            status.Arrange(new Rect(0, 0, statusWidth, wrapDropdowns ? status.DesiredSize.Height : rowHeight));
+            var x = wrapDropdowns ? 0 : statusWidth;
+            owner.Arrange(new Rect(x, top, ownerWidth, rowHeight));
+            x += ownerWidth + Gap;
+            group.Arrange(new Rect(x, top, groupWidth, rowHeight));
+            x += groupWidth + Gap;
+            search.Arrange(wrapSearch
+                ? new Rect(0, top + rowHeight + Gap, finalSize.Width, searchHeight)
+                : new Rect(x, 0, Math.Max(0, finalSize.Width - x), rowHeight));
+            return finalSize;
+        }
     }
 
     private void OnStoreChanged() => Dispatcher.BeginInvoke(RebuildFiltersAndRender);
@@ -233,6 +315,8 @@ public sealed class TodoCenterWindow : Window
         SelectByTag(groupBox, prevGroup);
         suppressFilter = false;
 
+        // The first option affects the layout even if the selected labels did not change.
+        filterPanel.InvalidateMeasure();
         RenderList(all);
     }
 

@@ -239,6 +239,49 @@
             android:layout_height="1dp"
             android:background="@color/huiyi_line" />
 
+        <!-- Glossary Scope Selector (Global vs Project) -->
+        <LinearLayout
+            android:id="@+id/glossaryProjectScopeRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:minHeight="40dp"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="2dp">
+
+          <TextView
+              android:id="@+id/glossaryProjectScopeLabel"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:layout_marginEnd="10dp"
+              android:text="词库范围"
+              android:textColor="@color/huiyi_muted"
+              android:textSize="12.5sp"
+              android:textStyle="bold" />
+
+          <Spinner
+              android:id="@+id/glossaryProjectScopeSpinner"
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_weight="1"
+              android:minHeight="36dp"
+              android:spinnerMode="dropdown" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/glossaryProjectHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="4dp"
+            android:text="项目词只保存在本机。"
+            android:textColor="@color/huiyi_muted"
+            android:textSize="11.5sp"
+            android:visibility="gone" />
+
         <!-- Search Bar -->
         <LinearLayout
             android:id="@+id/glossarySearchBox"

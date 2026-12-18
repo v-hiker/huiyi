@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Styling;
 using HuiYi.Localization;
 
 namespace HuiYi.Mac;
@@ -22,14 +23,17 @@ public sealed class SpeakerNameWindow : CardWindow<string>
 
     /// `at`: where to open, in screen pixels (null: centred on `owner`).
     public static Task<string?> Ask(Window owner, PixelPoint? at, int number, string current) =>
-        new SpeakerNameWindow(at, number, current, isNew: false).Ask(owner);
+        new SpeakerNameWindow(at, number, current, isNew: false, darkOverride: owner is LivePanel).Ask(owner);
 
-    public static Task<string?> AskNew(Window owner, PixelPoint? at) => new SpeakerNameWindow(at, 0, "", isNew: true).Ask(owner);
+    public static Task<string?> AskNew(Window owner, PixelPoint? at) =>
+        new SpeakerNameWindow(at, 0, "", isNew: true, darkOverride: owner is LivePanel).Ask(owner);
 
-    public static Window ForSnapshot(int number, string current) => new SpeakerNameWindow(null, number, current, isNew: false);
+    public static Window ForSnapshot(int number, string current) =>
+        new SpeakerNameWindow(null, number, current, isNew: false, darkOverride: false);
 
-    private SpeakerNameWindow(PixelPoint? at, int number, string current, bool isNew)
+    private SpeakerNameWindow(PixelPoint? at, int number, string current, bool isNew, bool darkOverride)
     {
+        if (darkOverride) RequestedThemeVariant = ThemeVariant.Dark;
         if (at is { } p)
         {
             WindowStartupLocation = WindowStartupLocation.Manual;

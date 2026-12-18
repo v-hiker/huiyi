@@ -25,7 +25,7 @@ public sealed class MediaImportWindow : Window
     private CancellationTokenSource? cancellation;
     public string? ImportedId { get; private set; }
 
-    /// Media the recognizer can read (Media Foundation): the picker's filter and what a drop accepts.
+    /// The picker’s media filter and what a drop accepts.
     private static readonly string[] Kinds = [".wav", ".mp3", ".m4a", ".mp4", ".wma", ".aac", ".flac", ".wmv", ".avi", ".mov", ".mkv", ".webm"];
 
     public MediaImportWindow(AppModel model)
@@ -59,7 +59,7 @@ public sealed class MediaImportWindow : Window
         UiText.Set(hint, "Text", () => L.T("也可以把文件拖到这里 · 支持 WAV、MP3、M4A、MP4、FLAC 等"));
         inside.Children.Add(hint);
         drop.Child = inside;
-        drop.Background = System.Windows.Media.Brushes.White;
+        drop.Background = Theme.Surface;
         drop.CornerRadius = new CornerRadius(12);
         drop.Padding = new Thickness(20, 24, 20, 22);
         drop.AllowDrop = true;
@@ -129,7 +129,7 @@ public sealed class MediaImportWindow : Window
 
     private void Light(bool on)
     {
-        drop.Background = on ? Theme.PrimarySoft : System.Windows.Media.Brushes.White;
+        drop.Background = on ? Theme.PrimarySoft : Theme.Surface;
         outline.Stroke = on ? Theme.Primary : Theme.Line;
     }
 
@@ -168,6 +168,11 @@ public sealed class MediaImportWindow : Window
         }
     }
 
+    private Task<bool> ConfirmFfmpegDownload(long bytes, CancellationToken token) => Dispatcher.InvokeAsync(() =>
+        Dialog.Confirm(this, L.T("下载 FFmpeg？"),
+            L.F("Windows 无法解码此文件。下载约 {0} MB 的 FFmpeg 后，即可在本机提取音轨。", (bytes + 999_999) / 1_000_000),
+            L.T("下载并继续")), System.Windows.Threading.DispatcherPriority.Normal, token).Task;
+
     private async Task Run(string input, bool remote)
     {
         if (cancellation != null) return;
@@ -184,7 +189,19 @@ public sealed class MediaImportWindow : Window
         try
         {
             var reporter = new Progress<double>(value => progress.Value = value);
-            ImportedId = await model.ImportMedia(input, remote, saveAudio, ShowStage, reporter, token);
+            var ffmpegStages = new Progress<FfmpegImportStage>(stage =>
+            {
+                if (cancellation?.Token != token) return;
+                progress.IsIndeterminate = stage == FfmpegImportStage.Extracting;
+                UiText.Set(status, "Text", () => L.T(stage switch
+                {
+                    FfmpegImportStage.Downloading => "正在下载并校验 FFmpeg…",
+                    FfmpegImportStage.Extracting => "正在提取音轨…",
+                    _ => "正在识别音轨…",
+                }));
+            });
+            ImportedId = await model.ImportMedia(input, remote, saveAudio, ShowStage, reporter, token,
+                ConfirmFfmpegDownload, ffmpegStages);
         }
         catch (OperationCanceledException) { UiText.Set(status, "Text", () => L.T("已取消导入")); }
         catch (ModelsNotReadyException)

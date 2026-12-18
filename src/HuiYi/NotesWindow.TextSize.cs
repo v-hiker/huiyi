@@ -10,7 +10,7 @@ public partial class NotesWindow
 
     private void OpacityPopup_Opened(object? sender, EventArgs e)
     {
-        var pct = Math.Round(AppSettings.ClampReadingScale(model.Settings.ReadingScale) * 100);
+        var pct = Math.Round(model.Settings.EffectiveLivePanelReadingScale() * 100);
         syncingTextSize = true;
         QuickTextSizeSlider.Value = pct;
         QuickTextSizeValue.Text = $"{pct:0}%";
@@ -22,6 +22,6 @@ public partial class NotesWindow
         if (QuickTextSizeValue != null) QuickTextSizeValue.Text = $"{QuickTextSizeSlider.Value:0}%";
         // The slider reports a change while the window is still being built: only a hand on it counts.
         if (syncingTextSize || !IsLoaded) return;
-        model.SetReadingScale(QuickTextSizeSlider.Value / 100.0);
+        model.SetLivePanelReadingScale(QuickTextSizeSlider.Value / 100.0);
     }
 }

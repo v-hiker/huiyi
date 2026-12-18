@@ -18,7 +18,8 @@ public sealed partial class AppModel
     /// on the caller's context, as each step starts; `progress` goes from 0 to 1 while recognizing. The temporary files are
     /// removed whatever happens. Errors may mention private file paths, so callers log only the exception type.
     public async Task<string> ImportMedia(string input, bool remote, bool keepAudio, Action<ImportStage>? stage,
-        IProgress<double> progress, CancellationToken ct)
+        IProgress<double> progress, CancellationToken ct, Func<long, CancellationToken, Task<bool>>? ffmpegConsent = null,
+        IProgress<FfmpegImportStage>? ffmpegStages = null)
     {
         string? directory = null;
         var tempWav = keepAudio ? Path.Combine(Path.GetTempPath(), $"HuiYi-import-audio-{Guid.NewGuid():N}.wav") : null;
@@ -39,7 +40,7 @@ public sealed partial class AppModel
             }
             stage?.Invoke(ImportStage.Recognizing);
             var session = await Task.Run(() => WindowsMediaImport.Recognize(path, Recognizer!, Models,
-                Settings.SpeakerVoices, progress, ct, tempWav));
+                Settings.SpeakerVoices, progress, ct, tempWav, remote ? null : ffmpegConsent, ffmpegStages));
             if (title != null) session.Title = title;
             session.TemplateId = Settings.DefaultTemplateId;
             ct.ThrowIfCancellationRequested();

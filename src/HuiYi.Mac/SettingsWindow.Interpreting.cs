@@ -112,7 +112,7 @@ public sealed partial class SettingsWindow
         openVoices.HorizontalAlignment = HorizontalAlignment.Left;
         openVoices.Margin = new Thickness(-6, 2, 0, 0);
         var voices = Panel(Overline(L.T("播报声音")), cloneOn, clonePanel,
-            new Border { Height = 1, Background = Palette.Solid(0xEE, 0xF0, 0xF5), Margin = new Thickness(0, 12, 0, 2) },
+            new Border { Height = 1, Background = Palette.Line, Margin = new Thickness(0, 12, 0, 2) },
             voiceRow, Row(L.T("语速"), speeds), voiceMissing, voiceHelp, openVoices,
             Switch(L.T("播报时自己的耳机里也放一遍"), s.SpeakMonitor, on => { s.SpeakMonitor = on; Save(); }, 10));
         RenderVoiceClone(reloadFields: true);

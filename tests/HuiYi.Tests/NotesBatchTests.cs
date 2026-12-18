@@ -293,6 +293,33 @@ public sealed class NotesBatchIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task NoteRequestsUseOnlyTheMeetingProjectsTerms()
+    {
+        var store = new SessionStore(Path.Combine(folder, "sessions"));
+        var a = store.CreateGroup("Alpha project");
+        var b = store.CreateGroup("Beta project");
+        var glossary = new Glossary(Path.Combine(folder, "glossary.json"), store.HasGroup);
+        Assert.Equal(GlossaryWriteResult.Saved, glossary.SaveIn(a.Id, new() { Text = "AlphaTerm", Misheard = ["shared alias"] }));
+        Assert.Equal(GlossaryWriteResult.Saved, glossary.SaveIn(b.Id, new() { Text = "BetaTerm", Misheard = ["shared alias"] }));
+        var engine = new NotesEngine(client, store)
+        {
+            Language = () => "English",
+            Terms = glossary,
+            GlossaryProject = s => store.GroupOf(s.Id),
+        };
+        foreach (var group in new[] { a, b })
+        {
+            var session = store.Begin(group.Id);
+            session.Lines = [new() { Id = "a", Src = "We discussed the shared alias at the meeting." }];
+            store.End();
+            await engine.Update(session.Id, true);
+        }
+        Assert.Collection(prompts,
+            p => { Assert.Contains("AlphaTerm", p); Assert.DoesNotContain("BetaTerm", p); },
+            p => { Assert.Contains("BetaTerm", p); Assert.DoesNotContain("AlphaTerm", p); });
+    }
+
+    [Fact]
     public async Task RealClientOverlapsTwoRequestsWhilePreservingStartGate()
     {
         var store = new SessionStore(Path.Combine(folder, "sessions"));

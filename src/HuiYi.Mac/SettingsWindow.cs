@@ -41,11 +41,15 @@ public sealed partial class SettingsWindow : Window
 
         var tabBar = new Border
         {
-            Background = Palette.Solid(0xE8, 0xEB, 0xF2), CornerRadius = new CornerRadius(7), Padding = new Thickness(2),
+            Background = Palette.SegTrack, CornerRadius = new CornerRadius(7), Padding = new Thickness(2),
             HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 4), Child = tabs,
         };
         DockPanel.SetDock(tabBar, Dock.Top);
-        Content = new DockPanel { Children = { tabBar, pageHost } };
+        Content = new LayoutTransformControl
+        {
+            LayoutTransform = ReadingScale.UiTransform,
+            Child = new DockPanel { Children = { tabBar, pageHost } },
+        };
 
         void OnLanguage() => Dispatcher.UIThread.Post(Rebuild);
         void OnAi() => Dispatcher.UIThread.Post(() =>
@@ -227,7 +231,7 @@ public sealed partial class SettingsWindow : Window
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var b in buttons) row.Children.Add(b);
-        return new Border { Background = Palette.Solid(0xE8, 0xEB, 0xF2), CornerRadius = new CornerRadius(5), Padding = new Thickness(2), Child = row };
+        return new Border { Background = Palette.SegTrack, CornerRadius = new CornerRadius(5), Padding = new Thickness(2), Child = row };
     }
 
     private static TextBox Secret() => new() { PasswordChar = '•', Width = 280 };
@@ -317,18 +321,30 @@ public sealed partial class SettingsWindow : Window
             s.SubtitleFontSize = font.Value;
             Save();
         };
-        // The transcript and notes text, in the live panel and the records window.
+        // Independent reading scales for Records vs Live Panel.
         var readScale = new Slider
         {
             Classes = { "light" }, Width = 190, Minimum = 80, Maximum = 200, TickFrequency = 10, IsSnapToTickEnabled = true,
             Value = Math.Round(AppSettings.ClampReadingScale(s.ReadingScale) * 100),
         };
-        var readScaleText = Plain(L.F("逐字稿和纪要文字大小  {0:0}%", readScale.Value));
+        var readScaleText = Plain($"{L.T("会议记录文字大小")}  {readScale.Value:0}%");
         readScale.ValueChanged += (_, _) =>
         {
-            readScaleText.Text = L.F("逐字稿和纪要文字大小  {0:0}%", readScale.Value);
+            readScaleText.Text = $"{L.T("会议记录文字大小")}  {readScale.Value:0}%";
             if (loading) return;
             model.SetReadingScale(readScale.Value / 100.0);
+        };
+        var liveReadScale = new Slider
+        {
+            Classes = { "light" }, Width = 190, Minimum = 80, Maximum = 200, TickFrequency = 10, IsSnapToTickEnabled = true,
+            Value = Math.Round(s.EffectiveLivePanelReadingScale() * 100),
+        };
+        var liveReadScaleText = Plain($"{L.T("实时面板文字大小")}  {liveReadScale.Value:0}%");
+        liveReadScale.ValueChanged += (_, _) =>
+        {
+            liveReadScaleText.Text = $"{L.T("实时面板文字大小")}  {liveReadScale.Value:0}%";
+            if (loading) return;
+            model.SetLivePanelReadingScale(liveReadScale.Value / 100.0);
         };
         var opacity = new Slider
         {
@@ -353,6 +369,8 @@ public sealed partial class SettingsWindow : Window
             Row(L.T("收听时打开"), display, 0),
             SliderRow(fontText, font, 8),
             SliderRow(readScaleText, readScale, 4),
+            SliderRow(liveReadScaleText, liveReadScale, 4),
+            Helper(L.T("会议记录与实时面板的阅读文字大小各自独立，互不影响。")),
             SliderRow(opacityText, opacity, 4),
             Helper(L.T("调整实时面板和悬浮字幕的整体不透明度，方便透视查看背后的演示或会议画面。")),
             Switch(L.T("共享屏幕时，对对方隐藏实时面板和字幕"), s.HideFromCaptures, on => { s.HideFromCaptures = on; Save(); App.Instance.ApplyCapturable(); }, 10),
@@ -506,7 +524,7 @@ public sealed partial class SettingsWindow : Window
         refine.FontWeight = FontWeight.SemiBold;
         var refineCard = new Border
         {
-            Background = Palette.Ground, BorderBrush = Palette.Solid(0xE5, 0xE8, 0xF0), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
+            Background = Palette.Ground, BorderBrush = Palette.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
             Padding = new Thickness(12, 10), Margin = new Thickness(0, 10, 0, 0),
             Child = new StackPanel
             {
@@ -609,7 +627,7 @@ public sealed partial class SettingsWindow : Window
             else if (isActive && installed)
                 actions.Children.Add(new Border
                 {
-                    Background = Palette.Solid(0xE8, 0xEC, 0xFF), CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 3),
+                    Background = Palette.PrimarySoft, CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 3),
                     Child = new TextBlock { Text = L.T("使用中"), Foreground = Palette.Primary, FontSize = 12, FontWeight = FontWeight.SemiBold },
                 });
             else if (installed)
@@ -635,8 +653,8 @@ public sealed partial class SettingsWindow : Window
             if (isDownloading) stack.Children.Add(new ProgressBar { Height = 5, Margin = new Thickness(0, 8, 0, 0), Maximum = 100, Value = downloadPercent });
             asrModelList.Children.Add(new Border
             {
-                Background = isActive ? Palette.Solid(0xF3, 0xF5, 0xFF) : Brushes.White,
-                BorderBrush = isActive ? Palette.Primary : Palette.Solid(0xE4, 0xE7, 0xF0),
+                Background = isActive ? Palette.PrimarySoft : Palette.Surface,
+                BorderBrush = isActive ? Palette.Primary : Palette.Line,
                 BorderThickness = new Thickness(isActive ? 1.5 : 1), CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(12, 10), Margin = new Thickness(0, 0, 0, 8), Child = stack,
             });
@@ -962,7 +980,9 @@ public sealed partial class SettingsWindow : Window
             },
             Row(L.T("纪要用的语言"), Combo([("auto", L.T("跟字幕一致")), .. Languages.Target.Select(l => (l.Code, l.Name))], s.NotesLanguage, tag => { s.NotesLanguage = tag; Save(); })),
             Switch(L.T("开会时实时整理纪要"), s.LiveNotes, on => { s.LiveNotes = on; Save(); }, 10),
-            Helper(L.T("打开时，开会期间大约每 45 秒请 AI 更新一次纪要。关掉可以省下大部分 token：会议结束后整理一次，也可以随时点「生成纪要」。")));
+            Helper(L.T("打开时，开会期间大约每 45 秒请 AI 更新一次纪要。关掉可以省下大部分 token：会议结束后整理一次，也可以随时点「生成纪要」。")),
+            Switch(L.T("生成纪要时一并生成整理稿"), s.CleanupWithNotes, on => { s.CleanupWithNotes = on; Save(); }, 10),
+            Helper(L.T("整理稿接近逐字稿的长度，会额外消耗与逐字稿相当的 AI 用量。")));
 
         RenderProviders();
         RenderKey();
@@ -1499,6 +1519,32 @@ public sealed partial class SettingsWindow : Window
     private Control BuildGeneral()
     {
         var s = model.Settings;
+        var themeSeg = SegBar(
+            Seg(L.T("跟随系统"), "apptheme", s.Theme == AppTheme.System, () => { if (!loading) model.SetTheme(AppTheme.System); }),
+            Seg(L.T("日间"), "apptheme", s.Theme == AppTheme.Light, () => { if (!loading) model.SetTheme(AppTheme.Light); }),
+            Seg(L.T("夜间"), "apptheme", s.Theme == AppTheme.Dark, () => { if (!loading) model.SetTheme(AppTheme.Dark); }));
+        var uiScale = new Slider
+        {
+            Classes = { "light" }, Width = 150, Minimum = 80, Maximum = 200, TickFrequency = 5, IsSnapToTickEnabled = true,
+            Value = Math.Round(AppSettings.ClampUiScale(s.UiScale) * 100),
+        };
+        var uiScaleText = Plain(L.F("界面缩放  {0:0}%", uiScale.Value));
+        var uiScaleReset = Btn(L.T("重置为 100%"), "ghost", () => uiScale.Value = 100);
+        uiScaleReset.IsVisible = Math.Abs(uiScale.Value - 100) >= 0.5;
+        uiScale.ValueChanged += (_, _) =>
+        {
+            uiScaleText.Text = L.F("界面缩放  {0:0}%", uiScale.Value);
+            uiScaleReset.IsVisible = Math.Abs(uiScale.Value - 100) >= 0.5;
+            if (loading) return;
+            model.SetUiScale(uiScale.Value / 100.0);
+        };
+        var uiScaleRight = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center,
+            Children = { uiScale, uiScaleReset },
+        };
+        DockPanel.SetDock(uiScaleRight, Dock.Right);
+        var uiScaleRow = new DockPanel { Margin = new Thickness(0, 12, 0, 0), Children = { uiScaleRight, uiScaleText } };
         var language = Panel(
             Row(L.T("界面语言"), Combo([("auto", L.T("跟随系统")), ("zh-CN", "简体中文"), ("zh-TW", "繁體中文"), ("en", "English"), ("ja", "日本語"), ("ko", "한국어")],
                 s.UiLanguage, tag =>
@@ -1508,7 +1554,11 @@ public sealed partial class SettingsWindow : Window
                     // After this event: the pages are built again, this box with them.
                     Dispatcher.UIThread.Post(() => L.SetLanguage(tag));
                 }, 210), 0),
-            Helper(L.T("切换后立即生效。字幕和纪要语言可分别设置。")));
+            Helper(L.T("切换后立即生效。字幕和纪要语言可分别设置。")),
+            Row(L.T("界面主题"), themeSeg, 12),
+            Helper(L.T("切换界面主题后立即生效；实时面板和悬浮字幕保持深色悬浮风格。")),
+            uiScaleRow,
+            Helper(L.T("按比例缩放会议记录、设置等桌面窗口，高分屏下更易阅读；过窄屏幕会自动收窄避免超出桌面。")));
         // The switch reads the launch agent itself: it can be removed in System Settings › Login Items too.
         var inBundle = MacLoginItem.AppPath() != null;
         var login = Switch(L.T("登录 Mac 后自动启动"), MacLoginItem.Enabled, on =>

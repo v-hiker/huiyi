@@ -79,7 +79,7 @@ public partial class TemplateWindow : Window
             Background = selected ? Theme.PrimarySoft : Brushes.Transparent, CornerRadius = new CornerRadius(5),
             Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 1, 6, 1), Cursor = Cursors.Hand, Child = body,
         };
-        row.MouseEnter += (_, _) => { if (t.Id != current.Id) row.Background = new SolidColorBrush(Color.FromRgb(0xF5, 0xF6, 0xFA)); };
+        row.MouseEnter += (_, _) => { if (t.Id != current.Id) row.Background = Theme.SurfaceHover; };
         row.MouseLeave += (_, _) => { if (t.Id != current.Id) row.Background = Brushes.Transparent; };
         row.MouseLeftButtonUp += (_, _) => Show(t);
         return row;
@@ -197,11 +197,11 @@ public partial class TemplateWindow : Window
             DockPanel.SetDock(up, Dock.Right);
             head.Children.Add(up);
             var title = Field(s.Title, v => s.Title = v, L.T("这一部分的标题"), width: 260, strong: true);
-            title.Background = Brushes.White;
+            title.Background = Theme.Surface;
             head.Children.Add(title);
             box.Children.Add(head);
             var what = Field(s.Instruction, v => s.Instruction = v, L.T("AI 在这里写什么（一句话）"), top: 8);
-            what.Background = Brushes.White;
+            what.Background = Theme.Surface;
             box.Children.Add(what);
             var opts = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
             var style = new ComboBox { MinWidth = 170, Margin = new Thickness(0, 0, 16, 0) };
@@ -219,7 +219,7 @@ public partial class TemplateWindow : Window
         }
         return new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF8, 0xFB)), CornerRadius = new CornerRadius(6),
+            Background = Theme.SurfaceRaised, CornerRadius = new CornerRadius(6),
             Padding = new Thickness(14, 10, 12, 12), Margin = new Thickness(0, 8, 0, 0), Child = box,
         };
     }

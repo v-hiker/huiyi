@@ -217,7 +217,7 @@ public sealed class SetupActivity : AppCompatActivity
         {
             var dp = TypedValue.ApplyDimension(ComplexUnitType.Dip, 1, Resources!.DisplayMetrics!);
             var badgeBg = new GradientDrawable();
-            badgeBg.SetColor(Color.ParseColor("#ECEEFC"));
+            badgeBg.SetColor(AppColors.PrimarySoft(this));
             badgeBg.SetCornerRadius(12f * dp);
             stepBadge.Background = badgeBg;
         }
@@ -422,8 +422,8 @@ public sealed class SetupActivity : AppCompatActivity
             Text = L.T("测试连接"),
             TextSize = 13f,
         };
-        setupRemoteTestBtn.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(Color.ParseColor("#ECEEFC"));
-        setupRemoteTestBtn.SetTextColor(Color.ParseColor("#4F5BD5"));
+        setupRemoteTestBtn.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(new Color(AppColors.PrimarySoft(this)));
+        setupRemoteTestBtn.SetTextColor(new Color(AppColors.Primary(this)));
         setupRemoteTestBtn.CornerRadius = Dp(10);
         var tbLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent);
         tbLp.SetMargins(0, 0, Dp(8), 0);
@@ -436,7 +436,7 @@ public sealed class SetupActivity : AppCompatActivity
             Text = L.T("保存并启用"),
             TextSize = 13f,
         };
-        setupRemoteSaveBtn.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(Color.ParseColor("#4F5BD5"));
+        setupRemoteSaveBtn.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(new Color(AppColors.Primary(this)));
         setupRemoteSaveBtn.SetTextColor(Color.White);
         setupRemoteSaveBtn.CornerRadius = Dp(10);
         setupRemoteSaveBtn.Click += async (_, _) => await SaveSetupRemoteAsync();
@@ -452,13 +452,13 @@ public sealed class SetupActivity : AppCompatActivity
         if (setupRemoteTestBtn != null) setupRemoteTestBtn.Enabled = false;
         if (setupRemoteSaveBtn != null) setupRemoteSaveBtn.Enabled = false;
         setupRemoteStatusText.Visibility = ViewStates.Visible;
-        setupRemoteStatusText.SetTextColor(Color.ParseColor("#646B80"));
+        setupRemoteStatusText.SetTextColor(new Color(AppColors.Muted(this)));
         setupRemoteStatusText.Text = L.T("正在测试连接…");
         try
         {
             var res = await RemoteAsrRecognizer.TestConnectionAsync(setupRemoteForm.CollectSettings(), setupRemoteForm.EffectiveApiKey());
             if (IsDestroyed || IsFinishing) return;
-            setupRemoteStatusText.SetTextColor(Color.ParseColor(res.Ok ? "#22B07D" : "#D5484D"));
+            setupRemoteStatusText.SetTextColor(new Color(res.Ok ? AppColors.OnAir(this) : AppColors.Danger(this)));
             setupRemoteStatusText.Text = res.Message;
         }
         finally
@@ -479,7 +479,7 @@ public sealed class SetupActivity : AppCompatActivity
         if (!cfg.HasValidEndpoint())
         {
             setupRemoteStatusText.Visibility = ViewStates.Visible;
-            setupRemoteStatusText.SetTextColor(Color.ParseColor("#D5484D"));
+            setupRemoteStatusText.SetTextColor(new Color(AppColors.Danger(this)));
             setupRemoteStatusText.Text = L.T("请输入有效的远程 ASR 接口地址");
             return;
         }
@@ -487,7 +487,7 @@ public sealed class SetupActivity : AppCompatActivity
         if (preset.RequiresKey && string.IsNullOrWhiteSpace(setupRemoteForm.EffectiveApiKey()))
         {
             setupRemoteStatusText.Visibility = ViewStates.Visible;
-            setupRemoteStatusText.SetTextColor(Color.ParseColor("#D5484D"));
+            setupRemoteStatusText.SetTextColor(new Color(AppColors.Danger(this)));
             setupRemoteStatusText.Text = L.T("请先填写远程 ASR 的 API Key");
             return;
         }
@@ -496,7 +496,7 @@ public sealed class SetupActivity : AppCompatActivity
         if (setupRemoteTestBtn != null) setupRemoteTestBtn.Enabled = false;
         if (setupRemoteSaveBtn != null) setupRemoteSaveBtn.Enabled = false;
         setupRemoteStatusText.Visibility = ViewStates.Visible;
-        setupRemoteStatusText.SetTextColor(Color.ParseColor("#646B80"));
+        setupRemoteStatusText.SetTextColor(new Color(AppColors.Muted(this)));
         setupRemoteStatusText.Text = Model.Models.IsVadReady
             ? L.T("正在保存并应用…")
             : L.T("正在下载轻量语音检测模型（约 1.8 MB）…");
@@ -509,12 +509,12 @@ public sealed class SetupActivity : AppCompatActivity
             if (ok)
             {
                 setupRemoteForm.ClearTypedKeyAfterSave();
-                setupRemoteStatusText.SetTextColor(Color.ParseColor("#22B07D"));
+                setupRemoteStatusText.SetTextColor(new Color(AppColors.OnAir(this)));
                 setupRemoteStatusText.Text = L.T("✓ 远程已就绪");
             }
             else
             {
-                setupRemoteStatusText.SetTextColor(Color.ParseColor("#D5484D"));
+                setupRemoteStatusText.SetTextColor(new Color(AppColors.Danger(this)));
                 setupRemoteStatusText.Text = L.T("下载语音检测模型失败，请检查网络后重试");
             }
         }
@@ -548,9 +548,9 @@ public sealed class SetupActivity : AppCompatActivity
             };
             card.SetGravity(GravityFlags.CenterVertical);
             var bg = new GradientDrawable();
-            bg.SetColor(Color.ParseColor(selected ? "#F3F5FF" : "#FFFFFF"));
+            bg.SetColor(selected ? AppColors.PrimarySoft(this) : AppColors.Surface(this));
             bg.SetCornerRadius(12f * dp);
-            bg.SetStroke(Dp(selected ? 1.5f : 1f), Color.ParseColor(selected ? "#4F5BD5" : "#E2E5EF"));
+            bg.SetStroke(Dp(selected ? 1.5f : 1f), new Color(selected ? AppColors.Primary(this) : AppColors.Line(this)));
             card.Background = bg;
             card.SetPadding(Dp(14), Dp(11), Dp(14), Dp(11));
             var lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);
@@ -560,8 +560,8 @@ public sealed class SetupActivity : AppCompatActivity
             var radio = new View(this);
             var rBg = new GradientDrawable();
             rBg.SetShape(ShapeType.Oval);
-            rBg.SetColor(Color.White);
-            rBg.SetStroke(Dp(selected ? 4.5f : 1.5f), Color.ParseColor(selected ? "#4F5BD5" : "#B8BECE"));
+            rBg.SetColor(AppColors.Surface(this));
+            rBg.SetStroke(Dp(selected ? 4.5f : 1.5f), new Color(selected ? AppColors.Primary(this) : AppColors.LineStrong(this)));
             radio.Background = rBg;
             var rLp = new LinearLayout.LayoutParams(Dp(16), Dp(16));
             rLp.SetMargins(0, 0, Dp(12), 0);
@@ -571,12 +571,12 @@ public sealed class SetupActivity : AppCompatActivity
             var col = new LinearLayout(this) { Orientation = Orientation.Vertical };
             col.LayoutParameters = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f);
             var title = new TextView(this) { Text = titleText, TextSize = 14.5f };
-            title.SetTextColor(Color.ParseColor("#1E2235"));
+            title.SetTextColor(new Color(AppColors.Ink(this)));
             title.SetTypeface(null, TypefaceStyle.Bold);
             col.AddView(title);
 
             var desc = new TextView(this) { Text = descText, TextSize = 12f };
-            desc.SetTextColor(Color.ParseColor("#646B80"));
+            desc.SetTextColor(new Color(AppColors.Muted(this)));
             var dLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);
             dLp.SetMargins(0, Dp(2), 0, 0);
             desc.LayoutParameters = dLp;
@@ -586,7 +586,7 @@ public sealed class SetupActivity : AppCompatActivity
             if (!string.IsNullOrEmpty(badgeText))
             {
                 var badge = new TextView(this) { Text = badgeText, TextSize = 11.5f };
-                badge.SetTextColor(Color.ParseColor("#22B07D"));
+                badge.SetTextColor(new Color(AppColors.OnAir(this)));
                 badge.SetTypeface(null, TypefaceStyle.Bold);
                 var bLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent);
                 bLp.SetMargins(Dp(8), 0, 0, 0);
@@ -679,10 +679,10 @@ public sealed class SetupActivity : AppCompatActivity
 
         if (ready)
         {
-            modelsProgress.SetIndicatorColor(Color.ParseColor("#22B07D"));
+            modelsProgress.SetIndicatorColor(AppColors.OnAir(this));
             modelsProgress.Progress = 1000;
             modelsStatusText.Text = L.T("✓ 模型已就绪");
-            modelsStatusText.SetTextColor(Color.ParseColor("#22B07D"));
+            modelsStatusText.SetTextColor(new Color(AppColors.OnAir(this)));
             modelsDetailText.Text = L.F("当前模型：{0}", L.T(activeInfo.NameKey));
             modelsStartBtn.Visibility = ViewStates.Gone;
             modelsCancelBtn.Visibility = ViewStates.Gone;
@@ -691,10 +691,10 @@ public sealed class SetupActivity : AppCompatActivity
         {
             var done = Math.Max(Volatile.Read(ref lastDoneBytes), verified);
             var permille = totalBytes > 0 ? (int)Math.Clamp(done * 1000L / totalBytes, 0, 1000) : 0;
-            modelsProgress.SetIndicatorColor(Color.ParseColor("#4F5BD5"));
+            modelsProgress.SetIndicatorColor(AppColors.Primary(this));
             modelsProgress.Progress = permille;
             modelsStatusText.Text = L.F("已下载 {0:0.0} / {1:0.0} MB", done / 1_000_000.0, totalBytes / 1_000_000.0);
-            modelsStatusText.SetTextColor(Color.ParseColor("#1E2235"));
+            modelsStatusText.SetTextColor(new Color(AppColors.Ink(this)));
             modelsDetailText.Text = L.T("下载完成后才能继续");
             modelsStartBtn.Visibility = ViewStates.Gone;
             modelsCancelBtn.Visibility = ViewStates.Visible;
@@ -706,27 +706,27 @@ public sealed class SetupActivity : AppCompatActivity
 
             if (downloadError != null)
             {
-                modelsProgress.SetIndicatorColor(Color.ParseColor("#D9822B"));
+                modelsProgress.SetIndicatorColor(AppColors.Warn(this));
                 modelsStatusText.Text = L.T("下载失败：") + downloadError;
-                modelsStatusText.SetTextColor(Color.ParseColor("#D9822B"));
+                modelsStatusText.SetTextColor(new Color(AppColors.Warn(this)));
             }
             else if (wasCanceled)
             {
-                modelsProgress.SetIndicatorColor(Color.ParseColor("#4F5BD5"));
+                modelsProgress.SetIndicatorColor(AppColors.Primary(this));
                 modelsStatusText.Text = L.T("已取消下载，可随时继续");
-                modelsStatusText.SetTextColor(Color.ParseColor("#646B80"));
+                modelsStatusText.SetTextColor(new Color(AppColors.Muted(this)));
             }
             else if (verified > 0)
             {
-                modelsProgress.SetIndicatorColor(Color.ParseColor("#4F5BD5"));
+                modelsProgress.SetIndicatorColor(AppColors.Primary(this));
                 modelsStatusText.Text = L.F("已下载 {0:0.0} / {1:0.0} MB", verified / 1_000_000.0, totalBytes / 1_000_000.0);
-                modelsStatusText.SetTextColor(Color.ParseColor("#1E2235"));
+                modelsStatusText.SetTextColor(new Color(AppColors.Ink(this)));
             }
             else
             {
-                modelsProgress.SetIndicatorColor(Color.ParseColor("#4F5BD5"));
+                modelsProgress.SetIndicatorColor(AppColors.Primary(this));
                 modelsStatusText.Text = L.T("尚未下载");
-                modelsStatusText.SetTextColor(Color.ParseColor("#1E2235"));
+                modelsStatusText.SetTextColor(new Color(AppColors.Ink(this)));
             }
 
             modelsDetailText.Text = verified > 0
@@ -913,14 +913,14 @@ public sealed class SetupActivity : AppCompatActivity
             if (transientModelHint != null)
             {
                 aiModelHint.Text = transientModelHint;
-                aiModelHint.SetTextColor(Color.ParseColor("#D9822B"));
+                aiModelHint.SetTextColor(new Color(AppColors.Warn(this)));
             }
             else
             {
                 aiModelHint.Text = preset.Models.Length > 0
                     ? L.T("可以从列表里选，也可以直接输入模型名")
                     : L.T("直接输入模型名，或先填 key 再获取列表");
-                aiModelHint.SetTextColor(Color.ParseColor("#646B80"));
+                aiModelHint.SetTextColor(new Color(AppColors.Muted(this)));
             }
         }
 
@@ -938,7 +938,7 @@ public sealed class SetupActivity : AppCompatActivity
         if (transientAiError != null)
         {
             aiStatusText.Text = transientAiError;
-            aiStatusText.SetTextColor(Color.ParseColor("#D9822B"));
+            aiStatusText.SetTextColor(new Color(AppColors.Warn(this)));
             aiStatusText.Visibility = ViewStates.Visible;
             return;
         }
@@ -968,12 +968,12 @@ public sealed class SetupActivity : AppCompatActivity
 
         var color = ai.State switch
         {
-            AiClient.KeyState.Ok => "#22B07D",
-            AiClient.KeyState.Invalid or AiClient.KeyState.Unreachable => "#D9822B",
-            _ => "#646B80",
+            AiClient.KeyState.Ok => AppColors.OnAir(this),
+            AiClient.KeyState.Invalid or AiClient.KeyState.Unreachable => AppColors.Warn(this),
+            _ => AppColors.Muted(this),
         };
         aiStatusText.Text = message;
-        aiStatusText.SetTextColor(Color.ParseColor(color));
+        aiStatusText.SetTextColor(new Color(color));
         aiStatusText.Visibility = ViewStates.Visible;
     }
 

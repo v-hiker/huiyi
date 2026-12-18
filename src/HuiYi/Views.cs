@@ -71,7 +71,7 @@ public sealed class LineVM : INotifyPropertyChanged
         }
     }
     public string StarGlyph => starred ? "★" : "☆";
-    public Brush StarBrush => starred ? StarGoldLight : Theme.Grey2;
+    public Brush StarBrush => starred ? (Theme.IsDark ? StarGoldNight : StarGoldLight) : Theme.Grey2;
     public Brush StarBrushNight => starred ? StarGoldNight : Theme.NightMuted;
     public double StarOpacity => starred ? 1.0 : 0.45;
 

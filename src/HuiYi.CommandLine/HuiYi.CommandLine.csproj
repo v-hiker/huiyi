@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>HuiYi.CommandLine</RootNamespace>
-    <Version>0.6.26</Version>
+    <Version>0.8.0</Version>
     <!-- huiyi on Windows, huiyi-cli on a Mac (a bundle's MacOS folder cannot hold both HuiYi and huiyi on a
          case-insensitive disk). $(HuiYiPlatform) comes from Directory.Build.props, which defaults it to the build
          machine's OS: macOS gives mac, anything else windows. -->

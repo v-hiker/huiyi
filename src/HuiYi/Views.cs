@@ -132,6 +132,55 @@ public sealed class LineVM : INotifyPropertyChanged
         set => Set(ref isChecked, value);
     }
 
+    private bool isPlayingActive;
+    public bool IsPlayingActive
+    {
+        get => isPlayingActive;
+        set => Set(ref isPlayingActive, value);
+    }
+
+    private bool isRangeMode;
+    public bool IsRangeMode
+    {
+        get => isRangeMode;
+        set
+        {
+            if (isRangeMode == value) return;
+            isRangeMode = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(RangeCheckVisibility));
+        }
+    }
+    public Visibility RangeCheckVisibility => isRangeMode ? Visibility.Visible : Visibility.Collapsed;
+
+    private bool isRangeSelected;
+    public bool IsRangeSelected
+    {
+        get => isRangeSelected;
+        set => Set(ref isRangeSelected, value);
+    }
+
+    private bool isRangePreview;
+    public bool IsRangePreview
+    {
+        get => isRangePreview;
+        set => Set(ref isRangePreview, value);
+    }
+
+    private string rangeTag = "";
+    public string RangeTag
+    {
+        get => rangeTag;
+        set
+        {
+            if (rangeTag == value) return;
+            rangeTag = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(RangeTagVisibility));
+        }
+    }
+    public Visibility RangeTagVisibility => string.IsNullOrEmpty(rangeTag) ? Visibility.Collapsed : Visibility.Visible;
+
     /// `start`: the meeting's start, so the line shows the real time it was said.
     public LineVM(TranscriptLine l, DateTime start)
     {
@@ -182,9 +231,10 @@ public sealed class LineVM : INotifyPropertyChanged
     /// label: a voice gets its number only after a few lines, and then its earlier lines show it too).
     /// `showDst`: false hides translations (the live panel with translation switched off).
     /// `shown`: the live panel's translations as on screen (see MeetingController.Shown).
+    /// `newestFirst`: orders newest utterance at index 0 incrementally (avoids clear/rebuild and order flips).
     public static void Sync(ObservableCollection<LineVM> list, Session s, bool showDst = true,
         Func<string, string?>? shown = null, SpeakerDisplayMode displayMode = SpeakerDisplayMode.Name,
-        bool canReplay = false)
+        bool canReplay = false, bool newestFirst = false)
     {
         var numbers = SpeakerLabels.Numbers(s);
         var names = SpeakerLabels.Names(s);
@@ -192,12 +242,23 @@ public sealed class LineVM : INotifyPropertyChanged
         for (var i = list.Count - 1; i >= 0; i--)
             if (!present.Contains(list[i].Id)) list.RemoveAt(i);
         var known = list.ToDictionary(v => v.Id);
-        foreach (var l in s.Lines)
+        for (var i = 0; i < s.Lines.Count; i++)
         {
-            if (!known.TryGetValue(l.Id, out var vm))
+            var l = newestFirst ? s.Lines[s.Lines.Count - 1 - i] : s.Lines[i];
+            if (known.TryGetValue(l.Id, out var vm))
+            {
+                if (!(i < list.Count && ReferenceEquals(list[i], vm)))
+                {
+                    var cur = list.IndexOf(vm);
+                    if (cur >= 0) list.Move(cur, i);
+                    else list.Insert(i, vm);
+                }
+            }
+            else
             {
                 vm = new LineVM(l, s.StartedAt);
-                list.Add(vm);
+                known[l.Id] = vm;
+                list.Insert(i, vm);
             }
             var number = numbers.TryGetValue(l.Id, out var n) ? n : (int?)null;
             var rawName = number is { } speaker && names.TryGetValue(speaker, out var nm) ? nm : null;

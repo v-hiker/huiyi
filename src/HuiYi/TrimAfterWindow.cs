@@ -12,42 +12,38 @@ namespace HuiYi.App;
 /// artifacts (transcript lines and/or local audio file) should be trimmed from that point onward.
 public sealed record TrimAfterChoice(double CutoffSeconds, string? AnchorLineId, bool DeleteLines, bool TrimAudio);
 
-/// Lightweight modal dialog for trimming transcript lines and/or local recording from a time point onward.
+/// Sentence-anchored confirmation dialog for deleting trailing transcript lines and/or trimming
+/// the local recording from that point onward — without requiring manual timestamp input.
 public sealed class TrimAfterWindow : Window
 {
-    private readonly IReadOnlyList<TranscriptLine> sessionLines;
-    private readonly bool hasAudio;
-    private readonly double audioDurationSeconds;
-    private readonly TextBox timeBox;
-    private readonly TextBlock errorText;
-    private readonly CheckBox deleteLinesCheck;
-    private readonly TextBlock linePreviewText;
+    private readonly double cutoffSeconds;
+    private readonly string? anchorLineId;
+    private readonly bool canDeleteLines;
+    private readonly bool canTrimAudio;
+    private readonly CheckBox? deleteLinesCheck;
     private readonly CheckBox? trimAudioCheck;
     private readonly Button confirmBtn;
-    private string? activeAnchorLineId;
-    private double? exactCutoffSeconds;
-    private bool userWantsDeleteLines = true;
-    private bool userWantsTrimAudio;
-    private bool suppressTextChanged;
     private TrimAfterChoice? result;
 
     public static TrimAfterChoice? Ask(
         Window owner,
         IReadOnlyList<TranscriptLine> sessionLines,
-        double initialCutoffSeconds,
+        double cutoffSeconds,
         string? anchorLineId,
+        string? anchorSpeaker,
+        string? anchorTimeLabel,
         bool hasAudio,
         double audioDurationSeconds,
-        double currentAudioPositionSeconds,
         bool defaultTrimAudio)
     {
         var w = new TrimAfterWindow(
             sessionLines,
-            initialCutoffSeconds,
+            cutoffSeconds,
             anchorLineId,
+            anchorSpeaker,
+            anchorTimeLabel,
             hasAudio,
             audioDurationSeconds,
-            currentAudioPositionSeconds,
             defaultTrimAudio)
         {
             Owner = owner?.IsVisible == true ? owner : null,
@@ -59,19 +55,22 @@ public sealed class TrimAfterWindow : Window
 
     private TrimAfterWindow(
         IReadOnlyList<TranscriptLine> sessionLines,
-        double initialCutoffSeconds,
+        double cutoffSeconds,
         string? anchorLineId,
+        string? anchorSpeaker,
+        string? anchorTimeLabel,
         bool hasAudio,
         double audioDurationSeconds,
-        double currentAudioPositionSeconds,
         bool defaultTrimAudio)
     {
-        this.sessionLines = sessionLines;
-        this.hasAudio = hasAudio;
-        this.audioDurationSeconds = audioDurationSeconds;
-        activeAnchorLineId = anchorLineId;
-        exactCutoffSeconds = Math.Max(0, initialCutoffSeconds);
-        userWantsTrimAudio = defaultTrimAudio;
+        this.cutoffSeconds = Math.Max(0, cutoffSeconds);
+        this.anchorLineId = anchorLineId;
+
+        var affected = SessionStore.LinesAtOrAfter(sessionLines, this.cutoffSeconds, anchorLineId);
+        canDeleteLines = affected.Count > 0;
+        canTrimAudio = hasAudio && (this.cutoffSeconds <= 0.1 || audioDurationSeconds <= 0 || this.cutoffSeconds < audioDurationSeconds - 0.1);
+
+        var titleText = canDeleteLines ? L.T("从此句删至末尾") : L.T("截断后续录音");
 
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -81,166 +80,169 @@ public sealed class TrimAfterWindow : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI");
-        UiText.Set(this, "Title", () => L.T("按时间节点截断后续内容"));
+        Title = titleText;
 
-        var body = new StackPanel { Width = 480 };
+        var body = new StackPanel { Width = 468 };
 
-        body.Children.Add(UiText.Bind(new TextBlock
+        body.Children.Add(new TextBlock
         {
-            Text = L.T("按时间节点截断后续内容"),
+            Text = titleText,
             FontSize = 16,
             FontWeight = FontWeights.SemiBold,
             Foreground = Theme.Ink,
-        }, ("Text", () => L.T("按时间节点截断后续内容"))));
+        });
 
-        body.Children.Add(UiText.Bind(new TextBlock
-        {
-            Text = L.T("从指定时间点起清理不再需要的末尾片段，操作后无法恢复。"),
-            FontSize = 12.5,
-            Foreground = Theme.Muted,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 4, 0, 14),
-        }, ("Text", () => L.T("从指定时间点起清理不再需要的末尾片段，操作后无法恢复。"))));
-
-        body.Children.Add(UiText.Bind(new TextBlock
-        {
-            Text = L.T("起始时间点"),
-            FontSize = 12,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = Theme.Muted,
-            Margin = new Thickness(0, 0, 0, 6),
-        }, ("Text", () => L.T("起始时间点"))));
-
-        var timeRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        timeBox = new TextBox
-        {
-            Text = TranscriptExport.Clock(Math.Max(0, initialCutoffSeconds)),
-            Style = (Style)Application.Current.FindResource("Field"),
-            Width = 128,
-            FontSize = 13.5,
-            VerticalContentAlignment = VerticalAlignment.Center,
-        };
-        timeBox.TextChanged += (_, _) =>
-        {
-            if (suppressTextChanged) return;
-            activeAnchorLineId = null;
-            exactCutoffSeconds = null;
-            RefreshPreview();
-        };
-        timeRow.Children.Add(timeBox);
-
-        timeRow.Children.Add(UiText.Bind(new TextBlock
-        {
-            Text = L.T("格式 mm:ss 或 h:mm:ss"),
-            FontSize = 11.5,
-            Foreground = Theme.Faint,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(10, 0, 0, 0),
-        }, ("Text", () => L.T("格式 mm:ss 或 h:mm:ss"))));
-
-        if (hasAudio && currentAudioPositionSeconds > 0.1)
-        {
-            var usePosBtn = new Button
-            {
-                Content = L.F("用当前进度 ({0})", TranscriptExport.Clock(currentAudioPositionSeconds)),
-                Style = (Style)Application.Current.FindResource("GhostBtn"),
-                FontSize = 11.5,
-                Padding = new Thickness(8, 3, 8, 3),
-                Margin = new Thickness(8, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            usePosBtn.Click += (_, _) =>
-            {
-                suppressTextChanged = true;
-                activeAnchorLineId = null;
-                exactCutoffSeconds = currentAudioPositionSeconds;
-                timeBox.Text = TranscriptExport.Clock(currentAudioPositionSeconds);
-                suppressTextChanged = false;
-                RefreshPreview();
-            };
-            timeRow.Children.Add(usePosBtn);
-        }
-        body.Children.Add(timeRow);
-
-        errorText = new TextBlock
-        {
-            FontSize = 11.5,
-            Foreground = Theme.Danger,
-            Margin = new Thickness(0, 6, 0, 0),
-            Visibility = Visibility.Collapsed,
-        };
-        body.Children.Add(errorText);
-
-        var optionsCard = new Border
+        var anchorCard = new Border
         {
             Background = Theme.SurfaceRaised,
             BorderBrush = Theme.Line,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(14, 12, 14, 12),
+            Padding = new Thickness(14, 10, 14, 10),
             Margin = new Thickness(0, 14, 0, 0),
         };
-        var optionsStack = new StackPanel();
+        var anchorStack = new StackPanel();
+        if (canDeleteLines)
+        {
+            var first = affected[0];
+            var timeLabel = !string.IsNullOrWhiteSpace(anchorTimeLabel) ? anchorTimeLabel : TranscriptExport.Clock(first.T);
+            var metaLeft = !string.IsNullOrWhiteSpace(anchorSpeaker) ? $"{anchorSpeaker} · {timeLabel}" : timeLabel;
 
-        deleteLinesCheck = new CheckBox
-        {
-            FontSize = 13,
-            Foreground = Theme.Ink,
-            IsChecked = true,
-            VerticalContentAlignment = VerticalAlignment.Center,
-        };
-        deleteLinesCheck.Click += (_, _) =>
-        {
-            userWantsDeleteLines = deleteLinesCheck.IsChecked == true;
-            UpdateConfirmState();
-        };
-        optionsStack.Children.Add(deleteLinesCheck);
+            var metaRow = new DockPanel();
+            var countText = new TextBlock
+            {
+                Text = L.F("共 {0} 句", affected.Count),
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Theme.Danger,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            DockPanel.SetDock(countText, Dock.Right);
+            metaRow.Children.Add(countText);
+            metaRow.Children.Add(new TextBlock
+            {
+                Text = metaLeft,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Theme.Muted,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+            anchorStack.Children.Add(metaRow);
 
-        linePreviewText = new TextBlock
+            var snippet = first.Src.Replace('\r', ' ').Replace('\n', ' ').Trim();
+            anchorStack.Children.Add(new TextBlock
+            {
+                Text = snippet,
+                FontSize = 13,
+                Foreground = Theme.Ink,
+                TextWrapping = TextWrapping.Wrap,
+                MaxHeight = 40,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 6, 0, 0),
+            });
+        }
+        else
         {
-            FontSize = 11.5,
-            Foreground = Theme.Faint,
-            Margin = new Thickness(22, 4, 0, 0),
-            TextWrapping = TextWrapping.Wrap,
-        };
-        optionsStack.Children.Add(linePreviewText);
+            anchorStack.Children.Add(new TextBlock
+            {
+                Text = L.F("起始进度：{0}", TranscriptExport.Clock(this.cutoffSeconds)),
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Theme.Ink,
+            });
+        }
+        anchorCard.Child = anchorStack;
+        body.Children.Add(anchorCard);
 
-        if (hasAudio)
+        var clock = TranscriptExport.Clock(this.cutoffSeconds);
+        if (canDeleteLines && canTrimAudio)
         {
+            var optionsStack = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+            deleteLinesCheck = new CheckBox
+            {
+                Content = L.F("同时删除该句及之后的逐字稿（共 {0} 句）", affected.Count),
+                FontSize = 13,
+                Foreground = Theme.Ink,
+                IsChecked = true,
+                VerticalContentAlignment = VerticalAlignment.Center,
+            };
+            deleteLinesCheck.Click += (_, _) => UpdateConfirmState();
+            optionsStack.Children.Add(deleteLinesCheck);
+
+            var audioText = this.cutoffSeconds <= 0.1
+                ? (audioDurationSeconds > 0
+                    ? L.F("删除本场全部本地录音（共 {0}）", TranscriptExport.Clock(audioDurationSeconds))
+                    : L.T("删除本场全部本地录音"))
+                : (audioDurationSeconds > 0
+                    ? L.F("同时截断 {0} 之后的本地录音（保留 00:00 – {0}，删去后 {1}）",
+                        clock,
+                        TranscriptExport.Clock(Math.Max(0, audioDurationSeconds - this.cutoffSeconds)))
+                    : L.F("同时截断 {0} 之后的本地录音", clock));
+
             trimAudioCheck = new CheckBox
             {
+                Content = audioText,
                 FontSize = 13,
                 Foreground = Theme.Ink,
                 IsChecked = defaultTrimAudio,
                 Margin = new Thickness(0, 10, 0, 0),
                 VerticalContentAlignment = VerticalAlignment.Center,
             };
-            trimAudioCheck.Click += (_, _) =>
-            {
-                userWantsTrimAudio = trimAudioCheck.IsChecked == true;
-                UpdateConfirmState();
-            };
+            trimAudioCheck.Click += (_, _) => UpdateConfirmState();
             optionsStack.Children.Add(trimAudioCheck);
+
+            body.Children.Add(optionsStack);
+        }
+        else if (canDeleteLines)
+        {
+            body.Children.Add(new TextBlock
+            {
+                Text = L.F("将删除此句及之后的共 {0} 句逐字稿，删除后无法恢复。", affected.Count),
+                FontSize = 12.5,
+                Foreground = Theme.Muted,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 12, 0, 0),
+            });
+        }
+        else if (canTrimAudio)
+        {
+            var audioSummary = this.cutoffSeconds <= 0.1
+                ? (audioDurationSeconds > 0
+                    ? L.F("将删除本场全部本地录音（共 {0}），删除后无法恢复。", TranscriptExport.Clock(audioDurationSeconds))
+                    : L.T("将删除本场全部本地录音，删除后无法恢复。"))
+                : (audioDurationSeconds > 0
+                    ? L.F("将截断 {0} 之后的本地录音（保留 00:00 – {0}，删去后 {1}），操作后无法恢复。",
+                        clock,
+                        TranscriptExport.Clock(Math.Max(0, audioDurationSeconds - this.cutoffSeconds)))
+                    : L.F("将截断 {0} 之后的本地录音，操作后无法恢复。", clock));
+
+            body.Children.Add(new TextBlock
+            {
+                Text = audioSummary,
+                FontSize = 12.5,
+                Foreground = Theme.Muted,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 12, 0, 0),
+            });
         }
 
-        optionsCard.Child = optionsStack;
-        body.Children.Add(optionsCard);
-
-        var cancelBtn = UiText.Bind(new Button
+        var cancelBtn = new Button
         {
             Content = L.T("取消"),
             Style = (Style)Application.Current.FindResource("Btn"),
             Padding = new Thickness(18, 6, 18, 6),
             Margin = new Thickness(0, 0, 8, 0),
             IsCancel = true,
-        }, ("Content", () => L.T("取消")));
+        };
 
-        confirmBtn = UiText.Bind(new Button
+        confirmBtn = new Button
         {
             Content = L.T("确认删除"),
             Style = (Style)Application.Current.FindResource("DangerBtn"),
             Padding = new Thickness(18, 6, 18, 6),
-        }, ("Content", () => L.T("确认删除")));
+            IsEnabled = canDeleteLines || canTrimAudio,
+        };
         confirmBtn.Click += (_, _) => TryConfirm();
 
         var footer = new StackPanel
@@ -283,113 +285,23 @@ public sealed class TrimAfterWindow : Window
             if (e.ButtonState == MouseButtonState.Pressed && !IsInsideInteractive(e.OriginalSource as DependencyObject))
                 DragMove();
         };
-        Loaded += (_, _) =>
-        {
-            RefreshPreview();
-            timeBox.Focus();
-            timeBox.SelectAll();
-        };
+        Loaded += (_, _) => confirmBtn.Focus();
     }
 
-    private bool TryParseCutoff(out double cutoff)
+    private void UpdateConfirmState()
     {
-        if (exactCutoffSeconds is { } exact)
-        {
-            cutoff = exact;
-            return true;
-        }
-        return TranscriptExport.TryParseClock(timeBox.Text, out cutoff);
-    }
-
-    private void RefreshPreview()
-    {
-        if (!TryParseCutoff(out var cutoff))
-        {
-            errorText.Text = L.T("请输入有效时间，如 12:30 或 1:42:06");
-            errorText.Visibility = Visibility.Visible;
-
-            deleteLinesCheck.IsEnabled = false;
-            deleteLinesCheck.IsChecked = false;
-            deleteLinesCheck.Content = L.T("删除该时间点及之后的逐字稿");
-            linePreviewText.Visibility = Visibility.Collapsed;
-
-            if (trimAudioCheck != null)
-            {
-                trimAudioCheck.IsEnabled = false;
-                trimAudioCheck.IsChecked = false;
-                trimAudioCheck.Content = L.T("截断该时间点之后的本地录音");
-            }
-            UpdateConfirmState(validTime: false);
-            return;
-        }
-
-        errorText.Visibility = Visibility.Collapsed;
-        var affected = SessionStore.LinesAtOrAfter(sessionLines, cutoff, activeAnchorLineId);
-        if (affected.Count > 0)
-        {
-            deleteLinesCheck.IsEnabled = true;
-            deleteLinesCheck.IsChecked = userWantsDeleteLines;
-            deleteLinesCheck.Content = L.F("删除该时间点及之后的逐字稿（共 {0} 句）", affected.Count);
-            var first = affected[0];
-            var snippet = first.Src.Replace('\r', ' ').Replace('\n', ' ').Trim();
-            if (snippet.Length > 34) snippet = snippet[..34] + "…";
-            linePreviewText.Text = L.F("起始句：{0} · {1}", TranscriptExport.Clock(first.T), snippet);
-            linePreviewText.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            deleteLinesCheck.IsEnabled = false;
-            deleteLinesCheck.IsChecked = false;
-            deleteLinesCheck.Content = L.T("此后无逐字稿可删除");
-            linePreviewText.Visibility = Visibility.Collapsed;
-        }
-
-        if (trimAudioCheck != null)
-        {
-            if (cutoff <= 0.1)
-            {
-                trimAudioCheck.IsEnabled = true;
-                trimAudioCheck.IsChecked = userWantsTrimAudio;
-                trimAudioCheck.Content = audioDurationSeconds > 0
-                    ? L.F("删除本场全部本地录音（共 {0}）", TranscriptExport.Clock(audioDurationSeconds))
-                    : L.T("删除本场全部本地录音");
-            }
-            else if (audioDurationSeconds <= 0 || cutoff < audioDurationSeconds - 0.1)
-            {
-                trimAudioCheck.IsEnabled = true;
-                trimAudioCheck.IsChecked = userWantsTrimAudio;
-                trimAudioCheck.Content = audioDurationSeconds > 0
-                    ? L.F("截断该时间点之后的本地录音（保留 00:00 – {0}，删去后 {1}）",
-                        TranscriptExport.Clock(cutoff),
-                        TranscriptExport.Clock(Math.Max(0, audioDurationSeconds - cutoff)))
-                    : L.F("截断该时间点之后的本地录音（保留 00:00 – {0}）", TranscriptExport.Clock(cutoff));
-            }
-            else
-            {
-                trimAudioCheck.IsEnabled = false;
-                trimAudioCheck.IsChecked = false;
-                trimAudioCheck.Content = L.F("本地录音总长 {0}，该时间点后无录音可截断", TranscriptExport.Clock(audioDurationSeconds));
-            }
-        }
-
-        UpdateConfirmState(validTime: true);
-    }
-
-    private void UpdateConfirmState(bool? validTime = null)
-    {
-        var okTime = validTime ?? TryParseCutoff(out _);
-        var anyAction = (deleteLinesCheck.IsEnabled && deleteLinesCheck.IsChecked == true)
-            || (trimAudioCheck is { IsEnabled: true, IsChecked: true });
-        confirmBtn.IsEnabled = okTime && anyAction;
+        var delLines = deleteLinesCheck != null ? deleteLinesCheck.IsChecked == true : canDeleteLines;
+        var trimAudio = trimAudioCheck != null ? trimAudioCheck.IsChecked == true : canTrimAudio;
+        confirmBtn.IsEnabled = delLines || trimAudio;
     }
 
     private void TryConfirm()
     {
-        if (!confirmBtn.IsEnabled || !TryParseCutoff(out var cutoff)) return;
-        var delLines = deleteLinesCheck.IsEnabled && deleteLinesCheck.IsChecked == true;
-        var trimAudio = trimAudioCheck is { IsEnabled: true, IsChecked: true };
+        if (!confirmBtn.IsEnabled) return;
+        var delLines = deleteLinesCheck != null ? deleteLinesCheck.IsChecked == true : canDeleteLines;
+        var trimAudio = trimAudioCheck != null ? trimAudioCheck.IsChecked == true : canTrimAudio;
         if (!delLines && !trimAudio) return;
-        result = new TrimAfterChoice(cutoff, activeAnchorLineId, delLines, trimAudio);
+        result = new TrimAfterChoice(cutoffSeconds, anchorLineId, delLines, trimAudio);
         Close();
     }
 

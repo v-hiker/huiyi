@@ -147,69 +147,83 @@
             </DockPanel>
 
             <Grid Grid.Row="3" Margin="4,0,4,6">
-                <ScrollViewer x:Name="LinesScroll" VerticalScrollBarVisibility="Auto" Padding="12,4,12,4">
-                    <DockPanel LastChildFill="True">
-                        <Border x:Name="LivePanel" DockPanel.Dock="Bottom" Visibility="Collapsed" BorderBrush="#3A3F55" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,8"
-                                LayoutTransform="{StaticResource LiveReadingTransform}">
-                            <StackPanel>
-                                <TextBlock x:Name="LiveWho" Foreground="#8E94A8" FontSize="11"/>
-                                <TextBlock x:Name="LiveDst" Foreground="#E8EAF2" FontSize="15" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                <TextBlock x:Name="LiveSrc" Foreground="#6E7488" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                            </StackPanel>
-                        </Border>
-                        <TextBlock x:Name="EmptyHint" DockPanel.Dock="Top" FontSize="13" Foreground="#6E7488" TextWrapping="Wrap" Margin="2,16,2,0"
-                                   Text="{local:Loc Key='电脑里有人说话时，逐字稿会一句句出现在这里。'}"/>
-                        <ItemsControl x:Name="LinesList">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid x:Name="liveRow" Background="Transparent" Margin="0,0,0,14" LayoutTransform="{StaticResource LiveReadingTransform}">
-                                        <Grid.ContextMenu>
-                                            <ContextMenu>
-                                                <MenuItem Header="{local:Loc Key='复制原文'}" Click="CopyLineSrc_Click"/>
-                                                <MenuItem Header="{local:Loc Key='复制译文'}" Click="CopyLineDst_Click"/>
-                                                <MenuItem Header="{local:Loc Key='复制全部'}" Click="CopyLineAll_Click"/>
-                                            </ContextMenu>
-                                        </Grid.ContextMenu>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="3"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Rectangle Fill="{Binding WhoBrush}" RadiusX="1.5" RadiusY="1.5"/>
-                                        <StackPanel Grid.Column="1" Margin="10,0,0,0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Border x:Name="whoChip" CornerRadius="4" Padding="4,0,4,1" Margin="-4,0,0,0" Background="Transparent"
-                                                        Cursor="Hand" ToolTip="{local:Loc Key='点击修改、重命名或合并发言人'}" MouseLeftButtonUp="Who_Click">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="{Binding Who}" Foreground="{Binding WhoBrush}" FontSize="11" FontWeight="SemiBold"/>
-                                                        <TextBlock x:Name="pen" Text="✎" Foreground="{Binding WhoBrush}" FontSize="10" Margin="4,0,0,0" Opacity="0"/>
-                                                    </StackPanel>
-                                                </Border>
-                                                <TextBlock Text="{Binding Time}" Foreground="#5F6578" FontSize="11" Margin="4,0,0,0" VerticalAlignment="Center"/>
-                                                <TextBlock Text="{Binding StarGlyph}" Foreground="{Binding StarBrushNight}" Opacity="{Binding StarOpacity}"
-                                                           FontSize="12" Margin="8,0,0,0" Cursor="Hand" VerticalAlignment="Center"
-                                                           ToolTip="{local:Loc Key='标星重点（AI 整理纪要时优先纳入）'}" MouseLeftButtonUp="Star_Click"/>
-                                                <TextBlock x:Name="copyBtn" Text="&#xE8C8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                                           Foreground="#8E94A8" Opacity="0" FontSize="11" Margin="8,0,0,0" Cursor="Hand"
-                                                           VerticalAlignment="Center" ToolTip="{local:Loc Key='复制这一句'}" MouseLeftButtonUp="CopyLineBtn_Click"/>
-                                            </StackPanel>
-                                            <TextBlock Text="{Binding Dst}" Visibility="{Binding DstVisibility}" FontSize="15" Foreground="#F2F3F8" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                            <TextBlock Text="{Binding Src}" Foreground="#8E94A8" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                <DockPanel x:Name="LinesScroll" LastChildFill="True">
+                    <Border x:Name="LivePanel" DockPanel.Dock="Bottom" Visibility="Collapsed" BorderBrush="#3A3F55" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="12,4,12,8"
+                            LayoutTransform="{StaticResource LiveReadingTransform}">
+                        <StackPanel>
+                            <TextBlock x:Name="LiveWho" Foreground="#8E94A8" FontSize="11"/>
+                            <TextBlock x:Name="LiveDst" Foreground="#E8EAF2" FontSize="15" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            <TextBlock x:Name="LiveSrc" Foreground="#6E7488" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="EmptyHint" DockPanel.Dock="Top" FontSize="13" Foreground="#6E7488" TextWrapping="Wrap" Margin="14,20,14,0"
+                               Text="{local:Loc Key='电脑里有人说话时，逐字稿会一句句出现在这里。'}"/>
+                    <!-- Only the lines in view are made: a long meeting has ~1000+ lines, and realizing them all
+                         on a transparent Topmost layered window stalls the UI thread and DWM for tens of seconds. -->
+                    <ItemsControl x:Name="LinesList" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Standard"
+                                  VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True">
+                        <ItemsControl.Template>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <ScrollViewer x:Name="LinesScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                              CanContentScroll="True" Focusable="False" Padding="12,4,12,4" Loaded="LinesScrollViewer_Loaded">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid x:Name="liveRow" Background="Transparent" Margin="0,0,0,14" LayoutTransform="{StaticResource LiveReadingTransform}">
+                                    <Grid.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="{local:Loc Key='复制原文'}" Click="CopyLineSrc_Click"/>
+                                            <MenuItem Header="{local:Loc Key='复制译文'}" Click="CopyLineDst_Click"/>
+                                            <MenuItem Header="{local:Loc Key='复制全部'}" Click="CopyLineAll_Click"/>
+                                        </ContextMenu>
+                                    </Grid.ContextMenu>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="3"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Rectangle Fill="{Binding WhoBrush}" RadiusX="1.5" RadiusY="1.5"/>
+                                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border x:Name="whoChip" CornerRadius="4" Padding="4,0,4,1" Margin="-4,0,0,0" Background="Transparent"
+                                                    Cursor="Hand" ToolTip="{local:Loc Key='点击修改、重命名或合并发言人'}" MouseLeftButtonUp="Who_Click">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Who}" Foreground="{Binding WhoBrush}" FontSize="11" FontWeight="SemiBold"/>
+                                                    <TextBlock x:Name="pen" Text="✎" Foreground="{Binding WhoBrush}" FontSize="10" Margin="4,0,0,0" Opacity="0"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <TextBlock Text="{Binding Time}" Foreground="#5F6578" FontSize="11" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding StarGlyph}" Foreground="{Binding StarBrushNight}" Opacity="{Binding StarOpacity}"
+                                                       FontSize="12" Margin="8,0,0,0" Cursor="Hand" VerticalAlignment="Center"
+                                                       ToolTip="{local:Loc Key='标星重点（AI 整理纪要时优先纳入）'}" MouseLeftButtonUp="Star_Click"/>
+                                            <TextBlock x:Name="copyBtn" Text="&#xE8C8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                       Foreground="#8E94A8" Opacity="0" FontSize="11" Margin="8,0,0,0" Cursor="Hand"
+                                                       VerticalAlignment="Center" ToolTip="{local:Loc Key='复制这一句'}" MouseLeftButtonUp="CopyLineBtn_Click"/>
                                         </StackPanel>
-                                    </Grid>
-                                    <DataTemplate.Triggers>
-                                        <Trigger SourceName="whoChip" Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="whoChip" Property="Background" Value="#2C3148"/>
-                                            <Setter TargetName="pen" Property="Opacity" Value="0.9"/>
-                                        </Trigger>
-                                        <Trigger SourceName="liveRow" Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="copyBtn" Property="Opacity" Value="0.85"/>
-                                        </Trigger>
-                                    </DataTemplate.Triggers>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </DockPanel>
-                </ScrollViewer>
+                                        <TextBlock Text="{Binding Dst}" Visibility="{Binding DstVisibility}" FontSize="15" Foreground="#F2F3F8" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                        <TextBlock Text="{Binding Src}" Foreground="#8E94A8" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                                <DataTemplate.Triggers>
+                                    <Trigger SourceName="whoChip" Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="whoChip" Property="Background" Value="#2C3148"/>
+                                        <Setter TargetName="pen" Property="Opacity" Value="0.9"/>
+                                    </Trigger>
+                                    <Trigger SourceName="liveRow" Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="copyBtn" Property="Opacity" Value="0.85"/>
+                                    </Trigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
                 <ScrollViewer x:Name="NotesScroll" VerticalScrollBarVisibility="Auto" Padding="14,4,14,4" Visibility="Collapsed">
                     <ContentControl x:Name="NotesHost" LayoutTransform="{StaticResource LiveReadingTransform}"/>
                 </ScrollViewer>

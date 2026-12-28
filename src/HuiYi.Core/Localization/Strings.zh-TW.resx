@@ -5977,4 +5977,115 @@
   <data name="无法播放本场录音，请检查系统播放设备后重试。" xml:space="preserve">
     <value>無法播放本場錄音，請檢查系統播放裝置後重試。</value>
   </data>
+  <data name="编辑此句" xml:space="preserve">
+    <value>編輯此句</value>
+  </data>
+  <data name="删除此句 / 删除范围…" xml:space="preserve">
+    <value>刪除此句 / 刪除範圍…</value>
+  </data>
+  <data name="删除至某一句…" xml:space="preserve">
+    <value>刪除至某一句…</value>
+  </data>
+  <data name="从此句删至末尾" xml:space="preserve">
+    <value>從此句刪至結尾</value>
+  </data>
+  <data name="从此句删至末尾…" xml:space="preserve">
+    <value>從此句刪至結尾…</value>
+  </data>
+  <data name="从此句删至末尾（共 {0} 句）" xml:space="preserve">
+    <value>從此句刪至結尾（共 {0} 句）</value>
+  </data>
+  <data name="删至某句…" xml:space="preserve">
+    <value>刪至某句…</value>
+  </data>
+  <data name="删至末尾" xml:space="preserve">
+    <value>刪至結尾</value>
+  </data>
+  <data name="删至末尾 (共 {0} 句)" xml:space="preserve">
+    <value>刪至結尾 (共 {0} 句)</value>
+  </data>
+  <data name="回到逐字稿并点击结束句，删除该段内容" xml:space="preserve">
+    <value>回到逐字稿並點擊結束句，刪除該段內容</value>
+  </data>
+  <data name="删除此句及之后共 {0} 句" xml:space="preserve">
+    <value>刪除此句及之後共 {0} 句</value>
+  </data>
+  <data name="已选起点 {0}「{1}」— 请点击要删除的结束句" xml:space="preserve">
+    <value>已選起點 {0}「{1}」— 請點擊要刪除的結束句</value>
+  </data>
+  <data name="将删除从 {0}「{1}」到 {2}「{3}」的共 {4} 句逐字稿，删除后无法恢复。" xml:space="preserve">
+    <value>將刪除從 {0}「{1}」到 {2}「{3}」的共 {4} 句逐字稿，刪除後無法復原。</value>
+  </data>
+  <data name="截断后续录音" xml:space="preserve">
+    <value>截斷後續錄音</value>
+  </data>
+  <data name="起始进度：{0}" xml:space="preserve">
+    <value>起始進度：{0}</value>
+  </data>
+  <data name="共 {0} 句" xml:space="preserve">
+    <value>共 {0} 句</value>
+  </data>
+  <data name="同时删除该句及之后的逐字稿（共 {0} 句）" xml:space="preserve">
+    <value>同時刪除該句及之後的逐字稿（共 {0} 句）</value>
+  </data>
+  <data name="同时截断 {0} 之后的本地录音（保留 00:00 – {0}，删去后 {1}）" xml:space="preserve">
+    <value>同時截斷 {0} 之後的本地錄音（保留 00:00 – {0}，刪去後 {1}）</value>
+  </data>
+  <data name="同时截断 {0} 之后的本地录音" xml:space="preserve">
+    <value>同時截斷 {0} 之後的本地錄音</value>
+  </data>
+  <data name="将删除本场全部本地录音（共 {0}），删除后无法恢复。" xml:space="preserve">
+    <value>將刪除本場全部本地錄音（共 {0}），刪除後無法復原。</value>
+  </data>
+  <data name="将删除本场全部本地录音，删除后无法恢复。" xml:space="preserve">
+    <value>將刪除本場全部本地錄音，刪除後無法復原。</value>
+  </data>
+  <data name="将截断 {0} 之后的本地录音（保留 00:00 – {0}，删去后 {1}），操作后无法恢复。" xml:space="preserve">
+    <value>將截斷 {0} 之後的本地錄音（保留 00:00 – {0}，刪去後 {1}），操作後無法復原。</value>
+  </data>
+  <data name="将截断 {0} 之后的本地录音，操作后无法恢复。" xml:space="preserve">
+    <value>將截斷 {0} 之後的本地錄音，操作後無法復原。</value>
+  </data>
+  <data name="将删除此句及之后的共 {0} 句逐字稿，删除后无法恢复。" xml:space="preserve">
+    <value>將刪除此句及之後的共 {0} 句逐字稿，刪除後無法復原。</value>
+  </data>
+  <data name="回到当前句" xml:space="preserve">
+    <value>回到目前句</value>
+  </data>
+  <data name="从此截断" xml:space="preserve">
+    <value>從此截斷</value>
+  </data>
+  <data name="从当前定位句起删除后续逐字稿并可同步截断录音" xml:space="preserve">
+    <value>從目前定位句起刪除後續逐字稿並可同步截斷錄音</value>
+  </data>
+  <data name="多选模式" xml:space="preserve">
+    <value>多選模式</value>
+  </data>
+  <data name="起点" xml:space="preserve">
+    <value>起點</value>
+  </data>
+  <data name="终点" xml:space="preserve">
+    <value>終點</value>
+  </data>
+  <data name="已选" xml:space="preserve">
+    <value>已選</value>
+  </data>
+  <data name="取消选中" xml:space="preserve">
+    <value>取消選取</value>
+  </data>
+  <data name="退出删除" xml:space="preserve">
+    <value>退出刪除</value>
+  </data>
+  <data name="范围删除模式：请点击起点句" xml:space="preserve">
+    <value>範圍刪除模式：請點擊起點句</value>
+  </data>
+  <data name="已选起点 {0}「{1}」— 请点击结束句" xml:space="preserve">
+    <value>已選起點 {0}「{1}」— 請點擊結束句</value>
+  </data>
+  <data name="已选 {0} 句（{1} – {2}）" xml:space="preserve">
+    <value>已選 {0} 句（{1} – {2}）</value>
+  </data>
+  <data name="从此句开始播放" xml:space="preserve">
+    <value>從此句開始播放</value>
+  </data>
 </root>

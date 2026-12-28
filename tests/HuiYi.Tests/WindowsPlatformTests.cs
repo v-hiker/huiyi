@@ -266,6 +266,231 @@ public sealed class WindowsPlatformTests : IDisposable
         Assert.Equal(res.AudioPath, AudioArchive.FindAudioFile(sessionDir));
     }
 
+    [Fact]
+    public async Task AudioDeviceSwitchCoordinator_SwitchesOnlyWhenDefaultDeviceChanges()
+    {
+        var desired = "dev-a";
+        var opened = new List<(int Token, string Device)>();
+        var stops = 0;
+        AudioDeviceSwitchCoordinator? coord = null;
+        coord = new AudioDeviceSwitchCoordinator(
+            () => desired,
+            token =>
+            {
+                opened.Add((token, desired));
+                coord!.MarkOpened(token, desired);
+                return true;
+            },
+            () => stops++,
+            debounceMs: 25,
+            retryDelaysMs: [20, 20]);
+
+        var t0 = coord.StartAndBeginSession();
+        coord.MarkOpened(t0, "dev-a");
+
+        // Same device ID: no stop or reopen glitch.
+        coord.NotifyDeviceChanged();
+        await Task.Delay(120);
+        Assert.Equal(0, stops);
+        Assert.Empty(opened);
+        Assert.True(coord.IsCurrentCapture(t0));
+
+        // Different device ID: switches once and retires old capture token.
+        desired = "dev-b";
+        coord.NotifyDeviceChanged();
+        await Task.Delay(120);
+        Assert.Equal(1, stops);
+        Assert.Single(opened);
+        Assert.Equal("dev-b", opened[0].Device);
+        Assert.False(coord.IsCurrentCapture(t0));
+        Assert.True(coord.IsCurrentCapture(opened[0].Token));
+        Assert.Equal("dev-b", coord.CurrentDeviceId);
+        coord.Dispose();
+    }
+
+    [Fact]
+    public async Task AudioDeviceSwitchCoordinator_CoalescesRapidDeviceChanges()
+    {
+        var desired = "dev-1";
+        var opens = 0;
+        var stops = 0;
+        AudioDeviceSwitchCoordinator? coord = null;
+        coord = new AudioDeviceSwitchCoordinator(
+            () => desired,
+            token =>
+            {
+                Interlocked.Increment(ref opens);
+                coord!.MarkOpened(token, desired);
+                return true;
+            },
+            () => Interlocked.Increment(ref stops),
+            debounceMs: 60,
+            retryDelaysMs: [20]);
+
+        var t0 = coord.StartAndBeginSession();
+        coord.MarkOpened(t0, "dev-0");
+
+        for (var i = 1; i <= 5; i++)
+        {
+            desired = $"dev-{i}";
+            coord.NotifyDeviceChanged();
+            await Task.Delay(15);
+        }
+        await Task.Delay(180);
+
+        Assert.Equal(1, stops);
+        Assert.Equal(1, opens);
+        Assert.Equal("dev-5", coord.CurrentDeviceId);
+        coord.Dispose();
+    }
+
+    [Fact]
+    public async Task AudioDeviceSwitchCoordinator_IgnoresStaleCaptureStoppedAndCancelsOnStop()
+    {
+        var opens = 0;
+        var stops = 0;
+        AudioDeviceSwitchCoordinator? coord = null;
+        coord = new AudioDeviceSwitchCoordinator(
+            () => "dev-a",
+            token =>
+            {
+                Interlocked.Increment(ref opens);
+                coord!.MarkOpened(token, "dev-a");
+                return true;
+            },
+            () => Interlocked.Increment(ref stops),
+            debounceMs: 25,
+            retryDelaysMs: [25]);
+
+        var t0 = coord.StartAndBeginSession();
+        coord.MarkOpened(t0, "dev-a");
+
+        // Stale token callback must be completely ignored.
+        coord.NotifyCaptureStopped(t0 - 1, delayMs: 10);
+        await Task.Delay(80);
+        Assert.Equal(0, stops);
+        Assert.Equal(0, opens);
+
+        // Pending switch must cancel cleanly on Stop().
+        coord.NotifyCaptureStopped(t0, delayMs: 80);
+        coord.Stop();
+        await Task.Delay(160);
+        Assert.Equal(0, stops);
+        Assert.Equal(0, opens);
+        coord.Dispose();
+    }
+
+    [Fact]
+    public async Task AudioDeviceSwitchCoordinator_RetriesTransientOpenFailureThenRecovers()
+    {
+        var attempts = 0;
+        var recovered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        AudioDeviceSwitchCoordinator? coord = null;
+        coord = new AudioDeviceSwitchCoordinator(
+            () => "dev-bt",
+            token =>
+            {
+                var n = Interlocked.Increment(ref attempts);
+                if (n < 3) return false;
+                coord!.MarkOpened(token, "dev-bt");
+                recovered.TrySetResult(true);
+                return true;
+            },
+            () => { },
+            debounceMs: 15,
+            retryDelaysMs: [20, 20, 20]);
+
+        var t0 = coord.StartAndBeginSession();
+        coord.MarkOpened(t0, "dev-old");
+        coord.NotifyDeviceChanged();
+
+        var completed = await Task.WhenAny(recovered.Task, Task.Delay(1000));
+        Assert.Same(recovered.Task, completed);
+        Assert.Equal(3, attempts);
+        Assert.Equal("dev-bt", coord.CurrentDeviceId);
+        coord.Dispose();
+    }
+
+    [Fact]
+    public void FindActiveLineIndex_MatchesLyricPlaybackAndScrubbing()
+    {
+        double[] ts = [2.0, 5.0, 12.5, 20.0];
+
+        Assert.Equal(-1, HuiYi.App.MainWindow.FindActiveLineIndex([], 0.0));
+        Assert.Equal(-1, HuiYi.App.MainWindow.FindActiveLineIndex(ts, 0.5, clampToFirst: false));
+        Assert.Equal(0, HuiYi.App.MainWindow.FindActiveLineIndex(ts, 0.5, clampToFirst: true));
+        Assert.Equal(0, HuiYi.App.MainWindow.FindActiveLineIndex(ts, 1.9, clampToFirst: false));
+        Assert.Equal(1, HuiYi.App.MainWindow.FindActiveLineIndex(ts, 5.0));
+        Assert.Equal(1, HuiYi.App.MainWindow.FindActiveLineIndex(ts, 10.2));
+        Assert.Equal(2, HuiYi.App.MainWindow.FindActiveLineIndex(ts, 12.4));
+        Assert.Equal(3, HuiYi.App.MainWindow.FindActiveLineIndex(ts, 99.0));
+    }
+
+    [Fact]
+    public void LineDeleteFlow_StepExitClearsSelectionFirstThenExitsMode()
+    {
+        Assert.Equal((false, false), HuiYi.App.LineDeleteFlow.StepExit(inMode: false, hasSelection: false));
+        Assert.Equal((false, false), HuiYi.App.LineDeleteFlow.StepExit(inMode: false, hasSelection: true));
+        Assert.Equal((true, true), HuiYi.App.LineDeleteFlow.StepExit(inMode: true, hasSelection: true));
+        Assert.Equal((false, false), HuiYi.App.LineDeleteFlow.StepExit(inMode: true, hasSelection: false));
+    }
+
+    [Fact]
+    public void LineDeleteFlow_ComputeRangeBoundsHandlesForwardBackwardAndSingleLine()
+    {
+        string[] ids = ["a", "b", "c", "d"];
+
+        Assert.Null(HuiYi.App.LineDeleteFlow.ComputeRangeBounds([], "a", "b"));
+        Assert.Null(HuiYi.App.LineDeleteFlow.ComputeRangeBounds(ids, null, "b"));
+        Assert.Null(HuiYi.App.LineDeleteFlow.ComputeRangeBounds(ids, "missing", "b"));
+        Assert.Equal((1, 1), HuiYi.App.LineDeleteFlow.ComputeRangeBounds(ids, "b", null));
+        Assert.Equal((1, 1), HuiYi.App.LineDeleteFlow.ComputeRangeBounds(ids, "b", "b"));
+        Assert.Equal((1, 3), HuiYi.App.LineDeleteFlow.ComputeRangeBounds(ids, "b", "d"));
+        Assert.Equal((1, 3), HuiYi.App.LineDeleteFlow.ComputeRangeBounds(ids, "d", "b"));
+    }
+
+    [Fact]
+    public void LineVM_Sync_SupportsNewestFirstIncrementallyWithoutFlippingOrder()
+    {
+        var session = new Session
+        {
+            StartedAt = new DateTime(2026, 12, 28, 10, 0, 0, DateTimeKind.Utc),
+            Lines =
+            [
+                new TranscriptLine { Id = "L1", T = 1, Src = "第一句" },
+                new TranscriptLine { Id = "L2", T = 2, Src = "第二句" },
+                new TranscriptLine { Id = "L3", T = 3, Src = "第三句" },
+            ],
+        };
+        var vms = new System.Collections.ObjectModel.ObservableCollection<HuiYi.App.LineVM>();
+        var events = new List<System.Collections.Specialized.NotifyCollectionChangedEventArgs>();
+        vms.CollectionChanged += (_, e) => events.Add(e);
+
+        HuiYi.App.LineVM.Sync(vms, session, newestFirst: true);
+        Assert.Equal(["L3", "L2", "L1"], vms.Select(v => v.Id));
+
+        events.Clear();
+        session.Lines.Add(new TranscriptLine { Id = "L4", T = 4, Src = "第四句" });
+        HuiYi.App.LineVM.Sync(vms, session, newestFirst: true);
+        Assert.Equal(["L4", "L3", "L2", "L1"], vms.Select(v => v.Id));
+        var added = Assert.Single(events);
+        Assert.Equal(System.Collections.Specialized.NotifyCollectionChangedAction.Add, added.Action);
+        Assert.Equal(0, added.NewStartingIndex);
+
+        events.Clear();
+        session.Lines[1].Src = "第二句（改）";
+        HuiYi.App.LineVM.Sync(vms, session, newestFirst: true);
+        Assert.Empty(events);
+        Assert.Equal("第二句（改）", vms.Single(v => v.Id == "L2").Src);
+
+        session.Lines.RemoveAll(l => l.Id == "L2");
+        HuiYi.App.LineVM.Sync(vms, session, newestFirst: true);
+        Assert.Equal(["L4", "L3", "L1"], vms.Select(v => v.Id));
+
+        HuiYi.App.LineVM.Sync(vms, session, newestFirst: false);
+        Assert.Equal(["L1", "L3", "L4"], vms.Select(v => v.Id));
+    }
+
     private static bool HasAudioOutputDevice()
     {
         try

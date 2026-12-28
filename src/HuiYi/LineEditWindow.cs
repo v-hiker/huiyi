@@ -8,12 +8,18 @@ using System.Windows.Media.Effects;
 
 namespace HuiYi.App;
 
-/// Result from `LineEditWindow.Ask`: either deleting the line or saving edited source/translation text.
+/// Action chosen in `LineEditWindow`.
+public enum LineEditAction { Save, DeleteSingle, DeleteToEnd, PickRangeEnd }
+
+/// Result from `LineEditWindow.Ask`: either saving edited source/translation text or deleting.
 /// When `Dst` is null, the translation box was not shown and the existing translation should stay untouched;
 /// when `Dst` is empty string, the user cleared the translation box.
-public sealed record LineEditResult(bool Deleted, string Src, string? Dst);
+public sealed record LineEditResult(LineEditAction Action, string Src, string? Dst)
+{
+    public bool Deleted => Action == LineEditAction.DeleteSingle;
+}
 
-/// Lightweight modal dialog for editing or deleting a single transcript line.
+/// Lightweight modal dialog for editing or deleting a single transcript line (or starting range/tail deletion).
 public sealed class LineEditWindow : Window
 {
     private readonly TextBox srcBox;
@@ -22,9 +28,9 @@ public sealed class LineEditWindow : Window
     private LineEditResult? result;
 
     /// Opens the editor over `owner`. Returns the user's edit/delete choice, or null when cancelled.
-    public static LineEditResult? Ask(Window owner, string speakerLabel, string timeText, string src, string? dst)
+    public static LineEditResult? Ask(Window owner, string speakerLabel, string timeText, string src, string? dst, int trailingLineCount = 1)
     {
-        var w = new LineEditWindow(speakerLabel, timeText, src, dst) { Owner = owner?.IsVisible == true ? owner : null };
+        var w = new LineEditWindow(speakerLabel, timeText, src, dst, trailingLineCount) { Owner = owner?.IsVisible == true ? owner : null };
         if (w.Owner == null) w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         w.ShowDialog();
         return w.result;
@@ -35,10 +41,10 @@ public sealed class LineEditWindow : Window
         Dialog.Confirm(owner, L.T("删除此句？"), L.T("这句逐字稿将从本场会议中删除，删除后无法恢复。"), L.T("删除"), danger: true);
 
     /// Developer snapshot: the editor card as it would open.
-    public static Window ForSnapshot(string speakerLabel, string timeText, string src, string? dst) =>
-        new LineEditWindow(speakerLabel, timeText, src, dst);
+    public static Window ForSnapshot(string speakerLabel, string timeText, string src, string? dst, int trailingLineCount = 1) =>
+        new LineEditWindow(speakerLabel, timeText, src, dst, trailingLineCount);
 
-    private LineEditWindow(string speakerLabel, string timeText, string src, string? dst)
+    private LineEditWindow(string speakerLabel, string timeText, string src, string? dst, int trailingLineCount = 1)
     {
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -51,10 +57,10 @@ public sealed class LineEditWindow : Window
         UiText.Set(this, "Title", () => L.T("编辑逐字稿"));
 
         var ink = Theme.Ink;
-        var muted = Theme.Grey;
-        var dangerInk = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D));
+        var muted = Theme.Muted;
+        var dangerInk = Theme.Danger;
 
-        var body = new StackPanel { Width = 468 };
+        var body = new StackPanel { Width = 516 };
 
         body.Children.Add(UiText.Bind(new TextBlock
         {
@@ -125,9 +131,49 @@ public sealed class LineEditWindow : Window
         delBtn.Click += (_, _) =>
         {
             if (!ConfirmDelete(this)) return;
-            result = new LineEditResult(true, "", null);
+            result = new LineEditResult(LineEditAction.DeleteSingle, "", null);
             Close();
         };
+
+        var rangeBtn = UiText.Bind(new Button
+        {
+            Content = L.T("删至某句…"),
+            Style = (Style)Application.Current.FindResource("GhostBtn"),
+            Foreground = muted,
+            FontSize = 12.5,
+            Padding = new Thickness(8, 6, 8, 6),
+            Margin = new Thickness(4, 0, 0, 0),
+            ToolTip = L.T("回到逐字稿并点击结束句，删除该段内容"),
+        }, ("Content", () => L.T("删至某句…")), ("ToolTip", () => L.T("回到逐字稿并点击结束句，删除该段内容")));
+        rangeBtn.Click += (_, _) =>
+        {
+            result = new LineEditResult(LineEditAction.PickRangeEnd, "", null);
+            Close();
+        };
+
+        var leftButtons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        leftButtons.Children.Add(delBtn);
+        leftButtons.Children.Add(rangeBtn);
+
+        if (trailingLineCount > 1)
+        {
+            var toEndBtn = UiText.Bind(new Button
+            {
+                Content = L.T("删至末尾"),
+                Style = (Style)Application.Current.FindResource("GhostBtn"),
+                Foreground = dangerInk,
+                FontSize = 12.5,
+                Padding = new Thickness(8, 6, 8, 6),
+                Margin = new Thickness(2, 0, 0, 0),
+                ToolTip = L.F("删除此句及之后共 {0} 句", trailingLineCount),
+            }, ("Content", () => L.T("删至末尾")), ("ToolTip", () => L.F("删除此句及之后共 {0} 句", trailingLineCount)));
+            toEndBtn.Click += (_, _) =>
+            {
+                result = new LineEditResult(LineEditAction.DeleteToEnd, "", null);
+                Close();
+            };
+            leftButtons.Children.Add(toEndBtn);
+        }
 
         saveBtn = UiText.Bind(new Button
         {
@@ -154,9 +200,9 @@ public sealed class LineEditWindow : Window
         rightButtons.Children.Add(saveBtn);
 
         var footer = new DockPanel { Margin = new Thickness(0, 18, 0, 0), LastChildFill = false };
-        DockPanel.SetDock(delBtn, Dock.Left);
+        DockPanel.SetDock(leftButtons, Dock.Left);
         DockPanel.SetDock(rightButtons, Dock.Right);
-        footer.Children.Add(delBtn);
+        footer.Children.Add(leftButtons);
         footer.Children.Add(rightButtons);
         body.Children.Add(footer);
 
@@ -204,7 +250,7 @@ public sealed class LineEditWindow : Window
         // Pass "" when the translation field was shown and cleared so SessionStore removes Dst;
         // pass null when the field wasn't shown so Dst stays untouched.
         var cleanDst = dstBox != null ? dstBox.Text.Trim() : null;
-        result = new LineEditResult(false, cleanSrc, cleanDst);
+        result = new LineEditResult(LineEditAction.Save, cleanSrc, cleanDst);
         Close();
     }
 

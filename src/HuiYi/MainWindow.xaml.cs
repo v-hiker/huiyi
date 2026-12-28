@@ -45,7 +45,7 @@ public partial class MainWindow : Window
     private string? waitingNotesSessionId;
     private int glossaryRevision;
     private readonly LocalAudioPlayer audioPlayer = new();
-    private readonly System.Windows.Threading.DispatcherTimer audioTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly System.Windows.Threading.DispatcherTimer audioTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private string? currentAudioPath;
     private bool draggingAudioSlider;
 
@@ -228,7 +228,7 @@ public partial class MainWindow : Window
         if (switched)
         {
             LibraryError.Visibility = Visibility.Collapsed;
-            ExitLineBatchMode();
+            ResetLineDeleteModes();
         }
         selected = id;
         Detail.Visibility = Visibility.Visible;
@@ -246,6 +246,8 @@ public partial class MainWindow : Window
         {
             lines.Clear();
             ResetLineFilterUi();
+            ResetLineDeleteModes();
+            ResetLyricSyncState();
         }
         var displayMode = model.SpeakerDisplayFor(s);
         if (model.Store.Snapshot(id) is { } snap)
@@ -255,7 +257,7 @@ public partial class MainWindow : Window
             RenderLineSpeakerFilter();
             ApplyLineFilter();
             SyncLineBatchVisuals();
-            AudioTrimBtn.IsEnabled = !trimmingAudio && s.Id != model.LiveSessionId;
+            UpdateTimelineBarState();
             RenderSpeakers(snap);
             RenderSnapshots(snap);
             RenderCleaned(snap);
@@ -1010,12 +1012,15 @@ public partial class MainWindow : Window
             };
             del.Click += (_, _) => DeleteLineConfirm(vm);
             menu.Items.Add(del);
+            var delRange = new MenuItem { Header = L.T("删除至某一句…") };
+            delRange.Click += (_, _) => StartLineRangeDelete(vm);
+            menu.Items.Add(delRange);
             var trimAfter = new MenuItem
             {
-                Header = L.T("从此句起删除后续…"),
-                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xD5, 0x48, 0x4D)),
+                Header = L.T("从此句删至末尾…"),
+                Foreground = Theme.Danger,
             };
-            trimAfter.Click += (_, _) => TrimAfterLine(vm);
+            trimAfter.Click += (_, _) => ConfirmTrimFromLine(vm);
             menu.Items.Add(trimAfter);
             var batch = new MenuItem { Header = L.T("多选管理") };
             batch.Click += (_, _) => EnterLineBatchMode(vm.Id);
@@ -1036,15 +1041,23 @@ public partial class MainWindow : Window
         if (selected is not { } id || model.Store.Get(id) is not { } s) return;
         var line = s.Lines.FirstOrDefault(l => l.Id == vm.Id);
         if (line == null) return;
-        if (LineEditWindow.Ask(this, vm.Who, vm.Time, line.Src, line.Dst) is not { } answer) return;
-        if (answer.Deleted)
+        var trailingCount = SessionStore.LinesAtOrAfter(s.Lines, line.T, line.Id).Count;
+        if (LineEditWindow.Ask(this, vm.Who, vm.Time, line.Src, line.Dst, trailingCount) is not { } answer) return;
+        switch (answer.Action)
         {
-            if (model.DeleteLine(id, vm.Id))
-            {
-                ShowDetail(id, keepTab: true);
-                model.Say(L.T("已删除该句"));
-            }
-            return;
+            case LineEditAction.DeleteSingle:
+                if (model.DeleteLine(id, vm.Id))
+                {
+                    ShowDetail(id, keepTab: true);
+                    model.Say(L.T("已删除该句"));
+                }
+                return;
+            case LineEditAction.DeleteToEnd:
+                ConfirmTrimFromLine(vm);
+                return;
+            case LineEditAction.PickRangeEnd:
+                StartLineRangeDelete(vm);
+                return;
         }
         if (model.UpdateLineText(id, vm.Id, answer.Src, answer.Dst))
         {
@@ -1528,8 +1541,7 @@ public partial class MainWindow : Window
             audioPlayer.Unload();
         }
         currentAudioPath = path;
-        AudioReplayBar.Visibility = path != null ? Visibility.Visible : Visibility.Collapsed;
-        AudioFileActions.Visibility = AudioReplayBar.Visibility;
+        AudioFileActions.Visibility = path != null ? Visibility.Visible : Visibility.Collapsed;
         foreach (var line in lines) line.CanReplay = path != null;
         AudioFileMissing.Visibility = path == null && selected != model.Store.LiveId ? Visibility.Visible : Visibility.Collapsed;
         if (path != null)
@@ -1540,11 +1552,14 @@ public partial class MainWindow : Window
             }
             else
             {
-                AudioPlayBtn.Content = "▶";
+                AudioPlayGlyph.Text = "\uE768";
                 AudioClockText.Text = "00:00 / 00:00";
+                updatingAudioSlider = true;
                 AudioSlider.Value = 0;
+                updatingAudioSlider = false;
             }
         }
+        UpdateTimelineBarState();
     }
 
     private void RefreshAudioBar()
@@ -1559,14 +1574,23 @@ public partial class MainWindow : Window
             audioTimer.Stop();
             return;
         }
-        AudioPlayBtn.Content = audioPlayer.IsPlaying ? "⏸" : "▶";
+        AudioPlayGlyph.Text = audioPlayer.IsPlaying ? "\uE769" : "\uE768";
         var pos = audioPlayer.PositionSeconds;
         var dur = Math.Max(0.1, audioPlayer.DurationSeconds);
         AudioClockText.Text = $"{TranscriptExport.Clock(pos)} / {TranscriptExport.Clock(dur)}";
         if (!draggingAudioSlider)
         {
-            AudioSlider.Maximum = dur;
-            AudioSlider.Value = Math.Clamp(pos, 0, dur);
+            updatingAudioSlider = true;
+            try
+            {
+                AudioSlider.Maximum = dur;
+                AudioSlider.Value = Math.Clamp(pos, 0, dur);
+            }
+            finally
+            {
+                updatingAudioSlider = false;
+            }
+            SyncActiveLyric(pos, scrollIntoView: audioPlayer.IsPlaying, clampToFirst: false);
         }
         if (audioPlayer.IsPlaying && !audioTimer.IsEnabled) audioTimer.Start();
         else if (!audioPlayer.IsPlaying && audioTimer.IsEnabled) audioTimer.Stop();
@@ -1590,12 +1614,15 @@ public partial class MainWindow : Window
             model.Say(L.T("本场会议未保留本地录音，可在「设置 › 会议」开启录音回听"));
             return;
         }
-        if (!audioPlayer.PlayFrom(path, Math.Max(0, t - 0.3)))
+        lyricFollowPaused = false;
+        AudioFollowBtn.Visibility = Visibility.Collapsed;
+        if (!audioPlayer.PlayFrom(path, Math.Max(0, t - 0.15)))
         {
             var err = audioPlayer.LastError;
             audioPlayer.ClearError();
             model.Say(L.T(err ?? "无法播放本场录音，请检查系统播放设备后重试。"));
         }
+        SyncActiveLyric(Math.Max(0, t), scrollIntoView: true, clampToFirst: true, forceScroll: true);
         RefreshAudioBar();
     }
 
@@ -1619,22 +1646,37 @@ public partial class MainWindow : Window
         RefreshAudioBar();
     }
 
-    private void AudioSlider_Down(object sender, MouseButtonEventArgs e) => draggingAudioSlider = true;
+    private void AudioSlider_Down(object sender, MouseButtonEventArgs e)
+    {
+        draggingAudioSlider = true;
+        lyricFollowPaused = false;
+        AudioFollowBtn.Visibility = Visibility.Collapsed;
+    }
 
     private void AudioSlider_Up(object sender, MouseButtonEventArgs e)
     {
         draggingAudioSlider = false;
+        var val = AudioSlider.Value;
         if (audioPlayer.IsLoaded)
         {
-            audioPlayer.Seek(AudioSlider.Value);
+            audioPlayer.Seek(val);
             RefreshAudioBar();
         }
+        SyncActiveLyric(val, scrollIntoView: true, clampToFirst: true, forceScroll: true);
     }
 
     private void AudioSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (draggingAudioSlider && audioPlayer.IsLoaded)
-            AudioClockText.Text = $"{TranscriptExport.Clock(AudioSlider.Value)} / {TranscriptExport.Clock(audioPlayer.DurationSeconds)}";
+        if (updatingAudioSlider) return;
+        var val = AudioSlider.Value;
+        var dur = TimelineDurationSeconds();
+        AudioClockText.Text = $"{TranscriptExport.Clock(val)} / {TranscriptExport.Clock(dur)}";
+        SyncActiveLyric(val, scrollIntoView: true, clampToFirst: true, forceScroll: !draggingAudioSlider);
+        if (!draggingAudioSlider && audioPlayer.IsLoaded)
+        {
+            audioPlayer.Seek(val);
+            RefreshAudioBar();
+        }
     }
 
     private void AudioDelete_Click(object sender, RoutedEventArgs e)

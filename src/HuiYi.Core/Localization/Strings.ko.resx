@@ -5977,4 +5977,115 @@ D:\Apps\HuiYi 등 다른 위치를 선택하세요.</value>
   <data name="无法播放本场录音，请检查系统播放设备后重试。" xml:space="preserve">
     <value>녹음을 재생할 수 없습니다. 시스템 재생 장치를 확인한 뒤 다시 시도하세요.</value>
   </data>
+  <data name="编辑此句" xml:space="preserve">
+    <value>이 문장 편집</value>
+  </data>
+  <data name="删除此句 / 删除范围…" xml:space="preserve">
+    <value>문장 / 범위 삭제…</value>
+  </data>
+  <data name="删除至某一句…" xml:space="preserve">
+    <value>특정 문장까지 삭제…</value>
+  </data>
+  <data name="从此句删至末尾" xml:space="preserve">
+    <value>여기부터 끝까지 삭제</value>
+  </data>
+  <data name="从此句删至末尾…" xml:space="preserve">
+    <value>여기부터 끝까지 삭제…</value>
+  </data>
+  <data name="从此句删至末尾（共 {0} 句）" xml:space="preserve">
+    <value>여기부터 끝까지 삭제({0}문장)</value>
+  </data>
+  <data name="删至某句…" xml:space="preserve">
+    <value>특정 문장까지…</value>
+  </data>
+  <data name="删至末尾" xml:space="preserve">
+    <value>끝까지 삭제</value>
+  </data>
+  <data name="删至末尾 (共 {0} 句)" xml:space="preserve">
+    <value>끝까지 삭제 ({0})</value>
+  </data>
+  <data name="回到逐字稿并点击结束句，删除该段内容" xml:space="preserve">
+    <value>전사본으로 돌아가 끝 문장을 클릭해 구간을 삭제합니다</value>
+  </data>
+  <data name="删除此句及之后共 {0} 句" xml:space="preserve">
+    <value>이 문장부터 끝까지 총 {0}문장을 삭제합니다</value>
+  </data>
+  <data name="已选起点 {0}「{1}」— 请点击要删除的结束句" xml:space="preserve">
+    <value>시작: {0} &quot;{1}&quot; — 삭제할 끝 문장을 클릭하세요</value>
+  </data>
+  <data name="将删除从 {0}「{1}」到 {2}「{3}」的共 {4} 句逐字稿，删除后无法恢复。" xml:space="preserve">
+    <value>{0} &quot;{1}&quot;부터 {2} &quot;{3}&quot;까지 {4}문장을 삭제합니다. 되돌릴 수 없습니다.</value>
+  </data>
+  <data name="截断后续录音" xml:space="preserve">
+    <value>이후 녹음 자르기</value>
+  </data>
+  <data name="起始进度：{0}" xml:space="preserve">
+    <value>시작 위치: {0}</value>
+  </data>
+  <data name="共 {0} 句" xml:space="preserve">
+    <value>총 {0}문장</value>
+  </data>
+  <data name="同时删除该句及之后的逐字稿（共 {0} 句）" xml:space="preserve">
+    <value>이 문장 이후의 전사본도 함께 삭제({0}문장)</value>
+  </data>
+  <data name="同时截断 {0} 之后的本地录音（保留 00:00 – {0}，删去后 {1}）" xml:space="preserve">
+    <value>{0} 이후의 로컬 녹음도 함께 자르기(00:00 – {0} 유지, {1} 삭제)</value>
+  </data>
+  <data name="同时截断 {0} 之后的本地录音" xml:space="preserve">
+    <value>{0} 이후의 로컬 녹음도 함께 자르기</value>
+  </data>
+  <data name="将删除本场全部本地录音（共 {0}），删除后无法恢复。" xml:space="preserve">
+    <value>이 회의의 전체 로컬 녹음({0})을 삭제합니다. 되돌릴 수 없습니다.</value>
+  </data>
+  <data name="将删除本场全部本地录音，删除后无法恢复。" xml:space="preserve">
+    <value>이 회의의 전체 로컬 녹음을 삭제합니다. 되돌릴 수 없습니다.</value>
+  </data>
+  <data name="将截断 {0} 之后的本地录音（保留 00:00 – {0}，删去后 {1}），操作后无法恢复。" xml:space="preserve">
+    <value>{0} 이후의 로컬 녹음을 자릅니다(00:00 – {0} 유지, {1} 삭제). 되돌릴 수 없습니다.</value>
+  </data>
+  <data name="将截断 {0} 之后的本地录音，操作后无法恢复。" xml:space="preserve">
+    <value>{0} 이후의 로컬 녹음을 자릅니다. 되돌릴 수 없습니다.</value>
+  </data>
+  <data name="将删除此句及之后的共 {0} 句逐字稿，删除后无法恢复。" xml:space="preserve">
+    <value>이 문장 이후의 {0}문장을 삭제합니다. 되돌릴 수 없습니다.</value>
+  </data>
+  <data name="回到当前句" xml:space="preserve">
+    <value>현재 문장으로</value>
+  </data>
+  <data name="从此截断" xml:space="preserve">
+    <value>여기서 자르기</value>
+  </data>
+  <data name="从当前定位句起删除后续逐字稿并可同步截断录音" xml:space="preserve">
+    <value>현재 위치의 문장 이후를 삭제하고 녹음도 함께 자를 수 있습니다</value>
+  </data>
+  <data name="多选模式" xml:space="preserve">
+    <value>다중 선택</value>
+  </data>
+  <data name="起点" xml:space="preserve">
+    <value>시작</value>
+  </data>
+  <data name="终点" xml:space="preserve">
+    <value>끝</value>
+  </data>
+  <data name="已选" xml:space="preserve">
+    <value>선택됨</value>
+  </data>
+  <data name="取消选中" xml:space="preserve">
+    <value>선택 해제</value>
+  </data>
+  <data name="退出删除" xml:space="preserve">
+    <value>삭제 모드 종료</value>
+  </data>
+  <data name="范围删除模式：请点击起点句" xml:space="preserve">
+    <value>범위 삭제 모드: 시작 문장을 클릭하세요</value>
+  </data>
+  <data name="已选起点 {0}「{1}」— 请点击结束句" xml:space="preserve">
+    <value>시작: {0} &quot;{1}&quot; — 끝 문장을 클릭하세요</value>
+  </data>
+  <data name="已选 {0} 句（{1} – {2}）" xml:space="preserve">
+    <value>{0}문장 선택됨 ({1} – {2})</value>
+  </data>
+  <data name="从此句开始播放" xml:space="preserve">
+    <value>이 문장부터 재생</value>
+  </data>
 </root>

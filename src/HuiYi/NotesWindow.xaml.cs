@@ -23,6 +23,9 @@ public partial class NotesWindow : Window
     private bool placed;
     private string speakDraft = "";
     private bool syncingOpacity = true;
+    private ScrollViewer? linesScrollViewer;
+    private bool pendingScrollToEdge;
+    private bool followEdgeOnLoad;
 
     public NotesWindow(AppModel model)
     {
@@ -246,13 +249,19 @@ public partial class NotesWindow : Window
         }
         if (model.LiveSessionId != sessionId)
         {
-            // A new meeting: start from an empty page.
+            // A new meeting: start from an empty page (or show lines already stored if reopened mid-meeting).
             sessionId = model.LiveSessionId;
             startedAt = DateTime.Now;
             lines.Clear();
             LivePanel.Visibility = Visibility.Collapsed;
             EndBanner.Visibility = Visibility.Collapsed;
             TabLines.IsChecked = true;
+            if (sessionId != null && model.Store.Snapshot(sessionId) is { } existing && existing.Lines.Count > 0)
+            {
+                SyncLines(existing, bulk: true);
+                ScrollLinesToEdge(model.Settings.LiveNewestFirst);
+            }
+            EmptyHint.Visibility = lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         StopBtn.Visibility = Visibility.Visible;
         ModeBtn.Visibility = Visibility.Visible;
@@ -270,7 +279,7 @@ public partial class NotesWindow : Window
     public void Preview(string id, bool notesTab)
     {
         sessionId = id;
-        if (model.Store.Snapshot(id) is { } s) LineVM.Sync(lines, s, model.Settings.TranslationOn, model.Meeting is { } m ? m.Shown : null, model.SpeakerDisplayFor(s));
+        if (model.Store.Snapshot(id) is { } s) SyncLines(s, bulk: true);
         RefreshScratchpadDot();
         EmptyHint.Visibility = lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         model.Notes.Show(id);
@@ -357,7 +366,7 @@ public partial class NotesWindow : Window
         LineSpeakerMenu.Open(chip, this, model, id, vm, () =>
         {
             if (model.Store.Snapshot(id) is { } s)
-                LineVM.Sync(lines, s, model.Settings.TranslationOn, model.Meeting is { } m ? m.Shown : null, model.SpeakerDisplayFor(s));
+                SyncLines(s);
             RefreshScratchpadDot();
         });
     }
@@ -401,12 +410,28 @@ public partial class NotesWindow : Window
 
     private void OrderBtn_Click(object sender, RoutedEventArgs e)
     {
-        model.Settings.LiveNewestFirst = !model.Settings.LiveNewestFirst;
+        var newest = !model.Settings.LiveNewestFirst;
+        model.Settings.LiveNewestFirst = newest;
         model.SaveSettings();
         ApplyLiveOrder();
-        OnLine("");
-        if (model.Settings.LiveNewestFirst) LinesScroll.ScrollToTop();
-        else LinesScroll.ScrollToEnd();
+        LinesList.ItemsSource = null;
+        try
+        {
+            if (lines.Count > 1)
+            {
+                var rev = lines.Reverse().ToList();
+                lines.Clear();
+                foreach (var item in rev) lines.Add(item);
+            }
+            if (sessionId != null && model.Store.Snapshot(sessionId) is { } s)
+                LineVM.Sync(lines, s, model.Settings.TranslationOn, model.Meeting is { } m ? m.Shown : null, model.SpeakerDisplayFor(s), newestFirst: newest);
+        }
+        finally
+        {
+            LinesList.ItemsSource = lines;
+        }
+        EmptyHint.Visibility = lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ScrollLinesToEdge(newest);
     }
 
     private void ApplyLiveOrder()
@@ -450,29 +475,93 @@ public partial class NotesWindow : Window
         if ((sender as FrameworkElement)?.DataContext is LineVM vm) CopyTextSafe(FormatLineForCopy(vm));
     }
 
+    private void LinesScrollViewer_Loaded(object sender, RoutedEventArgs e)
+    {
+        linesScrollViewer = sender as ScrollViewer;
+        if (followEdgeOnLoad && model.IsListening && lines.Count > 0)
+        {
+            followEdgeOnLoad = false;
+            ScrollLinesToEdge(model.Settings.LiveNewestFirst);
+        }
+    }
+
+    private ScrollViewer? GetLinesScrollViewer() =>
+        linesScrollViewer
+        ??= LinesList.Template?.FindName("LinesScrollViewer", LinesList) as ScrollViewer
+        ?? FindVisualChild<ScrollViewer>(LinesList);
+
+    private static T? FindVisualChild<T>(DependencyObject root) where T : DependencyObject
+    {
+        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is T hit) return hit;
+            if (FindVisualChild<T>(child) is { } nested) return nested;
+        }
+        return null;
+    }
+
+    private bool IsAtLiveEdge(bool newest)
+    {
+        var sv = GetLinesScrollViewer();
+        if (sv == null) return true;
+        return newest
+            ? sv.VerticalOffset <= 30
+            : sv.ScrollableHeight <= 0 || sv.VerticalOffset >= sv.ScrollableHeight - 30;
+    }
+
+    private void ScrollLinesToEdge(bool newest)
+    {
+        var sv = GetLinesScrollViewer();
+        if (sv == null)
+        {
+            followEdgeOnLoad = true;
+            return;
+        }
+        if (newest)
+        {
+            sv.ScrollToTop();
+            return;
+        }
+        if (lines.Count > 0 && FindVisualChild<VirtualizingStackPanel>(LinesList) is { } vsp)
+            vsp.BringIndexIntoViewPublic(lines.Count - 1);
+        sv.ScrollToEnd();
+        if (pendingScrollToEdge) return;
+        pendingScrollToEdge = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            pendingScrollToEdge = false;
+            if (model.Settings.LiveNewestFirst) return;
+            if (lines.Count > 0 && FindVisualChild<VirtualizingStackPanel>(LinesList) is { } loadedVsp)
+                loadedVsp.BringIndexIntoViewPublic(lines.Count - 1);
+            GetLinesScrollViewer()?.ScrollToEnd();
+        }));
+    }
+
+    private void SyncLines(Session s, bool bulk = false)
+    {
+        if (bulk) LinesList.ItemsSource = null;
+        try
+        {
+            LineVM.Sync(lines, s, model.Settings.TranslationOn, model.Meeting is { } m ? m.Shown : null,
+                model.SpeakerDisplayFor(s), newestFirst: model.Settings.LiveNewestFirst);
+        }
+        finally
+        {
+            if (bulk) LinesList.ItemsSource = lines;
+        }
+    }
+
     private void OnLine(string id)
     {
         if (sessionId == null) return;
         var newest = model.Settings.LiveNewestFirst;
-        var atEdge = newest
-            ? LinesScroll.VerticalOffset <= 30
-            : LinesScroll.VerticalOffset >= LinesScroll.ScrollableHeight - 30;
+        var atEdge = IsAtLiveEdge(newest);
         if (model.Store.Snapshot(sessionId) is { } s)
-        {
-            LineVM.Sync(lines, s, model.Settings.TranslationOn, model.Meeting is { } m ? m.Shown : null, model.SpeakerDisplayFor(s));
-            if (newest && lines.Count > 1)
-            {
-                var rev = lines.Reverse().ToList();
-                lines.Clear();
-                foreach (var item in rev) lines.Add(item);
-            }
-        }
+            SyncLines(s);
         EmptyHint.Visibility = lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (atEdge)
-        {
-            if (newest) LinesScroll.ScrollToTop();
-            else LinesScroll.ScrollToEnd();
-        }
+        if (atEdge) ScrollLinesToEdge(newest);
     }
 
     private void OnSubtitle(MeetingController.Subtitle s)
@@ -482,20 +571,14 @@ public partial class NotesWindow : Window
         // Only the line being said shows here; finished lines are in the list.
         if (s.Live)
         {
-            var atEdge = newest
-                ? LinesScroll.VerticalOffset <= 30
-                : LinesScroll.VerticalOffset >= LinesScroll.ScrollableHeight - 30;
+            var atEdge = IsAtLiveEdge(newest);
             LivePanel.Visibility = Visibility.Visible;
             EmptyHint.Visibility = Visibility.Collapsed;
             LiveSrc.Text = s.Partial;
             LiveDst.Text = model.Settings.TranslationOn ? s.PartialTranslation : "";
             LiveDst.Visibility = LiveDst.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             UiText.Set(LiveWho, "Text", () => L.T("正在说…"));
-            if (atEdge)
-            {
-                if (newest) LinesScroll.ScrollToTop();
-                else LinesScroll.ScrollToEnd();
-            }
+            if (atEdge) ScrollLinesToEdge(newest);
         }
         else
         {

@@ -5977,4 +5977,115 @@ Merge misheard forms and keep the target translations and note if they conflict.
   <data name="无法播放本场录音，请检查系统播放设备后重试。" xml:space="preserve">
     <value>Couldn't play the recording. Check your audio output device and try again.</value>
   </data>
+  <data name="编辑此句" xml:space="preserve">
+    <value>Edit line</value>
+  </data>
+  <data name="删除此句 / 删除范围…" xml:space="preserve">
+    <value>Delete line / range…</value>
+  </data>
+  <data name="删除至某一句…" xml:space="preserve">
+    <value>Delete through a line…</value>
+  </data>
+  <data name="从此句删至末尾" xml:space="preserve">
+    <value>Delete to end</value>
+  </data>
+  <data name="从此句删至末尾…" xml:space="preserve">
+    <value>Delete to end…</value>
+  </data>
+  <data name="从此句删至末尾（共 {0} 句）" xml:space="preserve">
+    <value>Delete to end ({0} lines)</value>
+  </data>
+  <data name="删至某句…" xml:space="preserve">
+    <value>Delete to line…</value>
+  </data>
+  <data name="删至末尾" xml:space="preserve">
+    <value>Delete to end</value>
+  </data>
+  <data name="删至末尾 (共 {0} 句)" xml:space="preserve">
+    <value>Delete to end ({0})</value>
+  </data>
+  <data name="回到逐字稿并点击结束句，删除该段内容" xml:space="preserve">
+    <value>Return to the transcript and click the ending line to delete the range</value>
+  </data>
+  <data name="删除此句及之后共 {0} 句" xml:space="preserve">
+    <value>Delete this line and {0} total through the end</value>
+  </data>
+  <data name="已选起点 {0}「{1}」— 请点击要删除的结束句" xml:space="preserve">
+    <value>Start: {0} &quot;{1}&quot; — click the ending line to delete</value>
+  </data>
+  <data name="将删除从 {0}「{1}」到 {2}「{3}」的共 {4} 句逐字稿，删除后无法恢复。" xml:space="preserve">
+    <value>Delete {4} transcript lines from {0} &quot;{1}&quot; to {2} &quot;{3}&quot;? This cannot be undone.</value>
+  </data>
+  <data name="截断后续录音" xml:space="preserve">
+    <value>Trim recording</value>
+  </data>
+  <data name="起始进度：{0}" xml:space="preserve">
+    <value>Starting at {0}</value>
+  </data>
+  <data name="共 {0} 句" xml:space="preserve">
+    <value>{0} lines</value>
+  </data>
+  <data name="同时删除该句及之后的逐字稿（共 {0} 句）" xml:space="preserve">
+    <value>Also delete this line and following transcript ({0} lines)</value>
+  </data>
+  <data name="同时截断 {0} 之后的本地录音（保留 00:00 – {0}，删去后 {1}）" xml:space="preserve">
+    <value>Also trim local recording after {0} (keep 00:00 – {0}, remove {1})</value>
+  </data>
+  <data name="同时截断 {0} 之后的本地录音" xml:space="preserve">
+    <value>Also trim local recording after {0}</value>
+  </data>
+  <data name="将删除本场全部本地录音（共 {0}），删除后无法恢复。" xml:space="preserve">
+    <value>Delete the entire local recording ({0})? This cannot be undone.</value>
+  </data>
+  <data name="将删除本场全部本地录音，删除后无法恢复。" xml:space="preserve">
+    <value>Delete the entire local recording? This cannot be undone.</value>
+  </data>
+  <data name="将截断 {0} 之后的本地录音（保留 00:00 – {0}，删去后 {1}），操作后无法恢复。" xml:space="preserve">
+    <value>Trim local recording after {0} (keep 00:00 – {0}, remove {1})? This cannot be undone.</value>
+  </data>
+  <data name="将截断 {0} 之后的本地录音，操作后无法恢复。" xml:space="preserve">
+    <value>Trim local recording after {0}? This cannot be undone.</value>
+  </data>
+  <data name="将删除此句及之后的共 {0} 句逐字稿，删除后无法恢复。" xml:space="preserve">
+    <value>Delete this line and following transcript ({0} lines)? This cannot be undone.</value>
+  </data>
+  <data name="回到当前句" xml:space="preserve">
+    <value>Back to current line</value>
+  </data>
+  <data name="从此截断" xml:space="preserve">
+    <value>Trim here</value>
+  </data>
+  <data name="从当前定位句起删除后续逐字稿并可同步截断录音" xml:space="preserve">
+    <value>Delete transcript from the active line onward and optionally trim the recording</value>
+  </data>
+  <data name="多选模式" xml:space="preserve">
+    <value>Multi-select</value>
+  </data>
+  <data name="起点" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="终点" xml:space="preserve">
+    <value>End</value>
+  </data>
+  <data name="已选" xml:space="preserve">
+    <value>Selected</value>
+  </data>
+  <data name="取消选中" xml:space="preserve">
+    <value>Clear selection</value>
+  </data>
+  <data name="退出删除" xml:space="preserve">
+    <value>Exit delete</value>
+  </data>
+  <data name="范围删除模式：请点击起点句" xml:space="preserve">
+    <value>Range delete mode: click a starting line</value>
+  </data>
+  <data name="已选起点 {0}「{1}」— 请点击结束句" xml:space="preserve">
+    <value>Start: {0} &quot;{1}&quot; — click an ending line</value>
+  </data>
+  <data name="已选 {0} 句（{1} – {2}）" xml:space="preserve">
+    <value>{0} lines selected ({1} – {2})</value>
+  </data>
+  <data name="从此句开始播放" xml:space="preserve">
+    <value>Play from this line</value>
+  </data>
 </root>

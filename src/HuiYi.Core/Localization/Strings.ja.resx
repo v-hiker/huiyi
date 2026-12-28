@@ -5977,4 +5977,115 @@ D:\Apps\HuiYi など、別の場所を選んでください。</value>
   <data name="无法播放本场录音，请检查系统播放设备后重试。" xml:space="preserve">
     <value>録音を再生できません。再生デバイスを確認して再試行してください。</value>
   </data>
+  <data name="编辑此句" xml:space="preserve">
+    <value>この発言を編集</value>
+  </data>
+  <data name="删除此句 / 删除范围…" xml:space="preserve">
+    <value>削除 / 範囲削除…</value>
+  </data>
+  <data name="删除至某一句…" xml:space="preserve">
+    <value>指定した発言まで削除…</value>
+  </data>
+  <data name="从此句删至末尾" xml:space="preserve">
+    <value>ここから最後まで削除</value>
+  </data>
+  <data name="从此句删至末尾…" xml:space="preserve">
+    <value>ここから最後まで削除…</value>
+  </data>
+  <data name="从此句删至末尾（共 {0} 句）" xml:space="preserve">
+    <value>ここから最後まで削除（{0} 件）</value>
+  </data>
+  <data name="删至某句…" xml:space="preserve">
+    <value>範囲削除…</value>
+  </data>
+  <data name="删至末尾" xml:space="preserve">
+    <value>末尾まで削除</value>
+  </data>
+  <data name="删至末尾 (共 {0} 句)" xml:space="preserve">
+    <value>末尾まで削除 ({0})</value>
+  </data>
+  <data name="回到逐字稿并点击结束句，删除该段内容" xml:space="preserve">
+    <value>文字起こしに戻り、終了位置の発言をクリックして範囲を削除します</value>
+  </data>
+  <data name="删除此句及之后共 {0} 句" xml:space="preserve">
+    <value>この発言以降、計 {0} 件を削除します</value>
+  </data>
+  <data name="已选起点 {0}「{1}」— 请点击要删除的结束句" xml:space="preserve">
+    <value>開始位置 {0}「{1}」— 削除する終了発言をクリックしてください</value>
+  </data>
+  <data name="将删除从 {0}「{1}」到 {2}「{3}」的共 {4} 句逐字稿，删除后无法恢复。" xml:space="preserve">
+    <value>{0}「{1}」から {2}「{3}」までの {4} 件を削除します。元に戻せません。</value>
+  </data>
+  <data name="截断后续录音" xml:space="preserve">
+    <value>以降の録音をカット</value>
+  </data>
+  <data name="起始进度：{0}" xml:space="preserve">
+    <value>開始位置：{0}</value>
+  </data>
+  <data name="共 {0} 句" xml:space="preserve">
+    <value>計 {0} 件</value>
+  </data>
+  <data name="同时删除该句及之后的逐字稿（共 {0} 句）" xml:space="preserve">
+    <value>この発言以降の文字起こしも削除する（計 {0} 件）</value>
+  </data>
+  <data name="同时截断 {0} 之后的本地录音（保留 00:00 – {0}，删去后 {1}）" xml:space="preserve">
+    <value>{0} 以降のローカル録音もカットする（00:00 – {0} を保持、残り {1} を削除）</value>
+  </data>
+  <data name="同时截断 {0} 之后的本地录音" xml:space="preserve">
+    <value>{0} 以降のローカル録音もカットする</value>
+  </data>
+  <data name="将删除本场全部本地录音（共 {0}），删除后无法恢复。" xml:space="preserve">
+    <value>この会議のローカル録音（{0}）をすべて削除します。元に戻せません。</value>
+  </data>
+  <data name="将删除本场全部本地录音，删除后无法恢复。" xml:space="preserve">
+    <value>この会議のローカル録音をすべて削除します。元に戻せません。</value>
+  </data>
+  <data name="将截断 {0} 之后的本地录音（保留 00:00 – {0}，删去后 {1}），操作后无法恢复。" xml:space="preserve">
+    <value>{0} 以降のローカル録音をカットします（00:00 – {0} を保持、残り {1} を削除）。元に戻せません。</value>
+  </data>
+  <data name="将截断 {0} 之后的本地录音，操作后无法恢复。" xml:space="preserve">
+    <value>{0} 以降のローカル録音をカットします。元に戻せません。</value>
+  </data>
+  <data name="将删除此句及之后的共 {0} 句逐字稿，删除后无法恢复。" xml:space="preserve">
+    <value>この発言以降の {0} 件の文字起こしを削除します。元に戻せません。</value>
+  </data>
+  <data name="回到当前句" xml:space="preserve">
+    <value>現在の発言に戻る</value>
+  </data>
+  <data name="从此截断" xml:space="preserve">
+    <value>ここからカット</value>
+  </data>
+  <data name="从当前定位句起删除后续逐字稿并可同步截断录音" xml:space="preserve">
+    <value>現在の位置の発言以降を削除し、録音もカットできます</value>
+  </data>
+  <data name="多选模式" xml:space="preserve">
+    <value>複数選択</value>
+  </data>
+  <data name="起点" xml:space="preserve">
+    <value>開始</value>
+  </data>
+  <data name="终点" xml:space="preserve">
+    <value>終了</value>
+  </data>
+  <data name="已选" xml:space="preserve">
+    <value>選択中</value>
+  </data>
+  <data name="取消选中" xml:space="preserve">
+    <value>選択解除</value>
+  </data>
+  <data name="退出删除" xml:space="preserve">
+    <value>削除モード終了</value>
+  </data>
+  <data name="范围删除模式：请点击起点句" xml:space="preserve">
+    <value>範囲削除モード：開始する発言をクリックしてください</value>
+  </data>
+  <data name="已选起点 {0}「{1}」— 请点击结束句" xml:space="preserve">
+    <value>開始位置 {0}「{1}」— 終了する発言をクリックしてください</value>
+  </data>
+  <data name="已选 {0} 句（{1} – {2}）" xml:space="preserve">
+    <value>{0} 件を選択中（{1} – {2}）</value>
+  </data>
+  <data name="从此句开始播放" xml:space="preserve">
+    <value>この発言から再生</value>
+  </data>
 </root>

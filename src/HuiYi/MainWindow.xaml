@@ -390,11 +390,8 @@
                                 <Grid>
                                     <DockPanel x:Name="LinesNormalBar">
                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button x:Name="TrimAfterBtn" Content="{local:Loc Key='截断后续…'}" Style="{StaticResource GhostBtn}" FontSize="12" Padding="8,3"
-                                                    Foreground="{DynamicResource Muted}" Click="TrimAfterToolbar_Click"
-                                                    ToolTip="{local:Loc Key='按时间节点删除之后的逐字稿或截断录音'}"/>
                                             <Button x:Name="LineMultiSelectBtn" Content="{local:Loc Key='多选'}" Style="{StaticResource GhostBtn}" FontSize="12" Padding="8,3"
-                                                    Margin="4,0,0,0" Foreground="{DynamicResource Muted}" Click="ToggleLineBatchMode_Click"
+                                                    Foreground="{DynamicResource Muted}" Click="ToggleLineBatchMode_Click"
                                                     ToolTip="{local:Loc Key='批量勾选删除多句逐字稿（支持 Shift 连选）'}"/>
                                             <Button x:Name="InsertLinesBtn" Content="{local:Loc Key='＋ 补录内容'}" Style="{StaticResource GhostBtn}" FontSize="12" Padding="8,3"
                                                     Margin="4,0,0,0" Foreground="{DynamicResource Primary}" Click="InsertLines_Click"
@@ -420,46 +417,85 @@
                                                     Click="LineSelectAll_Click"/>
                                             <Button x:Name="LineDeleteSelectedBtn" Content="{local:Loc Key='删除所选'}" Style="{StaticResource DeleteBtn}" FontSize="12" Padding="8,3"
                                                     Margin="4,0,0,0" Foreground="{DynamicResource Danger}" IsEnabled="False" Click="LineDeleteSelected_Click"/>
-                                            <Button x:Name="LineExitBatchBtn" Content="{local:Loc Key='完成'}" Style="{StaticResource Btn}" FontSize="12" Padding="10,3"
-                                                    Margin="6,0,0,0" Click="ExitLineBatchMode_Click"/>
+                                            <Button x:Name="LineExitBatchBtn" Content="{local:Loc Key='退出删除'}" Style="{StaticResource Btn}" FontSize="12" Padding="10,3"
+                                                    Margin="6,0,0,0" Click="StepExitLineBatch_Click"/>
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <TextBlock x:Name="LineBatchCountText" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" VerticalAlignment="Center"/>
                                             <TextBlock Text="{local:Loc Key='支持 Shift 连选'}" FontSize="11.5" Foreground="{DynamicResource Faint}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </DockPanel>
+                                    <DockPanel x:Name="LinesRangeBar" Visibility="Collapsed">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Button x:Name="LineRangeToEndBtn" Style="{StaticResource GhostBtn}" FontSize="12" Padding="8,3"
+                                                    Foreground="{DynamicResource Danger}" Click="LineRangeToEnd_Click"/>
+                                            <Button x:Name="LineRangeDeleteBtn" Style="{StaticResource DangerBtn}" FontSize="12" Padding="10,3"
+                                                    Margin="4,0,0,0" Visibility="Collapsed" Click="LineRangeDeleteSelected_Click"/>
+                                            <Button x:Name="LineRangeExitBtn" Content="{local:Loc Key='退出删除'}" Style="{StaticResource Btn}" FontSize="12" Padding="10,3"
+                                                    Margin="6,0,0,0" Click="StepExitLineRange_Click"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="LineRangePromptText" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+                                    </DockPanel>
                                 </Grid>
                             </Border>
                             <Border x:Name="AudioReplayBar" DockPanel.Dock="Bottom" Background="{DynamicResource SurfaceRaised}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"
-                                    Padding="16,10" Visibility="Collapsed">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Button x:Name="AudioPlayBtn" Content="▶" Style="{StaticResource PrimaryBtn}" Padding="11,4" FontSize="12"
-                                            VerticalAlignment="Center" Click="AudioPlay_Click" ToolTip="{local:Loc Key='播放 / 暂停本场录音'}"/>
-                                    <TextBlock x:Name="AudioClockText" Grid.Column="1" Text="00:00 / 00:00" FontSize="12" Foreground="{DynamicResource Muted}"
-                                               VerticalAlignment="Center" Margin="12,0,12,0"/>
-                                    <Slider x:Name="AudioSlider" Grid.Column="2" Minimum="0" Maximum="100" VerticalAlignment="Center" IsMoveToPointEnabled="True"
-                                            PreviewMouseLeftButtonDown="AudioSlider_Down" PreviewMouseLeftButtonUp="AudioSlider_Up" ValueChanged="AudioSlider_ValueChanged"/>
-                                    <Button x:Name="AudioTrimBtn" Grid.Column="3" Content="{local:Loc Key='截断后续…'}" Style="{StaticResource GhostBtn}" FontSize="11.5" Padding="8,3"
-                                            Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Click="AudioTrimAfter_Click"
-                                            ToolTip="{local:Loc Key='以当前播放进度为节点，截断之后的录音或删除后续逐字稿'}"/>
-                                    <Button x:Name="AudioDeleteBtn" Grid.Column="4" Content="{local:Loc Key='删除录音'}" Style="{StaticResource GhostBtn}" FontSize="11.5" Padding="8,3"
-                                            Margin="4,0,0,0" VerticalAlignment="Center" Click="AudioDelete_Click" ToolTip="{local:Loc Key='删除本场本地录音文件以释放空间'}"/>
-                                </Grid>
+                                    Padding="16,8,16,10" Visibility="Collapsed">
+                                <StackPanel>
+                                    <DockPanel x:Name="AudioPreviewRow" Margin="0,0,0,6">
+                                        <Button x:Name="AudioFollowBtn" DockPanel.Dock="Right" Content="{local:Loc Key='回到当前句'}" Style="{StaticResource GhostBtn}"
+                                                FontSize="11.5" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
+                                                Click="AudioFollow_Click"/>
+                                        <Border Background="Transparent" Cursor="Hand" MouseLeftButtonUp="AudioPreview_Click">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="AudioPreviewWho" Grid.Column="0" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Primary}"
+                                                           VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                <TextBlock x:Name="AudioPreviewTime" Grid.Column="1" FontSize="11" Foreground="{DynamicResource Faint}"
+                                                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <TextBlock x:Name="AudioPreviewText" Grid.Column="2" FontSize="12" Foreground="{DynamicResource Muted}"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                    </DockPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="AudioPlayBtn" Style="{StaticResource PrimaryBtn}" Padding="10,4" MinWidth="34" Margin="0,0,10,0"
+                                                VerticalAlignment="Center" Click="AudioPlay_Click" ToolTip="{local:Loc Key='播放 / 暂停本场录音'}">
+                                            <TextBlock x:Name="AudioPlayGlyph" Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"
+                                                       VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                        </Button>
+                                        <TextBlock x:Name="AudioClockText" Grid.Column="1" Text="00:00 / 00:00" FontSize="12" Foreground="{DynamicResource Muted}"
+                                                   VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <Slider x:Name="AudioSlider" Grid.Column="2" Minimum="0" Maximum="100" VerticalAlignment="Center" IsMoveToPointEnabled="True"
+                                                PreviewMouseLeftButtonDown="AudioSlider_Down" PreviewMouseLeftButtonUp="AudioSlider_Up" ValueChanged="AudioSlider_ValueChanged"/>
+                                        <Button x:Name="AudioTrimBtn" Grid.Column="3" Content="{local:Loc Key='从此截断'}" Style="{StaticResource GhostBtn}" FontSize="11.5" Padding="8,3"
+                                                Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Click="AudioTrimAfter_Click"
+                                                ToolTip="{local:Loc Key='从当前定位句起删除后续逐字稿并可同步截断录音'}"/>
+                                        <Button x:Name="AudioDeleteBtn" Grid.Column="4" Content="{local:Loc Key='删除录音'}" Style="{StaticResource GhostBtn}" FontSize="11.5" Padding="8,3"
+                                                Margin="4,0,0,0" VerticalAlignment="Center" Click="AudioDelete_Click" ToolTip="{local:Loc Key='删除本场本地录音文件以释放空间'}"/>
+                                    </Grid>
+                                </StackPanel>
                             </Border>
                             <!-- Only the lines in view are made: a long meeting has thousands, each with two
                                  selectable text boxes, and making them all held the window for seconds. -->
                             <ItemsControl x:Name="LinesList" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Standard"
-                                          VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True">
+                                          VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True"
+                                          MouseLeave="LinesList_MouseLeave">
                                 <ItemsControl.Template>
                                     <ControlTemplate TargetType="ItemsControl">
-                                        <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True" Focusable="False" Padding="0,16">
+                                        <ScrollViewer x:Name="LinesScrollViewer" VerticalScrollBarVisibility="Auto" CanContentScroll="True" Focusable="False" Padding="0,16"
+                                                      ScrollChanged="LinesScrollViewer_ScrollChanged" PreviewMouseWheel="LinesScrollViewer_UserScroll">
                                             <ItemsPresenter/>
                                         </ScrollViewer>
                                     </ControlTemplate>
@@ -471,8 +507,8 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border x:Name="lineSurface" CornerRadius="8" Padding="8,6" Margin="12,0,12,8" Background="Transparent"
-                                                PreviewMouseLeftButtonDown="LineRow_PreviewMouseLeftButtonDown">
+                                        <Border x:Name="lineSurface" CornerRadius="8" BorderThickness="1" BorderBrush="Transparent" Padding="8,6" Margin="12,0,12,8" Background="Transparent"
+                                                PreviewMouseLeftButtonDown="LineRow_PreviewMouseLeftButtonDown" PreviewMouseLeftButtonUp="LineRow_PreviewMouseLeftButtonUp" MouseEnter="LineRow_MouseEnter">
                                         <Grid x:Name="lineRow" Background="Transparent" LayoutTransform="{StaticResource ReadingTransform}">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto"/>
@@ -483,6 +519,13 @@
                                             <CheckBox x:Name="lineCheck" Grid.Column="0" IsChecked="{Binding IsChecked, Mode=OneWay}"
                                                       Visibility="{Binding SelectBoxVisibility}" VerticalAlignment="Top" Margin="0,2,10,0"
                                                       Focusable="False" IsHitTestVisible="False"/>
+                                            <Border x:Name="rangeIndicator" Grid.Column="0" Width="16" Height="16" CornerRadius="4"
+                                                    BorderThickness="1.5" BorderBrush="{DynamicResource LineStrong}" Background="{DynamicResource Surface}"
+                                                    VerticalAlignment="Top" Margin="0,3,10,0" Visibility="{Binding RangeCheckVisibility}" IsHitTestVisible="False">
+                                                <TextBlock x:Name="rangeCheckGlyph" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                           FontSize="10" FontWeight="Bold" Foreground="White"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                            </Border>
                                             <StackPanel Grid.Column="1">
                                                 <Border x:Name="whoChip" CornerRadius="4" Padding="4,1,4,1" Margin="-4,-1,4,0" Background="Transparent"
                                                         Cursor="Hand" ToolTip="{local:Loc Key='点击修改、重命名或合并发言人'}" MouseLeftButtonUp="LineSpeaker_Click">
@@ -544,31 +587,78 @@
                                                 <local:SelectableText Text="{Binding Dst}" Visibility="{Binding DstVisibility}" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,3,0,0"
                                                                       Loaded="LineBox_Loaded"/>
                                             </StackPanel>
-                                            <Border x:Name="editLineBtn" Grid.Column="3" CornerRadius="4" Padding="5,2" Margin="8,-2,0,0"
-                                                    Background="Transparent" VerticalAlignment="Top" Cursor="Hand" Opacity="0"
-                                                    ToolTip="{local:Loc Key='编辑逐字稿'}" MouseLeftButtonUp="EditLine_Click">
-                                                <TextBlock x:Name="editLineGlyph" Text="✎" Foreground="{DynamicResource Faint}" FontSize="13" VerticalAlignment="Center"/>
+                                            <StackPanel x:Name="lineActions" Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,-2,0,0" Opacity="0">
+                                                <Border x:Name="playLineBtn" CornerRadius="4" Padding="6,4" Margin="0,0,2,0" Background="Transparent" Cursor="Hand"
+                                                        Visibility="{Binding ReplayVisibility}" ToolTip="{local:Loc Key='从此句开始播放'}" MouseLeftButtonUp="PlayLine_Click">
+                                                    <TextBlock x:Name="playLineGlyph" Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                               Foreground="{DynamicResource Faint}" FontSize="12" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <Border x:Name="editLineBtn" CornerRadius="4" Padding="6,4" Background="Transparent" Cursor="Hand"
+                                                        ToolTip="{local:Loc Key='编辑此句'}" MouseLeftButtonUp="EditLine_Click">
+                                                    <TextBlock x:Name="editLineGlyph" Text="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                               Foreground="{DynamicResource Faint}" FontSize="12" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <Border x:Name="deleteLineBtn" CornerRadius="4" Padding="6,4" Margin="2,0,0,0" Background="Transparent" Cursor="Hand"
+                                                        ToolTip="{local:Loc Key='删除此句 / 删除范围…'}" MouseLeftButtonUp="DeleteLineMenu_Click">
+                                                    <TextBlock x:Name="deleteLineGlyph" Text="&#xE74D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                               Foreground="{DynamicResource Faint}" FontSize="12" VerticalAlignment="Center"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <Border x:Name="rangeTagPill" Grid.Column="3" CornerRadius="4" Padding="6,2" Margin="8,1,0,0"
+                                                    VerticalAlignment="Top" Background="{DynamicResource Danger}" Visibility="{Binding RangeTagVisibility}" IsHitTestVisible="False">
+                                                <TextBlock Text="{Binding RangeTag}" FontSize="11" FontWeight="SemiBold" Foreground="White"/>
                                             </Border>
                                         </Grid>
                                         </Border>
                                         <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsPlayingActive}" Value="True">
+                                                <Setter TargetName="lineSurface" Property="Background" Value="{DynamicResource PrimarySoft}"/>
+                                                <Setter TargetName="lineSurface" Property="BorderBrush" Value="{DynamicResource Primary}"/>
+                                                <Setter TargetName="timeText" Property="Foreground" Value="{DynamicResource Primary}"/>
+                                                <Setter TargetName="timeText" Property="FontWeight" Value="SemiBold"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsRangeMode}" Value="True">
+                                                <Setter TargetName="lineSurface" Property="Cursor" Value="Hand"/>
+                                                <Setter TargetName="lineActions" Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsRangePreview}" Value="True">
+                                                <Setter TargetName="lineSurface" Property="Background" Value="{DynamicResource DangerSoft}"/>
+                                                <Setter TargetName="lineSurface" Property="BorderBrush" Value="{DynamicResource DangerBorder}"/>
+                                                <Setter TargetName="rangeIndicator" Property="BorderBrush" Value="{DynamicResource Danger}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsRangeSelected}" Value="True">
+                                                <Setter TargetName="lineSurface" Property="Background" Value="{DynamicResource DangerSoft}"/>
+                                                <Setter TargetName="lineSurface" Property="BorderBrush" Value="{DynamicResource Danger}"/>
+                                                <Setter TargetName="rangeIndicator" Property="Background" Value="{DynamicResource Danger}"/>
+                                                <Setter TargetName="rangeIndicator" Property="BorderBrush" Value="{DynamicResource Danger}"/>
+                                                <Setter TargetName="rangeCheckGlyph" Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
                                             <DataTrigger Binding="{Binding IsSelecting}" Value="True">
                                                 <Setter TargetName="lineSurface" Property="Cursor" Value="Hand"/>
+                                                <Setter TargetName="lineActions" Property="Visibility" Value="Collapsed"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsChecked}" Value="True">
                                                 <Setter TargetName="lineSurface" Property="Background" Value="{DynamicResource PrimarySoft}"/>
+                                                <Setter TargetName="lineSurface" Property="BorderBrush" Value="{DynamicResource Primary}"/>
                                             </DataTrigger>
                                             <Trigger SourceName="whoChip" Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="whoChip" Property="Background" Value="{DynamicResource PrimarySoft}"/>
                                                 <Setter TargetName="whoDrop" Property="Opacity" Value="0.85"/>
                                             </Trigger>
                                             <Trigger SourceName="lineRow" Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="editLineBtn" Property="Opacity" Value="0.85"/>
+                                                <Setter TargetName="lineActions" Property="Opacity" Value="1"/>
+                                            </Trigger>
+                                            <Trigger SourceName="playLineBtn" Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="playLineBtn" Property="Background" Value="{DynamicResource PrimarySoft}"/>
+                                                <Setter TargetName="playLineGlyph" Property="Foreground" Value="{DynamicResource Primary}"/>
                                             </Trigger>
                                             <Trigger SourceName="editLineBtn" Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="editLineBtn" Property="Background" Value="{DynamicResource PrimarySoft}"/>
-                                                <Setter TargetName="editLineBtn" Property="Opacity" Value="1"/>
                                                 <Setter TargetName="editLineGlyph" Property="Foreground" Value="{DynamicResource Primary}"/>
+                                            </Trigger>
+                                            <Trigger SourceName="deleteLineBtn" Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="deleteLineBtn" Property="Background" Value="{DynamicResource DangerSoft}"/>
+                                                <Setter TargetName="deleteLineGlyph" Property="Foreground" Value="{DynamicResource Danger}"/>
                                             </Trigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>

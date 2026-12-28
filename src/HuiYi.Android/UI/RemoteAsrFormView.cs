@@ -72,8 +72,8 @@ internal sealed class RemoteAsrFormView
         Root.AddView(providerSpinner);
 
         AddLabel(L.T("接口协议"));
-        protocolSpinner = MakeDropdownSpinner(["DeepSeek (/v1/tools/asr)", "OpenAI (/audio/transcriptions)"]);
-        protocolSpinner.SetSelection(RemoteAsrProtocols.Normalize(draft.Protocol) == RemoteAsrProtocols.DeepSeek ? 0 : 1);
+        protocolSpinner = MakeDropdownSpinner(["DeepSeek (/v1/tools/asr)", "OpenAI (/audio/transcriptions)", "百炼 (/chat/completions)"]);
+        protocolSpinner.SetSelection(ProtocolToIndex(draft.Protocol));
         Root.AddView(protocolSpinner);
 
         AddLabel(L.T("接口地址"));
@@ -111,7 +111,7 @@ internal sealed class RemoteAsrFormView
             if (pos < 0 || pos >= RemoteAsrPresets.All.Length) return;
             var picked = RemoteAsrPresets.All[pos];
             suppressSpinnerEvents = true;
-            protocolSpinner.SetSelection(picked.Protocol == RemoteAsrProtocols.DeepSeek ? 0 : 1);
+            protocolSpinner.SetSelection(ProtocolToIndex(picked.Protocol));
             urlInput.Text = picked.DefaultBaseUrl;
             PopulateModels(picked.Id, picked.DefaultModel);
             SyncProtocolVisibility();
@@ -155,7 +155,7 @@ internal sealed class RemoteAsrFormView
     {
         var providerIdx = Math.Clamp(providerSpinner.SelectedItemPosition, 0, RemoteAsrPresets.All.Length - 1);
         var provider = RemoteAsrPresets.All[providerIdx];
-        var protocol = protocolSpinner.SelectedItemPosition == 0 ? RemoteAsrProtocols.DeepSeek : RemoteAsrProtocols.OpenAi;
+        var protocol = IndexToProtocol(protocolSpinner.SelectedItemPosition);
         var model = "";
         if (protocol != RemoteAsrProtocols.DeepSeek && currentModelIds.Length > 0)
         {
@@ -176,6 +176,20 @@ internal sealed class RemoteAsrFormView
     }
 
     public string TypedApiKey => keyInput.Text?.Trim() ?? "";
+
+    private static int ProtocolToIndex(string? protocol) => RemoteAsrProtocols.Normalize(protocol) switch
+    {
+        RemoteAsrProtocols.DeepSeek => 0,
+        RemoteAsrProtocols.Bailian => 2,
+        _ => 1,
+    };
+
+    private static string IndexToProtocol(int index) => index switch
+    {
+        0 => RemoteAsrProtocols.DeepSeek,
+        2 => RemoteAsrProtocols.Bailian,
+        _ => RemoteAsrProtocols.OpenAi,
+    };
 
     public string? EffectiveApiKey()
     {

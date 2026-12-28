@@ -47,6 +47,7 @@ public sealed class SessionRow(string id, string title, string meta) : LibraryNo
     public string Title { get => title; set { if (title == value) return; title = value; Raise(nameof(Title)); } }
     public string Meta { get => meta; set { if (meta == value) return; meta = value; Raise(nameof(Meta)); } }
     public bool Archived { get; init; }
+    internal DateTime StartedAt { get; init; }
     public bool IsChecked { get => isChecked; set { if (isChecked == value) return; isChecked = value; Raise(nameof(IsChecked)); } }
     public bool CheckVisible { get => checkVisible; set { if (checkVisible == value) return; checkVisible = value; Raise(nameof(CheckVisible)); } }
 }

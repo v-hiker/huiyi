@@ -13,7 +13,7 @@ public static class StableDraft
     /// off than this many letters would drop words or say them twice, so it starts afresh instead.
     public const int MaxDrift = 2;
 
-    private static bool Ends(char c) => c is '。' or '！' or '？' or '；' or '，' or '、' or '.' or '!' or '?' or ';' or ',';
+    internal static bool Ends(char c) => c is '。' or '！' or '？' or '；' or '，' or '、' or '.' or '!' or '?' or ';' or ',';
 
     public static int Letters(string text) => text.Count(char.IsLetterOrDigit);
 
@@ -68,6 +68,25 @@ public static class StableDraft
         if (at < 0) return null;
         var rest = final[at..];
         return rest.Any(char.IsLetterOrDigit) ? rest : "";
+    }
+
+    /// A streaming draft may be a clipped suffix. Align only if its letters really start the final line.
+    internal static string? RestFromPrefix(string prefix, string final)
+    {
+        var at = 0;
+        var matched = false;
+        foreach (var letter in prefix)
+        {
+            if (!char.IsLetterOrDigit(letter)) continue;
+            while (at < final.Length && !char.IsLetterOrDigit(final[at])) at++;
+            if (at == final.Length || char.ToLowerInvariant(final[at++]) != char.ToLowerInvariant(letter)) return null;
+            matched = true;
+        }
+        if (!matched) return null;
+        at = Skip(final, at);
+        foreach (var ch in final.AsSpan(at))
+            if (char.IsLetterOrDigit(ch)) return final[at..];
+        return "";
     }
 
     /// How far (in letters, a short word) a piece end may be from where the kept words would stop, for

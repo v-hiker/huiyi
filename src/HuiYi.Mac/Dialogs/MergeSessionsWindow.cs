@@ -7,10 +7,10 @@ using HuiYi.Localization;
 
 namespace HuiYi.Mac;
 
-public sealed record MergeSessionsResult(string Title, bool GenerateNotes);
+public sealed record MergeSessionsResult(string Title, bool GenerateNotes, bool KeepSources);
 
-/// Before merging interrupted meeting records into one (it can't be undone): the parts in order, the
-/// merged title, how speakers line up, and whether to write the notes right away.
+/// Before merging interrupted meeting records into one: the parts in order, the merged title,
+/// how speakers line up, whether to keep sources, and whether to write the notes right away.
 public sealed class MergeSessionsWindow : CardWindow<MergeSessionsResult>
 {
     public static Task<MergeSessionsResult?> Ask(Window owner, SessionMergePreview preview, bool hasAiKey) =>
@@ -56,17 +56,32 @@ public sealed class MergeSessionsWindow : CardWindow<MergeSessionsResult>
         var generate = UiText.Bind(new CheckBox { IsChecked = hasAiKey, IsEnabled = hasAiKey, FontSize = 12.5, Margin = new Thickness(0, 0, 0, 12) },
             (ContentControl.ContentProperty, () => hasAiKey ? L.T("合并后立即生成完整 AI 纪要") : L.T("合并后立即生成完整 AI 纪要（需先在设置中配置 AI 服务）")));
         body.Children.Add(generate);
+        var keepSources = UiText.Bind(new CheckBox { FontSize = 12.5, Margin = new Thickness(0, 0, 0, 12) },
+            (ContentControl.ContentProperty, () => L.T("合并后保留原会议和录音")));
+        body.Children.Add(keepSources);
+
+        var warning = new TextBlock { FontSize = 12, Foreground = Palette.Ink, TextWrapping = TextWrapping.Wrap };
+        var audioMessage = preview.AudioGapLimitExceeded
+            ? "会议之间的空档累计超过 2 小时，新记录不含录音。"
+            : preview.Sources.Any(source => !source.HasLocalAudio)
+                ? "有会议缺少本地录音，新记录不含录音。"
+                : "将按真实时间拼接本地录音。拼接失败则取消合并，保留原会议和录音。";
+        void SetWarning() => UiText.Set(warning, TextBlock.TextProperty, () => L.T(audioMessage) + "\n" + L.T(keepSources.IsChecked == true
+            ? "合并成功后，原会议和录音仍保留。"
+            : "合并成功后将删除原会议和录音，无法撤销。") + "\n" + L.T("新记录不包含原纪要，可以重新生成。"));
+        SetWarning();
+        keepSources.IsCheckedChanged += (_, _) => SetWarning();
+
         body.Children.Add(new Border
         {
             Background = Palette.WarnSoft, BorderBrush = Palette.WarnBorder, BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8),
-            Child = UiText.Bind(new TextBlock { FontSize = 12, Foreground = Palette.Warn, TextWrapping = TextWrapping.Wrap },
-                (TextBlock.TextProperty, () => L.T("提示：合并后原有多条片段将被删除且不可撤销；原局部纪要会清空，合并完成后可重新生成完整纪要。"))),
+            Child = warning,
         });
         var ok = Btn(() => L.T("确认合并"), "primary", () =>
         {
             var title = string.IsNullOrWhiteSpace(titleBox.Text) ? preview.SuggestedTitle : titleBox.Text.Trim();
-            Finish(new MergeSessionsResult(title, generate.IsChecked == true));
+            Finish(new MergeSessionsResult(title, generate.IsChecked == true, keepSources.IsChecked == true));
         });
         body.Children.Add(Buttons(CancelButton(), ok));
         SetBody(body);

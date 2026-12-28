@@ -1,0 +1,3 @@
+LIBRARY huiyi_aec
+EXPORTS
+    huiyi_aec_process

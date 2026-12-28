@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
+  <data name="未命名会议" xml:space="preserve"><value>Untitled meeting</value></data>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
   </resheader>
@@ -844,8 +845,8 @@ Recognized as </value>
   <data name="按工作线对照计划看进度；尽早暴露风险和阻塞；每条待办都要有负责人和截止日期。" xml:space="preserve">
     <value>Compare progress against plans by workstream. Flag risks and blockers early. Include an owner and due date for each action item.</value>
   </data>
-  <data name="按时间列出议题和要点，每条标出在会上的真实时间" xml:space="preserve">
-    <value>List topics and key points chronologically, with the actual time each occurred in the meeting</value>
+  <data name="每个议题有一句概述和最多 4 条带时间的要点" xml:space="preserve">
+    <value>A one-sentence overview and up to 4 timestamped points per topic</value>
   </data>
   <data name="按键说话" xml:space="preserve">
     <value>Push to talk</value>
@@ -2021,6 +2022,12 @@ Choose another location, such as D:\Apps\HuiYi.</value>
   </data>
   <data name="Word 文档 (.docx)" xml:space="preserve">
     <value>Word document (.docx)</value>
+  </data>
+  <data name="HTML（不含图片）" xml:space="preserve">
+    <value>HTML (without images)</value>
+  </data>
+  <data name="HTML（含图片）" xml:space="preserve">
+    <value>HTML (with images)</value>
   </data>
   <data name="Markdown (.md)" xml:space="preserve">
     <value>Markdown (.md)</value>
@@ -3771,6 +3778,9 @@ Choose another location, such as D:\Apps\HuiYi.</value>
   <data name="录音自动清理" xml:space="preserve">
     <value>Auto-delete audio</value>
   </data>
+  <data name="降低外放回声" xml:space="preserve">
+    <value>Reduce speaker echo</value>
+  </data>
   <data name="会后保留本机压缩录音，支持逐字稿点句回听（默认关闭）" xml:space="preserve">
     <value>Keep compressed local audio after meetings for click-to-replay (off by default)</value>
   </data>
@@ -4610,6 +4620,30 @@ Bob: I will handle integration testing</value>
   <data name="去配置远程 ASR" xml:space="preserve">
     <value>Configure Remote ASR</value>
   </data>
+  <data name="合并后保留原会议和录音" xml:space="preserve">
+    <value>Keep original meetings and recordings</value>
+  </data>
+  <data name="会议之间的空档累计超过 2 小时，新记录不含录音。" xml:space="preserve">
+    <value>The gaps between meetings add up to more than 2 hours. The merged record will have no audio.</value>
+  </data>
+  <data name="有会议缺少本地录音，新记录不含录音。" xml:space="preserve">
+    <value>Some meetings have no local recording. The merged record will have no audio.</value>
+  </data>
+  <data name="将按真实时间拼接本地录音。拼接失败则取消合并，保留原会议和录音。" xml:space="preserve">
+    <value>Local recordings will be joined on the original timeline. If that fails, the merge will stop and the original meetings and recordings will be kept.</value>
+  </data>
+  <data name="合并成功后，原会议和录音仍保留。" xml:space="preserve">
+    <value>The original meetings and recordings will be kept after merging.</value>
+  </data>
+  <data name="合并成功后将删除原会议和录音，无法撤销。" xml:space="preserve">
+    <value>A successful merge deletes the original meetings and recordings. This cannot be undone.</value>
+  </data>
+  <data name="新记录不包含原纪要，可以重新生成。" xml:space="preserve">
+    <value>The original notes are not copied. You can generate new notes after merging.</value>
+  </data>
+  <data name="会议已合并，但新记录没有录音。" xml:space="preserve">
+    <value>The meetings were merged, but the new record has no audio.</value>
+  </data>
   <data name="确认合并" xml:space="preserve">
     <value>Merge</value>
   </data>
@@ -5333,6 +5367,8 @@ Tap a bubble to hear it again.</value>
   <data name="同名全局词条已停用，项目词条已保留。" xml:space="preserve"><value>The matching global entry is disabled. The project entry was kept.</value></data>
   <data name="同名全局词条限定了纪要模板，项目词条已保留。" xml:space="preserve"><value>The matching global entry is limited to certain notes templates. The project entry was kept.</value></data>
   <data name="已保存到{0}" xml:space="preserve"><value>Saved to {0}</value></data>
+  <data name="写法已被其他全局词条使用。修改后再提升。" xml:space="preserve"><value>Another global entry uses this spelling. Change it before promoting.</value></data>
+  <data name="原词条或目标词条已变更，未移除原词条。请重新选择词条。" xml:space="preserve"><value>The source or destination entry changed. The source entry was not removed. Select the entry again.</value></data>
   <data name="已写入目标词库，原词条未能移除。请重试。" xml:space="preserve"><value>Saved to the target glossary, but the source term could not be removed. Try again.</value></data>
   <data name="已有同名词条，或词条已变更。请重新选择或改名。" xml:space="preserve"><value>A term with this spelling exists, or the entry has changed. Reselect it or change the spelling.</value></data>
   <data name="所属范围" xml:space="preserve"><value>Term scope</value></data>
@@ -5486,6 +5522,331 @@ Merge misheard forms and keep the target translations and note if they conflict.
   </data>
   <data name="生成整理稿时发生异常，请重试" xml:space="preserve">
     <value>Something went wrong creating the clean copy. Please retry.</value>
+  </data>
+  <data name="词条已移动，但未能更新候选记录。" xml:space="preserve">
+    <value>Term moved, but its review links could not be updated.</value>
+  </data>
+  <data name="保存到" xml:space="preserve">
+    <value>Save to</value>
+  </data>
+  <data name="整理术语" xml:space="preserve">
+    <value>Review terms</value>
+  </data>
+  <data name="整理术语…" xml:space="preserve">
+    <value>Review terms…</value>
+  </data>
+  <data name="编辑后加入…" xml:space="preserve">
+    <value>Edit and add…</value>
+  </data>
+  <data name="编辑词条…" xml:space="preserve">
+    <value>Edit entry…</value>
+  </data>
+  <data name="{0} · 编辑词条…" xml:space="preserve">
+    <value>{0} · Edit entry…</value>
+  </data>
+  <data name="本次所选在同一词库内有重名，请改名或取消勾选。" xml:space="preserve">
+    <value>Two selected entries have the same spelling in one glossary. Change a spelling or deselect an entry.</value>
+  </data>
+  <data name="已保存 {0} 项，所选仍待处理 {1} 项" xml:space="preserve">
+    <value>Saved: {0}. Selected and still pending: {1}.</value>
+  </data>
+  <data name="确认保存" xml:space="preserve">
+    <value>Confirm save</value>
+  </data>
+  <data name="已写入{0}，候选状态未保存；可重试。" xml:space="preserve">
+    <value>Saved to {0}, but could not update the suggestion. You can retry.</value>
+  </data>
+  <data name="整理术语（{0}）…" xml:space="preserve">
+    <value>Review terms ({0})…</value>
+  </data>
+  <data name="从过往纪要挑选要收录的词。相似词默认不选中，原纪要不变。" xml:space="preserve"><value>Choose terms from past notes. Similar entries start unselected, and the original notes stay unchanged.</value></data>
+  <data name="确认要收录的词和要补充的误听写法。相似词默认不选中，原纪要不变。" xml:space="preserve"><value>Confirm the terms and misheard spellings to add. Similar entries start unselected, and the original notes stay unchanged.</value></data>
+  <data name="词库已有「{0}」，只补新的误听写法。原词条的说明、译法、分组和开关都不变。" xml:space="preserve">
+    <value>The glossary already has “{0}”; only the new misheard spellings are added. Its explanation, translations, group and switches stay exactly as they are.</value>
+  </data>
+  <data name="本次补充：{0}" xml:space="preserve">
+    <value>Adding: {0}</value>
+  </data>
+  <data name="目标词条：{0}（{1}）" xml:space="preserve">
+    <value>Target entry: {0} ({1})</value>
+  </data>
+  <data name="相似词条" xml:space="preserve">
+    <value>Look-alike entries</value>
+  </data>
+  <data name="只关联" xml:space="preserve">
+    <value>Link only</value>
+  </data>
+  <data name="仍然另建新词" xml:space="preserve">
+    <value>Still add as a new word</value>
+  </data>
+  <data name="就是它的误听写法" xml:space="preserve">
+    <value>an existing misheard spelling</value>
+  </data>
+  <data name="只差分隔符或大小写" xml:space="preserve">
+    <value>same word, other separators or case</value>
+  </data>
+  <data name="写法相近" xml:space="preserve">
+    <value>a similar spelling</value>
+  </data>
+  <data name="同名但已停用" xml:space="preserve">
+    <value>same name, entry switched off</value>
+  </data>
+  <data name="同名但受纪要模板限制" xml:space="preserve">
+    <value>same name, limited to other note templates</value>
+  </data>
+  <data name="相近" xml:space="preserve">
+    <value>similar</value>
+  </data>
+  <data name="同名词条已停用，请先打开它确认要不要启用，而不是新建重复词条。" xml:space="preserve">
+    <value>The entry of this name is switched off. Open it and decide whether to enable it instead of adding a duplicate.</value>
+  </data>
+  <data name="同名全局词条只在本组某些纪要模板里生效，这里不宜另建。可打开原词条维护。" xml:space="preserve">
+    <value>The global entry of this name only applies to some note templates in this group; a second copy is not the way. Open the original to change it.</value>
+  </data>
+  <data name="这条误听写法已被其他词条使用。请打开那个词条维护，或换一个写法。" xml:space="preserve">
+    <value>Another entry already answers to this misheard spelling. Open that entry, or use a different spelling.</value>
+  </data>
+  <data name="同名条目状态冲突，请打开已有词条确认。" xml:space="preserve">
+    <value>An entry of this name is in a state that blocks the write. Open it and decide there.</value>
+  </data>
+  <data name="相似或冲突的词条不会自动加入。请选择只关联、编辑已有词条，或勾选「仍然另建新词」。" xml:space="preserve">
+    <value>A look-alike or a blocked word is never added by itself. Link it, edit the existing entry, or tick “still add as a new word”.</value>
+  </data>
+  <data name="已有同名词条或写法冲突。" xml:space="preserve">
+    <value>An entry of this name, or its spelling, is in the way.</value>
+  </data>
+  <data name="已关联到已有词条，词库没有改动。" xml:space="preserve">
+    <value>Linked to the existing entry; the glossary is unchanged.</value>
+  </data>
+  <data name="已写入{0}，但候选状态未保存；再次勾选并保存只会补记关联。" xml:space="preserve">
+    <value>Written to {0}, but the candidate state was not saved; ticking it again and saving only records the link.</value>
+  </data>
+  <data name="词条已不在目标词库，请重新确认保存范围。" xml:space="preserve">
+    <value>The entry is no longer in the target glossary. Choose the scope again.</value>
+  </data>
+  <data name="{0} · 补充误听…" xml:space="preserve">
+    <value>{0} · add misheard spellings…</value>
+  </data>
+  <data name="已收录（{0}）" xml:space="preserve">
+    <value>Already in the glossary ({0})</value>
+  </data>
+  <data name="查看词库对照…" xml:space="preserve">
+    <value>Compare glossary entries…</value>
+  </data>
+  <data name="补充误听写法？" xml:space="preserve">
+    <value>Add misheard spellings?</value>
+  </data>
+  <data name="会议或词库有变化，请确认更新后的候选。" xml:space="preserve">
+    <value>The meeting or glossary changed. Review the updated candidates.</value>
+  </data>
+  <data name="原会议或术语已不存在。" xml:space="preserve">
+    <value>The source meeting or term no longer exists.</value>
+  </data>
+  <data name="这个改动会影响全局词条：适用的会议会用到，原纪要不变。" xml:space="preserve">
+    <value>This changes the global entry for all meetings where it applies. Existing notes stay the same.</value>
+  </data>
+  <data name="只关联、补充误听或另建词条；相似项默认不选中。" xml:space="preserve">
+    <value>Link only, add misheard spellings, or create a separate entry. Similar entries start unselected.</value>
+  </data>
+  <data name="新词按所选词库生效。" xml:space="preserve">
+    <value>The new term applies in the selected glossary.</value>
+  </data>
+  <data name="已忽略 {0} 项；出现新的误听写法时会再提示。" xml:space="preserve">
+    <value>Ignored {0} items. New misheard spellings will still be shown.</value>
+  </data>
+  <data name="已保存 {0} 项；另有 {1} 项发生变化，已重新核对。" xml:space="preserve">
+    <value>Saved {0} items. Rechecked {1} that changed.</value>
+  </data>
+  <data name="「{0}」已移至{1}" xml:space="preserve">
+    <value>“{0}” moved to {1}.</value>
+  </data>
+  <data name="会议或词库有变化，请关闭词条并重新打开审阅。" xml:space="preserve"><value>The meeting or glossary changed. Close this window and reopen the review.</value></data>
+  <data name="使用已有词条" xml:space="preserve"><value>Use existing term</value></data>
+  <data name="已收录到{0}" xml:space="preserve"><value>Already in {0}</value></data>
+  <data name="录音保存失败" xml:space="preserve">
+    <value>Could not save the recording</value>
+  </data>
+  <data name="录音归档失败，已保留 WAV 回放" xml:space="preserve">
+    <value>Could not archive the recording; WAV playback is available</value>
+  </data>
+  <data name="录音归档失败，未能保存回放" xml:space="preserve">
+    <value>Could not save the recording for playback</value>
+  </data>
+  <data name="上一次识别还未结束，请稍后再试" xml:space="preserve">
+    <value>The previous recognition session is still finishing. Try again shortly.</value>
+  </data>
+  <data name="并入其他发言人…" xml:space="preserve">
+    <value>Merge into another speaker…</value>
+  </data>
+  <data name="并入其他发言人" xml:space="preserve">
+    <value>Merge into another speaker</value>
+  </data>
+  <data name="将「{0}」并入" xml:space="preserve">
+    <value>Merge {0} into</value>
+  </data>
+  <data name="{0} 行 · {1}" xml:space="preserve">
+    <value>Lines: {0} · {1}</value>
+  </data>
+  <data name="将移动该发言人的全部逐字稿。会议中做的合并无法撤销。" xml:space="preserve">
+    <value>All lines from this speaker will move. Merges made during a meeting can’t be undone.</value>
+  </data>
+  <data name="将移动该发言人的全部逐字稿。可在发言人菜单撤销一次；后续改动可能使撤销失效。" xml:space="preserve">
+    <value>All lines from this speaker will move. Undo once in the speaker menu. Later changes may prevent undo.</value>
+  </data>
+  <data name="会议或发言人已变化，请重新选择。" xml:space="preserve">
+    <value>The meeting or speakers changed. Please choose again.</value>
+  </data>
+  <data name="已合并发言人" xml:space="preserve">
+    <value>Speakers merged</value>
+  </data>
+  <data name="撤销合并发言人" xml:space="preserve">
+    <value>Undo speaker merge</value>
+  </data>
+  <data name="合并之后有其他改动，无法撤销。" xml:space="preserve">
+    <value>This merge can’t be undone because other changes were made after it.</value>
+  </data>
+  <data name="已撤销合并发言人" xml:space="preserve">
+    <value>Speaker merge undone</value>
+  </data>
+  <data name="点击修改、重命名或合并发言人" xml:space="preserve">
+    <value>Click to change, rename, or merge speakers</value>
+  </data>
+  <data name="纪要结构" xml:space="preserve"><value>Notes structure</value></data>
+  <data name="概括整场会议" xml:space="preserve"><value>Summarize the entire meeting</value></data>
+  <data name="每个议题下" xml:space="preserve"><value>Under each topic</value></data>
+  <data name="时间线关闭时，议题栏目按下列顺序汇总在会议末尾，排在整场栏目之前。重新开启后恢复到每个议题下。" xml:space="preserve"><value>With the timeline off, these sections appear in this order at the end of the notes, before the meeting-wide sections. Turn it back on to put them under each topic again.</value></data>
+  <data name="整场会议末尾" xml:space="preserve"><value>End of the meeting notes</value></data>
+  <data name="未添加整场栏目。" xml:space="preserve"><value>No meeting-wide sections yet.</value></data>
+  <data name="＋ 添加议题栏目" xml:space="preserve"><value>＋ Add topic section</value></data>
+  <data name="＋ 添加整场栏目" xml:space="preserve"><value>＋ Add meeting-wide section</value></data>
+  <data name="栏目名称" xml:space="preserve"><value>Section name</value></data>
+  <data name="生成要求" xml:space="preserve"><value>Writing instructions</value></data>
+  <data name="移到每个议题下" xml:space="preserve"><value>Move under each topic</value></data>
+  <data name="移到整场会议末尾" xml:space="preserve"><value>Move to the end of the notes</value></data>
+  <data name="请填写栏目名称。" xml:space="preserve"><value>Enter a name for this section.</value></data>
+  <data name="请至少开启一项或添加一个栏目。" xml:space="preserve"><value>Turn on at least one option or add a section.</value></data>
+  <data name="Soniox 实时" xml:space="preserve">
+    <value>Soniox Live</value>
+  </data>
+  <data name="Soniox 会接收会议音频用于实时转写，并可能按用量收费。" xml:space="preserve">
+    <value>HuiYi sends meeting audio to Soniox for live transcription. Usage charges may apply.</value>
+  </data>
+  <data name="启用 Soniox 前，请先下载本地识别模型。" xml:space="preserve">
+    <value>Download a local speech recognition model before enabling Soniox.</value>
+  </data>
+  <data name="默认 auto（自动检测），也可填写语言代码，如 zh 或 en。" xml:space="preserve">
+    <value>Defaults to auto (automatic detection). You can also enter a language code such as zh or en.</value>
+  </data>
+  <data name="持续连接（实验功能）" xml:space="preserve">
+    <value>Continuous connection (experimental)</value>
+  </data>
+  <data name="默认逐段发送语音。开启后边说边显示草稿，并按连接时长计费（含静音）。" xml:space="preserve">
+    <value>By default, audio is sent in clips. Enable to see drafts as people speak; Soniox bills for the entire connection, including silence.</value>
+  </data>
+  <data name="当前模型：Soniox · {0}" xml:space="preserve">
+    <value>Current model: Soniox · {0}</value>
+  </data>
+  <data name="请先填写 Soniox 的 API Key" xml:space="preserve">
+    <value>Enter your Soniox API key first</value>
+  </data>
+  <data name="已启用 Soniox 实时识别" xml:space="preserve">
+    <value>Soniox Live is enabled</value>
+  </data>
+  <data name="无法应用 Soniox 设置，请重试。" xml:space="preserve">
+    <value>Could not apply Soniox settings. Try again.</value>
+  </data>
+  <data name="选择本地识别时，语音识别与发言人区分都在本机完成。开源组件与许可见安装目录里的 NOTICE。" xml:space="preserve">
+    <value>In Local mode, speech recognition and speaker separation run on this device. See NOTICE in the installation folder for open-source components and licenses.</value>
+  </data>
+  <data name="Soniox 持续连接中断，暂时使用逐段或本地识别。" xml:space="preserve">
+    <value>The Soniox connection was interrupted. Using clip-by-clip or on-device recognition for now.</value>
+  </data>
+  <data name="Soniox 请求失败，已改用本地识别。" xml:space="preserve">
+    <value>The Soniox request failed. Switched to on-device recognition.</value>
+  </data>
+  <data name="Soniox 整份文件识别 · {0}" xml:space="preserve">
+    <value>Soniox whole-file recognition · {0}</value>
+  </data>
+  <data name="整份音轨将上传到 Soniox（api.soniox.com），按音频时长计费。启用词库时也会发送相关术语。识别模型：{0}。" xml:space="preserve">
+    <value>The full audio track will go to Soniox (api.soniox.com), which bills by audio duration. If the glossary is enabled, relevant terms are sent too. Model: {0}.</value>
+  </data>
+  <data name="正在准备整份音轨…" xml:space="preserve">
+    <value>Preparing the full audio track…</value>
+  </data>
+  <data name="正在上传整份录音至 Soniox…" xml:space="preserve">
+    <value>Uploading the full recording to Soniox…</value>
+  </data>
+  <data name="Soniox 已收件，正在排队…" xml:space="preserve">
+    <value>Soniox received the recording. Waiting in queue…</value>
+  </data>
+  <data name="Soniox 正在识别整份录音…" xml:space="preserve">
+    <value>Soniox is recognizing the full recording…</value>
+  </data>
+  <data name="正在整理逐字稿…" xml:space="preserve">
+    <value>Preparing the transcript…</value>
+  </data>
+  <data name="{0} · 已等待 {1}" xml:space="preserve">
+    <value>{0} · Elapsed {1}</value>
+  </data>
+  <data name="Soniox 单份录音最长 300 分钟。此录音未上传。" xml:space="preserve">
+    <value>Soniox accepts recordings up to 300 minutes. This recording was not uploaded.</value>
+  </data>
+  <data name="Soniox 已完成识别，但没有返回有效文字。" xml:space="preserve">
+    <value>Soniox completed recognition but returned no usable text.</value>
+  </data>
+  <data name="未能确认 Soniox 是否创建转录任务。没有自动重提；如再次开始，可能重复计费。" xml:space="preserve">
+    <value>Could not confirm whether Soniox created the job. It was not resubmitted. Starting again may incur a second charge.</value>
+  </data>
+  <data name="Soniox 无法验证密钥，请检查识别服务设置。" xml:space="preserve">
+    <value>Soniox could not verify the key. Check the speech recognition settings.</value>
+  </data>
+  <data name="Soniox 请求过多，请稍后重试。" xml:space="preserve">
+    <value>Soniox is receiving too many requests. Try again later.</value>
+  </data>
+  <data name="无法连接 Soniox，请检查网络后重试。" xml:space="preserve">
+    <value>Could not connect to Soniox. Check your network and try again.</value>
+  </data>
+  <data name="Soniox 拒绝了请求，请检查服务配置、账户余额或上传文件。" xml:space="preserve">
+    <value>Soniox rejected the request. Check the service settings, account balance, or uploaded file.</value>
+  </data>
+  <data name="Soniox 转录任务已被删除或不存在。" xml:space="preserve">
+    <value>The Soniox job was deleted or does not exist.</value>
+  </data>
+  <data name="已等待 Soniox 转录 3 小时，仍未取得结果。远端任务和文件已被删除。" xml:space="preserve">
+    <value>No Soniox transcript was available after 3 hours. The remote job and file were deleted.</value>
+  </data>
+  <data name="已等待 Soniox 转录 3 小时，仍未取得结果。已停止查询。" xml:space="preserve">
+    <value>No Soniox transcript was available after 3 hours. HuiYi stopped checking.</value>
+  </data>
+  <data name="Soniox 未能完成识别，请稍后重试。" xml:space="preserve">
+    <value>Soniox could not complete recognition. Try again later.</value>
+  </data>
+  <data name="上传音频到 Soniox？" xml:space="preserve">
+    <value>Upload audio to Soniox?</value>
+  </data>
+  <data name="上传并转录" xml:space="preserve">
+    <value>Upload and transcribe</value>
+  </data>
+  <data name="屏幕常亮" xml:space="preserve">
+    <value>Keep screen awake</value>
+  </data>
+  <data name="开会时保持屏幕常亮" xml:space="preserve">
+    <value>Keep screen awake during meetings</value>
+  </data>
+  <data name="收听会议期间防止自动息屏或休眠，方便持续查看实时字幕和逐字稿；结束会议后恢复系统默认设置。" xml:space="preserve">
+    <value>Prevents the display from sleeping while a meeting is active so you can follow live captions and transcripts; restores normal sleep when the meeting ends.</value>
+  </data>
+  <data name="自定义请求头" xml:space="preserve">
+    <value>Custom headers</value>
+  </data>
+  <data name="每行一条，格式为 名称: 值（可选，用于兼容服务）" xml:space="preserve">
+    <value>One per line as Name: Value (optional, for compatible services)</value>
+  </data>
+  <data name="阿里云百炼（Qwen3-ASR）" xml:space="preserve">
+    <value>Alibaba Bailian (Qwen3-ASR)</value>
+  </data>
+  <data name="qwen3-asr-flash（默认 · 极速多语）" xml:space="preserve">
+    <value>qwen3-asr-flash (default · fast multilingual)</value>
   </data>
   <data name="已选 {0} 句" xml:space="preserve">
     <value>{0} selected</value>

@@ -60,9 +60,10 @@ public class NotesTests
         var n = NotesPrompt.Parse(raw, [0, 4.5], 0)!;
         Assert.Equal("发布计划", n.Title);
         Assert.Single(n.Topics);
-        Assert.Equal(["3月3日发布", "设计周五签字"], n.Topics[0].Points);
+        Assert.Equal("3月3日发布", Assert.Single(n.Topics[0].Points));
         Assert.Equal(4.5, n.Topics[0].PointTime(0));
-        Assert.Null(n.Topics[0].PointTime(1));
+        Assert.Equal(4.5, n.Topics[0].Start);
+        Assert.Equal([2], Assert.Single(n.Topics[0].PointEvidenceLines!));
         Assert.Equal(1, n.Conclusions[0].Support);
         Assert.Equal(["Atlus"], n.Terms[0].Heard);
     }
@@ -71,7 +72,8 @@ public class NotesTests
     public void ParseRejectsJunk()
     {
         Assert.Null(NotesPrompt.Parse("no json here", [], 0));
-        Assert.Null(NotesPrompt.Parse("{\"summary\": \"\", \"topics\": []}", [], 0));
+        Assert.Null(NotesPrompt.Parse("{\"summary\": \"Missing the timeline\"}", [], 0));
+        Assert.True(NotesPrompt.Parse("{\"summary\": \"\", \"topics\": []}", [], 0)!.IsEmpty);
     }
 
     [Fact]
@@ -149,6 +151,19 @@ public class SessionFormatTests
     [InlineData(65, "01:05")]
     [InlineData(3725, "1:02:05")]
     public void Clock(double t, string text) => Assert.Equal(text, TranscriptExport.Clock(t));
+
+    [Fact]
+    public void KeepScreenOnDefaultsTrueAndRoundTrips()
+    {
+        var defaults = new AppSettings();
+        Assert.True(defaults.KeepScreenOn);
+
+        defaults.KeepScreenOn = false;
+        var json = System.Text.Json.JsonSerializer.Serialize(defaults, Json.Options);
+        var loaded = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(json, Json.Options);
+        Assert.NotNull(loaded);
+        Assert.False(loaded!.KeepScreenOn);
+    }
 }
 
 public class SpeakSafetyTests

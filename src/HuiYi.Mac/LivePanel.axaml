@@ -110,7 +110,7 @@
                                         <StackPanel Grid.Column="1" Margin="10,0,0,0">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="{Binding Who}" Foreground="{Binding WhoBrush}" FontSize="11" FontWeight="SemiBold" Cursor="Hand"
-                                                           Background="Transparent" ToolTip.Tip="{local:Loc 点击修正这句的发言人或改名}" PointerReleased="Who_Click"/>
+                                                           Background="Transparent" ToolTip.Tip="{local:Loc 点击修改、重命名或合并发言人}" PointerReleased="Who_Click"/>
                                                 <TextBlock Text="{Binding Time}" Foreground="#5F6578" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                                 <TextBlock Text="{Binding StarGlyph}" Foreground="{Binding StarBrushNight}" Opacity="{Binding StarOpacity}"
                                                            FontSize="12" Margin="8,0,0,0" Cursor="Hand" VerticalAlignment="Center" Background="Transparent"

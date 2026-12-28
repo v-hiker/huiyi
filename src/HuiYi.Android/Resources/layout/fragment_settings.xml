@@ -697,6 +697,130 @@
               android:textSize="13.5sp"
               android:textStyle="bold" />
         </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginHorizontal="16dp"
+            android:background="@color/huiyi_line" />
+
+        <!-- 实时面板文字大小 -->
+        <LinearLayout
+            android:id="@+id/settingsRowLiveReadingScale"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="12dp">
+
+          <LinearLayout
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_marginEnd="10dp"
+              android:layout_weight="1"
+              android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/settingsLiveReadingScaleTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="实时面板文字大小"
+                android:textColor="@color/huiyi_ink"
+                android:textSize="14.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/settingsLiveReadingScaleSub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:lineSpacingMultiplier="1.25"
+                android:textColor="@color/huiyi_muted"
+                android:textSize="12sp" />
+          </LinearLayout>
+
+          <TextView
+              android:id="@+id/settingsLiveReadingScaleValue"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:layout_marginEnd="4dp"
+              android:text="100%"
+              android:textColor="@color/huiyi_primary"
+              android:textSize="13.5sp"
+              android:textStyle="bold" />
+
+          <ImageView
+              android:layout_width="20dp"
+              android:layout_height="20dp"
+              android:contentDescription="@null"
+              android:src="@drawable/ic_chevron_right" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginHorizontal="16dp"
+            android:background="@color/huiyi_line" />
+
+        <!-- 会议记录文字大小 -->
+        <LinearLayout
+            android:id="@+id/settingsRowReadingScale"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="12dp">
+
+          <LinearLayout
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_marginEnd="10dp"
+              android:layout_weight="1"
+              android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/settingsReadingScaleTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="会议记录文字大小"
+                android:textColor="@color/huiyi_ink"
+                android:textSize="14.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/settingsReadingScaleSub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:lineSpacingMultiplier="1.25"
+                android:textColor="@color/huiyi_muted"
+                android:textSize="12sp" />
+          </LinearLayout>
+
+          <TextView
+              android:id="@+id/settingsReadingScaleValue"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:layout_marginEnd="4dp"
+              android:text="100%"
+              android:textColor="@color/huiyi_primary"
+              android:textSize="13.5sp"
+              android:textStyle="bold" />
+
+          <ImageView
+              android:layout_width="20dp"
+              android:layout_height="20dp"
+              android:contentDescription="@null"
+              android:src="@drawable/ic_chevron_right" />
+        </LinearLayout>
       </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
@@ -954,6 +1078,53 @@
 
           <com.google.android.material.materialswitch.MaterialSwitch
               android:id="@+id/settingsKeepAudioSwitch"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginHorizontal="16dp"
+            android:background="@color/huiyi_line" />
+
+        <!-- 开会时保持屏幕常亮 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="12dp">
+
+          <LinearLayout
+              android:layout_width="0dp"
+              android:layout_height="wrap_content"
+              android:layout_marginEnd="10dp"
+              android:layout_weight="1"
+              android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/settingsKeepScreenOnTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="开会时保持屏幕常亮"
+                android:textColor="@color/huiyi_ink"
+                android:textSize="14.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/settingsKeepScreenOnSub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:lineSpacingMultiplier="1.25"
+                android:textColor="@color/huiyi_muted"
+                android:textSize="12sp" />
+          </LinearLayout>
+
+          <com.google.android.material.materialswitch.MaterialSwitch
+              android:id="@+id/settingsKeepScreenOnSwitch"
               android:layout_width="wrap_content"
               android:layout_height="wrap_content" />
         </LinearLayout>

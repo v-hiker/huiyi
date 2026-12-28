@@ -269,6 +269,7 @@ public partial class SetupWindow : Window
         FillCombo(SetupRemoteProtocolBox, [
             (RemoteAsrProtocols.DeepSeek, "DeepSeek (/v1/tools/asr)"),
             (RemoteAsrProtocols.OpenAi, "OpenAI (/audio/transcriptions)"),
+            (RemoteAsrProtocols.Bailian, "百炼 (/chat/completions)"),
         ], RemoteAsrProtocols.Normalize(cfg.Protocol));
         SetupRemoteUrlBox.Text = cfg.BaseUrl;
         FillSetupRemoteModels(cfg.Provider, cfg.Model);
@@ -314,6 +315,7 @@ public partial class SetupWindow : Window
         FillCombo(SetupRemoteProtocolBox, [
             (RemoteAsrProtocols.DeepSeek, "DeepSeek (/v1/tools/asr)"),
             (RemoteAsrProtocols.OpenAi, "OpenAI (/audio/transcriptions)"),
+            (RemoteAsrProtocols.Bailian, "百炼 (/chat/completions)"),
         ], preset.Protocol);
         SetupRemoteUrlBox.Text = preset.DefaultBaseUrl;
         FillSetupRemoteModels(preset.Id, preset.DefaultModel);

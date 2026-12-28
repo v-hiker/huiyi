@@ -119,6 +119,151 @@ public sealed class AndroidMediaDecoder
         return DecodeToWavCore(afd: null, fd, title, outputWavPath, token);
     }
 
+    /// Fully decodes a track to 16 kHz mono PCM16 WAV for Soniox async file transcription,
+    /// enforcing SonioxAsyncClient.MaximumSeconds before and during decoding.
+    public static int ExtractSonioxWave(string filePath, string outputWavPath, CancellationToken token)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        var fd = ParcelFileDescriptor.Open(new Java.IO.File(filePath), ParcelFileMode.ReadOnly)
+            ?? throw new FileNotFoundException("Unable to open local media file.", filePath);
+        return ExtractSonioxWaveCore(afd: null, fd, Path.GetFileNameWithoutExtension(filePath), outputWavPath, token).SampleCount;
+    }
+
+    public static (string Title, int SampleCount) ExtractSonioxWave(
+        Context context,
+        Uri uri,
+        string outputWavPath,
+        CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(uri);
+        var appContext = context.ApplicationContext ?? context;
+        var resolver = appContext.ContentResolver
+            ?? throw new MediaImportException(MediaFailure.NoAudioTrack);
+        var title = ResolveTitle(appContext, uri);
+        var afd = resolver.OpenAssetFileDescriptor(uri, "r");
+        if (afd != null) return ExtractSonioxWaveCore(afd, fd: null, title, outputWavPath, token);
+        var fd = resolver.OpenFileDescriptor(uri, "r")
+            ?? throw new FileNotFoundException("Unable to open selected document descriptor.");
+        return ExtractSonioxWaveCore(afd: null, fd, title, outputWavPath, token);
+    }
+
+    public static (string Title, int SampleCount) ExtractSonioxWave(
+        AssetFileDescriptor afd,
+        string title,
+        string outputWavPath,
+        CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(afd);
+        return ExtractSonioxWaveCore(afd, fd: null, title, outputWavPath, token);
+    }
+
+    public static (string Title, int SampleCount) ExtractSonioxWave(
+        ParcelFileDescriptor fd,
+        string title,
+        string outputWavPath,
+        CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(fd);
+        return ExtractSonioxWaveCore(afd: null, fd, title, outputWavPath, token);
+    }
+
+    private static (string Title, int SampleCount) ExtractSonioxWaveCore(
+        AssetFileDescriptor? afd,
+        ParcelFileDescriptor? fd,
+        string title,
+        string outputWavPath,
+        CancellationToken token)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputWavPath);
+        token.ThrowIfCancellationRequested();
+
+        string resolvedTitle;
+        double headerDuration;
+        IFiniteAudioSource source;
+        try
+        {
+            (resolvedTitle, headerDuration, source) = OpenCore(afd, fd, title);
+        }
+        catch (InvalidOperationException)
+        {
+            throw new MediaImportException(MediaFailure.NoAudioTrack);
+        }
+
+        if (headerDuration > SonioxAsyncClient.MaximumSeconds)
+        {
+            source.Dispose();
+            throw new SonioxFileException(SonioxFileFailure.DurationLimit);
+        }
+
+        var dir = Path.GetDirectoryName(outputWavPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string? failure = null;
+        var limitExceeded = false;
+        long totalSamples = 0;
+        const long maxSamples = (long)SonioxAsyncClient.MaximumSeconds * Recognizer.SampleRate;
+
+        try
+        {
+            using (source)
+            using (var writer = new Pcm16WavWriter(outputWavPath, Recognizer.SampleRate))
+            {
+                void OnSamples(float[] chunk)
+                {
+                    if (chunk.Length == 0 || token.IsCancellationRequested || limitExceeded) return;
+                    if (chunk.Length > maxSamples - totalSamples)
+                    {
+                        limitExceeded = true;
+                        source.Stop();
+                        done.TrySetResult();
+                        return;
+                    }
+                    writer.Write(chunk);
+                    totalSamples += chunk.Length;
+                }
+                void OnFailed(string msg) { failure = msg; done.TrySetResult(); }
+                void OnFinished() => done.TrySetResult();
+
+                source.Samples += OnSamples;
+                source.Failed += OnFailed;
+                source.Finished += OnFinished;
+                try
+                {
+                    if (source is AndroidMediaFileSource mediaSource)
+                        mediaSource.AppendTrailingSilence = false;
+                    using var reg = token.Register(() =>
+                    {
+                        source.Stop();
+                        done.TrySetCanceled(token);
+                    });
+                    source.Start();
+                    done.Task.GetAwaiter().GetResult();
+                }
+                finally
+                {
+                    source.Samples -= OnSamples;
+                    source.Failed -= OnFailed;
+                    source.Finished -= OnFinished;
+                }
+            }
+
+            token.ThrowIfCancellationRequested();
+            if (limitExceeded) throw new SonioxFileException(SonioxFileFailure.DurationLimit);
+            if (failure != null) throw new InvalidOperationException(failure);
+            if (totalSamples <= 0) throw new MediaImportException(MediaFailure.NoAudioTrack);
+
+            Log.Debug($"media-decoder: soniox wav ready total={totalSamples / (double)Recognizer.SampleRate:F1}s");
+            return (resolvedTitle, checked((int)totalSamples));
+        }
+        catch
+        {
+            try { if (File.Exists(outputWavPath)) File.Delete(outputWavPath); } catch { }
+            throw;
+        }
+    }
+
     private static (string Title, double Duration, double ActiveSeconds, double LastActiveSeconds) DecodeToWavCore(
         AssetFileDescriptor? afd,
         ParcelFileDescriptor? fd,

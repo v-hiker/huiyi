@@ -27,7 +27,7 @@ public static class Log
     public static void Debug(string message)
     {
         if (Disabled) return;
-        var line = $"{DateTime.Now:HH:mm:ss.fff} {message}";
+        var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {message}";
         Echo?.Invoke(line);
         lock (Gate)
         {

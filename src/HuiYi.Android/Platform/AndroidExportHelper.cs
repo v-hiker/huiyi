@@ -33,6 +33,17 @@ public static class AndroidExportHelper
     /// Writes `data` under CacheDir/exports and invokes Android's share chooser with FileProvider URI grants.
     public static void ShareBytes(Context context, string fileName, byte[] data, string mimeType)
     {
+        var ext = Path.GetExtension(fileName ?? "");
+        var rawStem = string.IsNullOrEmpty(ext) ? fileName : Path.GetFileNameWithoutExtension(fileName);
+        ShareFile(context, SanitizeFileName(rawStem ?? "", ext), data, mimeType);
+    }
+
+    // Meeting names already have a safe title and date; the generic 60-character limit would cut off the date.
+    public static void ShareMeeting(Context context, Session session, string extension, byte[] data, string mimeType, string? suffix = null) =>
+        ShareFile(context, session.SuggestedFileName(extension, suffix), data, mimeType);
+
+    private static void ShareFile(Context context, string fileName, byte[] data, string mimeType)
+    {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(data);
 
@@ -43,13 +54,14 @@ public static class AndroidExportHelper
         CleanupStaleExports(exportDir);
         Directory.CreateDirectory(exportDir);
 
-        var ext = Path.GetExtension(fileName ?? "");
-        var rawStem = string.IsNullOrEmpty(ext)
-            ? (fileName ?? "")
-            : Path.GetFileNameWithoutExtension(fileName ?? "");
-        var safeFileName = SanitizeFileName(rawStem, ext);
+        var safeFileName = fileName;
         var path = Path.Combine(exportDir, safeFileName);
-        File.WriteAllBytes(path, data);
+        for (var n = 2; File.Exists(path) || Directory.Exists(path); n++)
+        {
+            safeFileName = MeetingFileName.Numbered(fileName, n);
+            path = Path.Combine(exportDir, safeFileName);
+        }
+        using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write)) output.Write(data);
 
         using var javaFile = new Java.IO.File(path);
         var authority = context.PackageName + ".fileprovider";

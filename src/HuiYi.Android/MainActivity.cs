@@ -425,6 +425,7 @@ public sealed class MainActivity : AppCompatActivity
         base.OnResume();
         isResumed = true;
         ApplyLanguage();
+        SyncKeepScreenOn();
     }
 
     protected override void OnPostResume()
@@ -436,6 +437,7 @@ public sealed class MainActivity : AppCompatActivity
     protected override void OnPause()
     {
         isResumed = false;
+        Window?.ClearFlags(WindowManagerFlags.KeepScreenOn);
         base.OnPause();
     }
 
@@ -448,6 +450,7 @@ public sealed class MainActivity : AppCompatActivity
 
     protected override void OnDestroy()
     {
+        Window?.ClearFlags(WindowManagerFlags.KeepScreenOn);
         ClearPendingSharedMedia();
         updateDialog?.Dismiss();
         updateDialog = null;
@@ -472,7 +475,20 @@ public sealed class MainActivity : AppCompatActivity
 
     private void OnLanguageChanged() => Model.Ui(ApplyLanguage);
 
-    private void OnModelStateChanged() => Model.Ui(ApplyLanguage);
+    private void OnModelStateChanged() => Model.Ui(() =>
+    {
+        ApplyLanguage();
+        SyncKeepScreenOn();
+    });
+
+    private void SyncKeepScreenOn()
+    {
+        if (IsDestroyed || IsFinishing || Window == null) return;
+        if (isResumed && Model.IsListening && Model.Settings.KeepScreenOn)
+            Window.AddFlags(WindowManagerFlags.KeepScreenOn);
+        else
+            Window.ClearFlags(WindowManagerFlags.KeepScreenOn);
+    }
 
     private void OnMeetingEnded(string sessionId) => Model.Ui(() =>
     {

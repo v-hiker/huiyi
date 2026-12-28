@@ -1211,6 +1211,20 @@
           android:textSize="13sp" />
 
       <TextView
+          android:id="@+id/liveFontSizeBtn"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_marginStart="6dp"
+          android:clickable="true"
+          android:focusable="true"
+          android:paddingHorizontal="10dp"
+          android:paddingVertical="6dp"
+          android:text="Aa"
+          android:textColor="@color/huiyi_night_text"
+          android:textSize="13sp"
+          android:textStyle="bold" />
+
+      <TextView
           android:id="@+id/liveNotesStateText"
           android:layout_width="0dp"
           android:layout_height="wrap_content"

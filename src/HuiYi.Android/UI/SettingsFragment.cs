@@ -92,6 +92,14 @@ public sealed class SettingsFragment : Fragment
     private TextView? floatingOpacityTitle;
     private TextView? floatingOpacitySub;
     private TextView? floatingOpacityValue;
+    private View? rowLiveReadingScale;
+    private TextView? liveReadingScaleTitle;
+    private TextView? liveReadingScaleSub;
+    private TextView? liveReadingScaleValue;
+    private View? rowReadingScale;
+    private TextView? readingScaleTitle;
+    private TextView? readingScaleSub;
+    private TextView? readingScaleValue;
 
     private TextView? meetingHeader;
     private TextView? liveNotesTitle;
@@ -109,6 +117,9 @@ public sealed class SettingsFragment : Fragment
     private TextView? keepAudioTitle;
     private TextView? keepAudioSub;
     private MaterialSwitch? keepAudioSwitch;
+    private TextView? keepScreenOnTitle;
+    private TextView? keepScreenOnSub;
+    private MaterialSwitch? keepScreenOnSwitch;
     private TextView? speakerDisplayTitle;
     private TextView? speakerDisplaySub;
     private TextView? speakerDisplayValue;
@@ -233,6 +244,14 @@ public sealed class SettingsFragment : Fragment
         floatingOpacityTitle = null;
         floatingOpacitySub = null;
         floatingOpacityValue = null;
+        rowLiveReadingScale = null;
+        liveReadingScaleTitle = null;
+        liveReadingScaleSub = null;
+        liveReadingScaleValue = null;
+        rowReadingScale = null;
+        readingScaleTitle = null;
+        readingScaleSub = null;
+        readingScaleValue = null;
 
         meetingHeader = null;
         liveNotesTitle = null;
@@ -250,6 +269,9 @@ public sealed class SettingsFragment : Fragment
         keepAudioTitle = null;
         keepAudioSub = null;
         keepAudioSwitch = null;
+        keepScreenOnTitle = null;
+        keepScreenOnSub = null;
+        keepScreenOnSwitch = null;
         speakerDisplayTitle = null;
         speakerDisplaySub = null;
         speakerDisplayValue = null;
@@ -346,6 +368,14 @@ public sealed class SettingsFragment : Fragment
         floatingOpacityTitle = root.FindViewById<TextView>(Resource.Id.settingsFloatingOpacityTitle);
         floatingOpacitySub = root.FindViewById<TextView>(Resource.Id.settingsFloatingOpacitySub);
         floatingOpacityValue = root.FindViewById<TextView>(Resource.Id.settingsFloatingOpacityValue);
+        rowLiveReadingScale = root.FindViewById<View>(Resource.Id.settingsRowLiveReadingScale);
+        liveReadingScaleTitle = root.FindViewById<TextView>(Resource.Id.settingsLiveReadingScaleTitle);
+        liveReadingScaleSub = root.FindViewById<TextView>(Resource.Id.settingsLiveReadingScaleSub);
+        liveReadingScaleValue = root.FindViewById<TextView>(Resource.Id.settingsLiveReadingScaleValue);
+        rowReadingScale = root.FindViewById<View>(Resource.Id.settingsRowReadingScale);
+        readingScaleTitle = root.FindViewById<TextView>(Resource.Id.settingsReadingScaleTitle);
+        readingScaleSub = root.FindViewById<TextView>(Resource.Id.settingsReadingScaleSub);
+        readingScaleValue = root.FindViewById<TextView>(Resource.Id.settingsReadingScaleValue);
 
         meetingHeader = root.FindViewById<TextView>(Resource.Id.settingsMeetingHeader);
         liveNotesTitle = root.FindViewById<TextView>(Resource.Id.settingsLiveNotesTitle);
@@ -363,6 +393,9 @@ public sealed class SettingsFragment : Fragment
         keepAudioTitle = root.FindViewById<TextView>(Resource.Id.settingsKeepAudioTitle);
         keepAudioSub = root.FindViewById<TextView>(Resource.Id.settingsKeepAudioSub);
         keepAudioSwitch = root.FindViewById<MaterialSwitch>(Resource.Id.settingsKeepAudioSwitch);
+        keepScreenOnTitle = root.FindViewById<TextView>(Resource.Id.settingsKeepScreenOnTitle);
+        keepScreenOnSub = root.FindViewById<TextView>(Resource.Id.settingsKeepScreenOnSub);
+        keepScreenOnSwitch = root.FindViewById<MaterialSwitch>(Resource.Id.settingsKeepScreenOnSwitch);
         speakerDisplayTitle = root.FindViewById<TextView>(Resource.Id.settingsSpeakerDisplayTitle);
         speakerDisplaySub = root.FindViewById<TextView>(Resource.Id.settingsSpeakerDisplaySub);
         speakerDisplayValue = root.FindViewById<TextView>(Resource.Id.settingsSpeakerDisplayValue);
@@ -461,6 +494,15 @@ public sealed class SettingsFragment : Fragment
                 Model.SaveSettings();
             };
         }
+        if (keepScreenOnSwitch != null)
+        {
+            keepScreenOnSwitch.CheckedChange += (_, args) =>
+            {
+                if (suppressEvents) return;
+                Model.Settings.KeepScreenOn = args.IsChecked;
+                Model.SaveSettings();
+            };
+        }
         if (floatingSubSwitch != null)
         {
             floatingSubSwitch.CheckedChange += (_, args) =>
@@ -481,6 +523,8 @@ public sealed class SettingsFragment : Fragment
             };
         }
         if (rowFloatingOpacity != null) rowFloatingOpacity.Click += (_, _) => ShowFloatingOpacityDialog();
+        if (rowLiveReadingScale != null) rowLiveReadingScale.Click += (_, _) => ShowLiveReadingScaleDialog();
+        if (rowReadingScale != null) rowReadingScale.Click += (_, _) => ShowReadingScaleDialog();
 
         if (rowSpeakerDisplay != null) rowSpeakerDisplay.Click += (_, _) => ShowSpeakerDisplayPicker();
         if (rowSpeakerKeywords != null) rowSpeakerKeywords.Click += (_, _) => ShowSpeakerKeywordsDialog();
@@ -510,6 +554,7 @@ public sealed class SettingsFragment : Fragment
         {
             L.Changed += OnLanguageChanged;
             Model.StateChanged += OnModelStateChanged;
+            Model.ReadingScaleChanged += OnModelStateChanged;
             Model.Glossary.Changed += OnGlossaryChanged;
             Model.Voices.Changed += OnVoicesChanged;
             Model.Updates.Changed += OnUpdatesChanged;
@@ -518,6 +563,7 @@ public sealed class SettingsFragment : Fragment
         {
             L.Changed -= OnLanguageChanged;
             Model.StateChanged -= OnModelStateChanged;
+            Model.ReadingScaleChanged -= OnModelStateChanged;
             Model.Glossary.Changed -= OnGlossaryChanged;
             Model.Voices.Changed -= OnVoicesChanged;
             Model.Updates.Changed -= OnUpdatesChanged;
@@ -630,6 +676,16 @@ public sealed class SettingsFragment : Fragment
             floatingOpacitySub.Text = L.T("调整悬浮字幕条的整体透明度，方便透视查看背后的视频或会议画面");
         if (floatingOpacityValue != null)
             floatingOpacityValue.Text = $"{Math.Round(AppSettings.ClampOpacity(s.OverlayOpacity) * 100):0}%";
+        if (liveReadingScaleTitle != null) liveReadingScaleTitle.Text = L.T("实时面板文字大小");
+        if (liveReadingScaleSub != null)
+            liveReadingScaleSub.Text = L.T("会议记录与实时面板的阅读文字大小各自独立，互不影响。");
+        if (liveReadingScaleValue != null)
+            liveReadingScaleValue.Text = ReadingScaleDialog.FormatPercent(s.EffectiveLivePanelReadingScale());
+        if (readingScaleTitle != null) readingScaleTitle.Text = L.T("会议记录文字大小");
+        if (readingScaleSub != null)
+            readingScaleSub.Text = L.T("会议记录与实时面板的阅读文字大小各自独立，互不影响。");
+        if (readingScaleValue != null)
+            readingScaleValue.Text = ReadingScaleDialog.FormatPercent(s.ReadingScale);
 
         // Card 3: 会议与纪要
         if (meetingHeader != null) meetingHeader.Text = L.T("会议与纪要");
@@ -647,6 +703,9 @@ public sealed class SettingsFragment : Fragment
         if (keepAudioTitle != null) keepAudioTitle.Text = L.T("会后保留本机录音");
         if (keepAudioSub != null)
             keepAudioSub.Text = L.T("默认关闭；开启后仅保存在本机并按期自动清理，永不参与云同步。");
+        if (keepScreenOnTitle != null) keepScreenOnTitle.Text = L.T("开会时保持屏幕常亮");
+        if (keepScreenOnSub != null)
+            keepScreenOnSub.Text = L.T("收听会议期间防止自动息屏或休眠，方便持续查看实时字幕和逐字稿；结束会议后恢复系统默认设置。");
 
         if (speakerDisplayTitle != null) speakerDisplayTitle.Text = L.T("发言人显示");
         if (speakerDisplaySub != null)
@@ -671,6 +730,7 @@ public sealed class SettingsFragment : Fragment
         if (speakerVoicesSwitch != null) speakerVoicesSwitch.Checked = s.SpeakerVoices;
         if (redoSpeakersSwitch != null) redoSpeakersSwitch.Checked = s.RedoSpeakers;
         if (keepAudioSwitch != null) keepAudioSwitch.Checked = s.KeepAudio;
+        if (keepScreenOnSwitch != null) keepScreenOnSwitch.Checked = s.KeepScreenOn;
         if (floatingSubSwitch != null) floatingSubSwitch.Checked = s.AndroidFloatingSubtitles && FloatingSubtitleOverlay.HasOverlayPermission(ctx);
         if (mirrorSwitch != null) mirrorSwitch.Checked = s.ChinaMirror;
         suppressEvents = false;
@@ -701,23 +761,26 @@ public sealed class SettingsFragment : Fragment
         var activeAsr = Model.ActiveAsrModel;
         var activeInfo = AsrModels.InfoOf(activeAsr);
         var useRemoteAsr = Model.Settings.UseRemoteAsr;
+        var useSonioxAsr = Model.Settings.UseSonioxAsr;
         var remotePreset = RemoteAsrPresets.Find(Model.Settings.RemoteAsr.Provider);
         var modelsReady = Model.ModelsReady;
         if (modelsSub != null)
         {
-            modelsSub.Text = useRemoteAsr
-                ? L.F("当前模型：远程 · {0}", L.T(remotePreset.NameKey))
-                : modelsReady
-                    ? L.F("当前模型：{0}", L.T(activeInfo.NameKey))
-                    : L.T("选择本机语音识别模型");
+            modelsSub.Text = useSonioxAsr
+                ? L.F("当前模型：Soniox · {0}", Model.Settings.SonioxAsrModel)
+                : useRemoteAsr
+                    ? L.F("当前模型：远程 · {0}", L.T(remotePreset.NameKey))
+                    : modelsReady
+                        ? L.F("当前模型：{0}", L.T(activeInfo.NameKey))
+                        : L.T("选择本机语音识别模型");
         }
         if (modelsBadge != null)
         {
             ApplyBadge(
                 modelsBadge,
                 modelsReady
-                    ? (useRemoteAsr ? L.T("✓ 远程已就绪") : L.T("✓ 模型已就绪"))
-                    : (useRemoteAsr ? L.T("待配置") : L.T("尚未下载")),
+                    ? (useRemoteAsr || useSonioxAsr ? L.T("✓ 远程已就绪") : L.T("✓ 模型已就绪"))
+                    : (useRemoteAsr || useSonioxAsr ? L.T("待配置") : L.T("尚未下载")),
                 modelsReady ? ColorOnAir : ColorWarn,
                 modelsReady ? ColorOnAirSoft : ColorWarnSoft,
                 dp);
@@ -884,6 +947,30 @@ public sealed class SettingsFragment : Fragment
                 RefreshAll();
             })!
             .Show();
+    }
+
+    private void ShowLiveReadingScaleDialog()
+    {
+        if (!IsAlive()) return;
+        activeDialog?.Dismiss();
+        activeDialog = ReadingScaleDialog.Show(
+            RequireContext(),
+            L.T("实时面板文字大小"),
+            L.T("会议记录与实时面板的阅读文字大小各自独立，互不影响。"),
+            Model.Settings.EffectiveLivePanelReadingScale(),
+            scale => Model.SetLivePanelReadingScale(scale));
+    }
+
+    private void ShowReadingScaleDialog()
+    {
+        if (!IsAlive()) return;
+        activeDialog?.Dismiss();
+        activeDialog = ReadingScaleDialog.Show(
+            RequireContext(),
+            L.T("会议记录文字大小"),
+            L.T("会议记录与实时面板的阅读文字大小各自独立，互不影响。"),
+            AppSettings.ClampReadingScale(Model.Settings.ReadingScale),
+            scale => Model.SetReadingScale(scale));
     }
 
     private void PromptOverlayPermission()
@@ -1391,6 +1478,19 @@ public sealed class SettingsFragment : Fragment
         string? inlineRemoteStatus = null;
         bool inlineRemoteStatusOk = false;
 
+        var sonioxExpanded = Model.Settings.UseSonioxAsr;
+        var sonioxApplying = false;
+        string? inlineSonioxStatus = null;
+        bool inlineSonioxStatusOk = false;
+        string sonioxTypedKey = "";
+        string sonioxModelDraft = string.IsNullOrWhiteSpace(Model.Settings.SonioxAsrModel)
+            ? SonioxRecognizer.DefaultModel
+            : Model.Settings.SonioxAsrModel;
+        string sonioxLangDraft = string.IsNullOrWhiteSpace(Model.Settings.SonioxAsrLanguage)
+            ? "auto"
+            : Model.Settings.SonioxAsrLanguage;
+        bool sonioxContinuousDraft = Model.Settings.SonioxContinuousStream;
+
         var scroll = new ScrollView(ctx);
         var root = new LinearLayout(ctx) { Orientation = Orientation.Vertical };
         root.SetPadding(Dp(18), Dp(12), Dp(18), Dp(4));
@@ -1433,6 +1533,7 @@ public sealed class SettingsFragment : Fragment
             if (!IsAlive()) return;
             var active = Model.ActiveAsrModel;
             var useRemote = Model.Settings.UseRemoteAsr;
+            var useSoniox = Model.Settings.UseSonioxAsr;
             var busy = Model.IsListening;
             busyHint.Visibility = busy ? ViewStates.Visible : ViewStates.Gone;
             cardsHost.RemoveAllViews();
@@ -1640,7 +1741,268 @@ public sealed class SettingsFragment : Fragment
                 cardsHost.AddView(remoteCard);
             }
 
-            if (!useRemote)
+            // Soniox Realtime ASR card
+            {
+                var sonioxCard = new LinearLayout(ctx) { Orientation = Orientation.Vertical };
+                var sBg = new Android.Graphics.Drawables.GradientDrawable();
+                sBg.SetColor(useSoniox ? AppColors.PrimarySoft(ctx) : AppColors.Surface(ctx));
+                sBg.SetCornerRadius(12f * dp);
+                sBg.SetStroke(Dp(useSoniox ? 1.5f : 1f), new Color(useSoniox ? ColorPrimary : AppColors.Line(ctx)));
+                sonioxCard.Background = sBg;
+                sonioxCard.SetPadding(Dp(14), Dp(12), Dp(14), Dp(12));
+                var sLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);
+                sLp.SetMargins(0, 0, 0, Dp(10));
+                sonioxCard.LayoutParameters = sLp;
+
+                var sTitle = new TextView(ctx)
+                {
+                    Text = useSoniox ? L.F("当前模型：Soniox · {0}", Model.Settings.SonioxAsrModel) : L.T("Soniox 实时"),
+                    TextSize = 14.5f,
+                };
+                sTitle.SetTextColor(new Color(ColorInk));
+                sTitle.SetTypeface(null, TypefaceStyle.Bold);
+                sonioxCard.AddView(sTitle);
+
+                var sDesc = new TextView(ctx)
+                {
+                    Text = L.T("Soniox 会接收会议音频用于实时转写，并可能按用量收费。"),
+                    TextSize = 12f,
+                };
+                sDesc.SetTextColor(new Color(ColorMuted));
+                var sdLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);
+                sdLp.SetMargins(0, Dp(2), 0, Dp(8));
+                sDesc.LayoutParameters = sdLp;
+                sonioxCard.AddView(sDesc);
+
+                var sRow = new LinearLayout(ctx) { Orientation = Orientation.Horizontal };
+                sRow.SetGravity(GravityFlags.CenterVertical | GravityFlags.End);
+                sRow.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);
+
+                if (useSoniox)
+                {
+                    var badge = new TextView(ctx) { Text = L.T("使用中"), TextSize = 12f };
+                    badge.SetTypeface(null, TypefaceStyle.Bold);
+                    badge.SetPadding(Dp(10), Dp(4), Dp(10), Dp(4));
+                    ApplyBadge(badge, L.T("使用中"), ColorPrimary, ColorPrimarySoft, dp);
+                    var bLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent);
+                    bLp.SetMargins(0, 0, Dp(8), 0);
+                    badge.LayoutParameters = bLp;
+                    sRow.AddView(badge);
+                }
+
+                var toggleSonioxBtn = new MaterialButton(ctx)
+                {
+                    Text = sonioxExpanded ? L.T("收起配置") : (useSoniox ? L.T("修改配置") : L.T("配置并启用")),
+                    TextSize = 12.5f,
+                    Enabled = !busy && downloading == null,
+                };
+                toggleSonioxBtn.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(new Color(sonioxExpanded || useSoniox ? ColorPrimarySoft : ColorPrimary));
+                toggleSonioxBtn.SetTextColor(sonioxExpanded || useSoniox ? new Color(ColorPrimary) : Color.White);
+                toggleSonioxBtn.CornerRadius = Dp(8);
+                toggleSonioxBtn.Click += (_, _) =>
+                {
+                    sonioxExpanded = !sonioxExpanded;
+                    RenderDialog();
+                };
+                sRow.AddView(toggleSonioxBtn);
+                sonioxCard.AddView(sRow);
+
+                if (sonioxExpanded)
+                {
+                    var hasSonioxKey = AIKey.Read(SonioxRecognizer.KeyId) != null;
+
+                    var keyLabel = new TextView(ctx) { Text = "API Key", TextSize = 12f };
+                    keyLabel.SetTextColor(new Color(ColorMuted));
+                    keyLabel.SetTypeface(null, TypefaceStyle.Bold);
+                    keyLabel.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(10) };
+                    sonioxCard.AddView(keyLabel);
+
+                    var keyInput = new EditText(ctx)
+                    {
+                        Text = sonioxTypedKey,
+                        Hint = hasSonioxKey ? L.T("已保存加密密钥（留空保持不变）") : "API Key",
+                        InputType = Android.Text.InputTypes.ClassText | Android.Text.InputTypes.TextVariationPassword,
+                        TextSize = 13.5f,
+                    };
+                    keyInput.SetSingleLine(true);
+                    keyInput.TextChanged += (_, _) => sonioxTypedKey = keyInput.Text ?? "";
+                    sonioxCard.AddView(keyInput);
+
+                    var keyHint = new TextView(ctx)
+                    {
+                        Text = L.T("密钥仅加密保存在本机，不会写入设置、日志或导出文件。"),
+                        TextSize = 11.5f,
+                    };
+                    keyHint.SetTextColor(new Color(ColorMuted));
+                    sonioxCard.AddView(keyHint);
+
+                    var modelLabel = new TextView(ctx) { Text = L.T("模型名称"), TextSize = 12f };
+                    modelLabel.SetTextColor(new Color(ColorMuted));
+                    modelLabel.SetTypeface(null, TypefaceStyle.Bold);
+                    modelLabel.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(8) };
+                    sonioxCard.AddView(modelLabel);
+
+                    var modelInput = new EditText(ctx)
+                    {
+                        Text = sonioxModelDraft,
+                        Hint = SonioxRecognizer.DefaultModel,
+                        InputType = Android.Text.InputTypes.ClassText,
+                        TextSize = 13.5f,
+                    };
+                    modelInput.SetSingleLine(true);
+                    modelInput.TextChanged += (_, _) => sonioxModelDraft = modelInput.Text ?? "";
+                    sonioxCard.AddView(modelInput);
+
+                    var langLabel = new TextView(ctx) { Text = L.T("识别语言"), TextSize = 12f };
+                    langLabel.SetTextColor(new Color(ColorMuted));
+                    langLabel.SetTypeface(null, TypefaceStyle.Bold);
+                    langLabel.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(8) };
+                    sonioxCard.AddView(langLabel);
+
+                    var langInput = new EditText(ctx)
+                    {
+                        Text = sonioxLangDraft,
+                        Hint = "auto",
+                        InputType = Android.Text.InputTypes.ClassText,
+                        TextSize = 13.5f,
+                    };
+                    langInput.SetSingleLine(true);
+                    langInput.TextChanged += (_, _) => sonioxLangDraft = langInput.Text ?? "";
+                    sonioxCard.AddView(langInput);
+
+                    var langHelper = new TextView(ctx)
+                    {
+                        Text = L.T("默认 auto（自动检测），也可填写语言代码，如 zh 或 en。"),
+                        TextSize = 11.5f,
+                    };
+                    langHelper.SetTextColor(new Color(ColorMuted));
+                    sonioxCard.AddView(langHelper);
+
+                    var contSwitch = new MaterialSwitch(ctx)
+                    {
+                        Text = L.T("持续连接（实验功能）"),
+                        TextSize = 13f,
+                        Checked = sonioxContinuousDraft,
+                    };
+                    contSwitch.SetTextColor(new Color(ColorInk));
+                    contSwitch.SetTypeface(null, TypefaceStyle.Bold);
+                    contSwitch.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(8) };
+                    contSwitch.CheckedChange += (_, args) => sonioxContinuousDraft = args.IsChecked;
+                    sonioxCard.AddView(contSwitch);
+
+                    var contDesc = new TextView(ctx)
+                    {
+                        Text = L.T("默认逐段发送语音。开启后边说边显示草稿，并按连接时长计费（含静音）。"),
+                        TextSize = 11.5f,
+                    };
+                    contDesc.SetTextColor(new Color(ColorMuted));
+                    sonioxCard.AddView(contDesc);
+
+                    var sStatusTv = new TextView(ctx)
+                    {
+                        Text = inlineSonioxStatus ?? "",
+                        TextSize = 12f,
+                        Visibility = string.IsNullOrEmpty(inlineSonioxStatus) ? ViewStates.Gone : ViewStates.Visible,
+                    };
+                    sStatusTv.SetTextColor(new Color(inlineSonioxStatusOk ? ColorOnAir : ColorDanger));
+                    sStatusTv.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(6), BottomMargin = Dp(4) };
+                    sonioxCard.AddView(sStatusTv);
+
+                    var sBtnRow = new LinearLayout(ctx) { Orientation = Orientation.Horizontal };
+                    sBtnRow.SetGravity(GravityFlags.CenterVertical | GravityFlags.End);
+                    sBtnRow.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(6) };
+
+                    var saveSonioxBtn = new MaterialButton(ctx)
+                    {
+                        Text = L.T("保存并应用"),
+                        TextSize = 12.5f,
+                        Enabled = !busy && !sonioxApplying,
+                    };
+                    saveSonioxBtn.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(new Color(ColorPrimary));
+                    saveSonioxBtn.SetTextColor(Color.White);
+                    saveSonioxBtn.CornerRadius = Dp(8);
+                    saveSonioxBtn.Click += async (_, _) =>
+                    {
+                        if (sonioxApplying) return;
+                        if (Model.IsListening) { ShowToast(L.T("结束当前会议后可切换或删除模型")); return; }
+                        if (!Model.Models.IsReady(Model.ActiveAsrModel))
+                        {
+                            inlineSonioxStatus = L.T("启用 Soniox 前，请先下载本地识别模型。");
+                            inlineSonioxStatusOk = false;
+                            sStatusTv.Visibility = ViewStates.Visible;
+                            sStatusTv.SetTextColor(new Color(ColorDanger));
+                            sStatusTv.Text = inlineSonioxStatus;
+                            return;
+                        }
+                        var typed = sonioxTypedKey.Trim();
+                        if (typed.Length == 0 && AIKey.Read(SonioxRecognizer.KeyId) == null)
+                        {
+                            inlineSonioxStatus = L.T("请先填写 Soniox 的 API Key");
+                            inlineSonioxStatusOk = false;
+                            sStatusTv.Visibility = ViewStates.Visible;
+                            sStatusTv.SetTextColor(new Color(ColorDanger));
+                            sStatusTv.Text = inlineSonioxStatus;
+                            return;
+                        }
+
+                        sonioxApplying = true;
+                        saveSonioxBtn.Enabled = false;
+                        sStatusTv.Visibility = ViewStates.Visible;
+                        sStatusTv.SetTextColor(new Color(ColorMuted));
+                        sStatusTv.Text = L.T("正在保存并应用…");
+                        try
+                        {
+                            var ok = await Model.ApplySonioxAsrSettingsAsync(
+                                useSoniox: true,
+                                model: sonioxModelDraft,
+                                language: sonioxLangDraft,
+                                continuousStream: sonioxContinuousDraft,
+                                apiKey: typed.Length > 0 ? typed : null);
+                            if (!IsAlive()) return;
+                            if (ok)
+                            {
+                                sonioxTypedKey = "";
+                                sonioxModelDraft = Model.Settings.SonioxAsrModel;
+                                sonioxLangDraft = Model.Settings.SonioxAsrLanguage;
+                                sonioxContinuousDraft = Model.Settings.SonioxContinuousStream;
+                                inlineSonioxStatus = L.T("已启用 Soniox 实时识别");
+                                inlineSonioxStatusOk = true;
+                                ShowToast(L.T("已启用 Soniox 实时识别"));
+                                RenderDialog();
+                                RefreshAll();
+                            }
+                            else
+                            {
+                                inlineSonioxStatus = L.T("无法应用 Soniox 设置，请重试。");
+                                inlineSonioxStatusOk = false;
+                                sStatusTv.SetTextColor(new Color(ColorDanger));
+                                sStatusTv.Text = inlineSonioxStatus;
+                            }
+                        }
+                        catch
+                        {
+                            if (IsAlive())
+                            {
+                                inlineSonioxStatus = L.T("无法应用 Soniox 设置，请重试。");
+                                inlineSonioxStatusOk = false;
+                                sStatusTv.SetTextColor(new Color(ColorDanger));
+                                sStatusTv.Text = inlineSonioxStatus;
+                            }
+                        }
+                        finally
+                        {
+                            sonioxApplying = false;
+                            if (IsAlive()) saveSonioxBtn.Enabled = !Model.IsListening;
+                        }
+                    };
+                    sBtnRow.AddView(saveSonioxBtn);
+                    sonioxCard.AddView(sBtnRow);
+                }
+
+                cardsHost.AddView(sonioxCard);
+            }
+
+            if (!useRemote && !useSoniox)
             {
                 var refineCard = new LinearLayout(ctx) { Orientation = Orientation.Vertical };
                 var rfBg = new Android.Graphics.Drawables.GradientDrawable();
@@ -1705,7 +2067,7 @@ public sealed class SettingsFragment : Fragment
 
             foreach (var info in AsrModels.All)
             {
-                var isActive = !useRemote && info.Model == active;
+                var isActive = !useRemote && !useSoniox && info.Model == active;
                 var installed = Model.Models.IsReady(info.Model);
                 var isDl = downloading == info.Model;
 

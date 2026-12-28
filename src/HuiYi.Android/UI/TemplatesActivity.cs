@@ -103,15 +103,19 @@ public sealed class TemplatesActivity : AppCompatActivity
     private TextInputEditText? focusInput;
     private TextView? fixedHeader;
     private TextView? fixedDesc;
+    private TextView? summaryTitle;
+    private TextView? summarySub;
+    private MaterialSwitch? summarySwitch;
     private TextView? topicsTitle;
     private TextView? topicsSub;
     private MaterialSwitch? topicsSwitch;
-    private TextView? fishboneTitle;
-    private TextView? fishboneSub;
-    private MaterialSwitch? fishboneSwitch;
     private TextView? termsTitle;
     private TextView? termsSub;
     private MaterialSwitch? termsSwitch;
+    private TextView? topicSectionsHeader;
+    private TextView? topicSectionsHelp;
+    private LinearLayout? topicSectionsContainer;
+    private MaterialButton? addTopicSectionBtn;
     private TextView? sectionsHeader;
     private LinearLayout? sectionsContainer;
     private MaterialButton? addSectionBtn;
@@ -217,15 +221,19 @@ public sealed class TemplatesActivity : AppCompatActivity
         focusInput = FindViewById<TextInputEditText>(Resource.Id.templatesFocusInput);
         fixedHeader = FindViewById<TextView>(Resource.Id.templatesFixedHeader);
         fixedDesc = FindViewById<TextView>(Resource.Id.templatesFixedDesc);
+        summaryTitle = FindViewById<TextView>(Resource.Id.templatesSummaryTitle);
+        summarySub = FindViewById<TextView>(Resource.Id.templatesSummarySub);
+        summarySwitch = FindViewById<MaterialSwitch>(Resource.Id.templatesSummarySwitch);
         topicsTitle = FindViewById<TextView>(Resource.Id.templatesTopicsTitle);
         topicsSub = FindViewById<TextView>(Resource.Id.templatesTopicsSub);
         topicsSwitch = FindViewById<MaterialSwitch>(Resource.Id.templatesTopicsSwitch);
-        fishboneTitle = FindViewById<TextView>(Resource.Id.templatesFishboneTitle);
-        fishboneSub = FindViewById<TextView>(Resource.Id.templatesFishboneSub);
-        fishboneSwitch = FindViewById<MaterialSwitch>(Resource.Id.templatesFishboneSwitch);
         termsTitle = FindViewById<TextView>(Resource.Id.templatesTermsTitle);
         termsSub = FindViewById<TextView>(Resource.Id.templatesTermsSub);
         termsSwitch = FindViewById<MaterialSwitch>(Resource.Id.templatesTermsSwitch);
+        topicSectionsHeader = FindViewById<TextView>(Resource.Id.templatesTopicSectionsHeader);
+        topicSectionsHelp = FindViewById<TextView>(Resource.Id.templatesTopicSectionsHelp);
+        topicSectionsContainer = FindViewById<LinearLayout>(Resource.Id.templatesTopicSectionsContainer);
+        addTopicSectionBtn = FindViewById<MaterialButton>(Resource.Id.templatesAddTopicSectionBtn);
         sectionsHeader = FindViewById<TextView>(Resource.Id.templatesSectionsHeader);
         sectionsContainer = FindViewById<LinearLayout>(Resource.Id.templatesSectionsContainer);
         addSectionBtn = FindViewById<MaterialButton>(Resource.Id.templatesAddSectionBtn);
@@ -286,7 +294,10 @@ public sealed class TemplatesActivity : AppCompatActivity
             if (editingTemplate != null && !isNewDraft)
                 ConfirmDeleteTemplate(editingTemplate);
         };
-        if (addSectionBtn != null) addSectionBtn.Click += (_, _) => ShowSectionEditorDialog(editIndex: null);
+        if (addTopicSectionBtn != null)
+            addTopicSectionBtn.Click += (_, _) => ShowSectionEditorDialog(editIndex: null, defaultPlacement: NoteSectionPlacement.Topic);
+        if (addSectionBtn != null)
+            addSectionBtn.Click += (_, _) => ShowSectionEditorDialog(editIndex: null, defaultPlacement: NoteSectionPlacement.Meeting);
 
         if (nameInput != null)
         {
@@ -315,20 +326,21 @@ public sealed class TemplatesActivity : AppCompatActivity
             };
         }
 
+        if (summarySwitch != null)
+        {
+            summarySwitch.CheckedChange += (_, args) =>
+            {
+                if (suppressEditorEvents || editingTemplate == null) return;
+                editingTemplate.Summary = args.IsChecked;
+            };
+        }
         if (topicsSwitch != null)
         {
             topicsSwitch.CheckedChange += (_, args) =>
             {
                 if (suppressEditorEvents || editingTemplate == null) return;
-                editingTemplate.Topics = args.IsChecked;
-            };
-        }
-        if (fishboneSwitch != null)
-        {
-            fishboneSwitch.CheckedChange += (_, args) =>
-            {
-                if (suppressEditorEvents || editingTemplate == null) return;
-                editingTemplate.Fishbone = args.IsChecked;
+                editingTemplate.SetTimeline(args.IsChecked);
+                RenderEditorSections();
             };
         }
         if (termsSwitch != null)
@@ -411,16 +423,22 @@ public sealed class TemplatesActivity : AppCompatActivity
             focusLayout.HelperText = L.T("告诉 AI 这类会议最该抓住什么");
         }
 
-        if (fixedHeader != null) fixedHeader.Text = L.T("固定部分");
-        if (fixedDesc != null) fixedDesc.Text = L.T("概要总是会写；以下部分可以选。");
+        if (fixedHeader != null) fixedHeader.Text = L.T("纪要结构");
+        if (fixedDesc != null)
+        {
+            fixedDesc.Visibility = ViewStates.Gone;
+        }
+        if (summaryTitle != null) summaryTitle.Text = L.T("概要");
+        if (summarySub != null) summarySub.Text = L.T("概括整场会议");
         if (topicsTitle != null) topicsTitle.Text = L.T("议题时间线");
-        if (topicsSub != null) topicsSub.Text = L.T("按时间列出议题和要点，每条标出在会上的真实时间");
-        if (fishboneTitle != null) fishboneTitle.Text = L.T("原因分析");
-        if (fishboneSub != null) fishboneSub.Text = L.T("讨论原因时整理成问题和几条原因");
+        if (topicsSub != null) topicsSub.Text = L.T("每个议题有一句概述和最多 4 条带时间的要点");
         if (termsTitle != null) termsTitle.Text = L.T("人名与术语");
         if (termsSub != null) termsSub.Text = L.T("纠正识别错的人名，解释陌生术语");
 
-        if (addSectionBtn != null) addSectionBtn.Text = L.T("＋ 添加一个部分");
+        if (topicSectionsHeader != null) topicSectionsHeader.Text = L.T("每个议题下");
+        if (addTopicSectionBtn != null) addTopicSectionBtn.Text = L.T("＋ 添加议题栏目");
+        if (sectionsHeader != null) sectionsHeader.Text = L.T("整场会议末尾");
+        if (addSectionBtn != null) addSectionBtn.Text = L.T("＋ 添加整场栏目");
         if (timeRuleText != null)
             timeRuleText.Text = L.T("纪要里所有时间都写真实时间：议题和要点标会上的钟点（如 14:05），截止日期、里程碑、下次会议换算成具体日期（如 11月6日（周三））。");
     }
@@ -655,7 +673,6 @@ public sealed class TemplatesActivity : AppCompatActivity
             MakeBadge(L.F("{0} 个部分", template.Sections.Count), ColorMuted, ColorGround, dp),
         };
         if (template.Topics) chips.Add(MakeBadge(L.T("议题时间线"), ColorPrimary, ColorPrimarySoft, dp));
-        if (template.Fishbone) chips.Add(MakeBadge(L.T("原因分析"), ColorPrimary, ColorPrimarySoft, dp));
         if (template.Terms) chips.Add(MakeBadge(L.T("人名与术语"), ColorPrimary, ColorPrimarySoft, dp));
 
         var flow = LiveNotesViewBuilder.CreateFlowRows(this, chips, availWidthPx, (int)(6 * dp), (int)(6 * dp));
@@ -672,7 +689,7 @@ public sealed class TemplatesActivity : AppCompatActivity
         card.Click += (_, _) =>
         {
             if (template.BuiltIn) ShowBuiltInDetailDialog(template);
-            else OpenEditor(CloneTemplate(template), isNewDraft: false);
+            else OpenEditor(template.EditableCopy(), isNewDraft: false);
         };
 
         return card;
@@ -697,7 +714,7 @@ public sealed class TemplatesActivity : AppCompatActivity
             switch (args.Item?.ItemId)
             {
                 case 1:
-                    OpenEditor(CloneTemplate(latest), isNewDraft: false);
+                    OpenEditor(latest.EditableCopy(), isNewDraft: false);
                     break;
                 case 2:
                     SetDefaultTemplate(latest.Id);
@@ -767,9 +784,9 @@ public sealed class TemplatesActivity : AppCompatActivity
         };
         root.AddView(focusText);
 
-        root.AddView(MakeDialogSectionLabel(L.T("固定部分"), dp, topDp: 14));
+        root.AddView(MakeDialogSectionLabel(L.T("纪要结构"), dp, topDp: 14));
+        root.AddView(MakeTogglePreviewRow(L.T("概要"), template.Summary, dp));
         root.AddView(MakeTogglePreviewRow(L.T("议题时间线"), template.Topics, dp));
-        root.AddView(MakeTogglePreviewRow(L.T("原因分析"), template.Fishbone, dp));
         root.AddView(MakeTogglePreviewRow(L.T("人名与术语"), template.Terms, dp));
 
         root.AddView(MakeDialogSectionLabel(L.F("纪要包含 · {0} 个部分", template.Sections.Count), dp, topDp: 16));
@@ -891,8 +908,9 @@ public sealed class TemplatesActivity : AppCompatActivity
             Category = "我的模板",
             Description = "",
             Focus = "",
+            Configurable = true,
+            Summary = true,
             Topics = true,
-            Fishbone = false,
             Terms = true,
             BuiltIn = false,
             Sections =
@@ -902,6 +920,7 @@ public sealed class TemplatesActivity : AppCompatActivity
                     Key = "conclusions",
                     Title = L.T("决策与结论"),
                     Style = "check",
+                    Placement = NoteSectionPlacement.Meeting,
                     Instruction = L.T("会上明确定下来的事项，每条一句"),
                 },
                 new()
@@ -911,6 +930,7 @@ public sealed class TemplatesActivity : AppCompatActivity
                     Style = "todo",
                     Owner = true,
                     Due = true,
+                    Placement = NoteSectionPlacement.Meeting,
                     Instruction = L.T("有人认领的具体行动，写清负责人和截止日期"),
                 },
             ],
@@ -944,8 +964,8 @@ public sealed class TemplatesActivity : AppCompatActivity
             if (nameInput != null) nameInput.Text = editingTemplate.Name;
             if (descInput != null) descInput.Text = editingTemplate.Description;
             if (focusInput != null) focusInput.Text = editingTemplate.Focus;
+            if (summarySwitch != null) summarySwitch.Checked = editingTemplate.Summary;
             if (topicsSwitch != null) topicsSwitch.Checked = editingTemplate.Topics;
-            if (fishboneSwitch != null) fishboneSwitch.Checked = editingTemplate.Fishbone;
             if (termsSwitch != null) termsSwitch.Checked = editingTemplate.Terms;
         }
         finally
@@ -985,37 +1005,65 @@ public sealed class TemplatesActivity : AppCompatActivity
 
     private void RenderEditorSections()
     {
-        if (sectionsContainer == null || editingTemplate == null) return;
+        if (sectionsContainer == null || topicSectionsContainer == null || editingTemplate == null) return;
+        topicSectionsContainer.RemoveAllViews();
         sectionsContainer.RemoveAllViews();
 
-        var count = editingTemplate.Sections.Count;
-        if (sectionsHeader != null)
-            sectionsHeader.Text = L.F("纪要包含 · {0} 个部分", count);
-
         var dp = Resources!.DisplayMetrics!.Density;
-        if (count == 0)
+        var availWidthPx = Math.Max((int)(200 * dp), Resources.DisplayMetrics.WidthPixels - (int)(88 * dp));
+
+        var topicGroup = editingTemplate.Sections
+            .Where(s => editingTemplate.PlacementOf(s) == NoteSectionPlacement.Topic)
+            .ToList();
+        var meetingGroup = editingTemplate.Sections
+            .Where(s => editingTemplate.PlacementOf(s) == NoteSectionPlacement.Meeting)
+            .ToList();
+
+        if (topicSectionsHelp != null)
+        {
+            var helpKey = !editingTemplate.Topics
+                ? "时间线关闭时，议题栏目按下列顺序汇总在会议末尾，排在整场栏目之前。重新开启后恢复到每个议题下。"
+                : null;
+            topicSectionsHelp.Visibility = helpKey != null ? ViewStates.Visible : ViewStates.Gone;
+            if (helpKey != null) topicSectionsHelp.Text = L.T(helpKey);
+        }
+
+        for (var i = 0; i < topicGroup.Count; i++)
+        {
+            topicSectionsContainer.AddView(
+                CreateEditorSectionCard(topicGroup, i, NoteSectionPlacement.Topic, dp, availWidthPx));
+        }
+
+        if (meetingGroup.Count == 0)
         {
             var empty = new TextView(this)
             {
-                Text = L.T("还没有添加任何部分，点击下方按钮添加。"),
-                TextSize = 13f,
+                Text = L.T("未添加整场栏目。"),
+                TextSize = 12.5f,
             };
             empty.SetTextColor(new Color(ColorMuted));
-            empty.SetPadding(0, (int)(4 * dp), 0, (int)(4 * dp));
+            empty.SetPadding(0, (int)(2 * dp), 0, (int)(4 * dp));
             sectionsContainer.AddView(empty);
-            return;
         }
-
-        var availWidthPx = Math.Max((int)(200 * dp), Resources.DisplayMetrics.WidthPixels - (int)(88 * dp));
-        for (var i = 0; i < count; i++)
+        else
         {
-            var section = editingTemplate.Sections[i];
-            sectionsContainer.AddView(CreateEditorSectionCard(section, i, count, dp, availWidthPx));
+            for (var i = 0; i < meetingGroup.Count; i++)
+            {
+                sectionsContainer.AddView(
+                    CreateEditorSectionCard(meetingGroup, i, NoteSectionPlacement.Meeting, dp, availWidthPx));
+            }
         }
     }
 
-    private View CreateEditorSectionCard(TemplateSection section, int index, int count, float dp, int availWidthPx)
+    private View CreateEditorSectionCard(
+        List<TemplateSection> group,
+        int index,
+        NoteSectionPlacement placement,
+        float dp,
+        int availWidthPx)
     {
+        var section = group[index];
+        var count = group.Count;
         var card = new LinearLayout(this)
         {
             Orientation = Orientation.Vertical,
@@ -1081,7 +1129,7 @@ public sealed class TemplatesActivity : AppCompatActivity
 
         var upBtn = MakeCompactActionButton("↑", ColorMuted, enabled: index > 0, dp);
         upBtn.ContentDescription = L.T("上移");
-        upBtn.Click += (_, _) => MoveSection(section, -1);
+        upBtn.Click += (_, _) => MoveSectionInGroup(group, index, index - 1);
         actions.AddView(upBtn);
 
         var downBtn = MakeCompactActionButton("↓", ColorMuted, enabled: index < count - 1, dp);
@@ -1092,7 +1140,7 @@ public sealed class TemplatesActivity : AppCompatActivity
         {
             LeftMargin = (int)(4 * dp),
         };
-        downBtn.Click += (_, _) => MoveSection(section, +1);
+        downBtn.Click += (_, _) => MoveSectionInGroup(group, index, index + 1);
         actions.AddView(downBtn);
 
         var spacer = new View(this)
@@ -1116,20 +1164,47 @@ public sealed class TemplatesActivity : AppCompatActivity
         actions.AddView(delBtn);
 
         card.AddView(actions);
+
+        var destination = placement == NoteSectionPlacement.Topic
+            ? NoteSectionPlacement.Meeting
+            : NoteSectionPlacement.Topic;
+        var moveBtn = MakeCompactActionButton(
+            destination == NoteSectionPlacement.Topic ? L.T("移到每个议题下") : L.T("移到整场会议末尾"),
+            ColorPrimary,
+            enabled: true,
+            dp);
+        moveBtn.LayoutParameters = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WrapContent,
+            ViewGroup.LayoutParams.WrapContent)
+        {
+            TopMargin = (int)(6 * dp),
+        };
+        moveBtn.Click += (_, _) => SwitchSectionPlacement(section, destination);
+        card.AddView(moveBtn);
+
         card.Click += (_, _) => OpenSectionByReference(section);
 
         return card;
     }
 
-    private void MoveSection(TemplateSection section, int delta)
+    private void MoveSectionInGroup(List<TemplateSection> group, int fromGroupIdx, int toGroupIdx)
+    {
+        if (editingTemplate == null || toGroupIdx < 0 || toGroupIdx >= group.Count) return;
+        var fromIdx = editingTemplate.Sections.IndexOf(group[fromGroupIdx]);
+        var toIdx = editingTemplate.Sections.IndexOf(group[toGroupIdx]);
+        if (fromIdx < 0 || toIdx < 0) return;
+
+        (editingTemplate.Sections[fromIdx], editingTemplate.Sections[toIdx]) =
+            (editingTemplate.Sections[toIdx], editingTemplate.Sections[fromIdx]);
+        RenderEditorSections();
+    }
+
+    private void SwitchSectionPlacement(TemplateSection section, NoteSectionPlacement destination)
     {
         if (editingTemplate == null) return;
-        var idx = editingTemplate.Sections.IndexOf(section);
-        var next = idx + delta;
-        if (idx < 0 || next < 0 || next >= editingTemplate.Sections.Count) return;
-
-        (editingTemplate.Sections[idx], editingTemplate.Sections[next]) =
-            (editingTemplate.Sections[next], editingTemplate.Sections[idx]);
+        section.Placement = destination;
+        editingTemplate.Sections.Remove(section);
+        editingTemplate.Sections.Add(section);
         RenderEditorSections();
     }
 
@@ -1137,7 +1212,7 @@ public sealed class TemplatesActivity : AppCompatActivity
     {
         if (editingTemplate == null) return;
         var idx = editingTemplate.Sections.IndexOf(section);
-        if (idx >= 0) ShowSectionEditorDialog(idx);
+        if (idx >= 0) ShowSectionEditorDialog(idx, editingTemplate.PlacementOf(section));
     }
 
     private void RemoveSection(TemplateSection section)
@@ -1147,7 +1222,7 @@ public sealed class TemplatesActivity : AppCompatActivity
             RenderEditorSections();
     }
 
-    private void ShowSectionEditorDialog(int? editIndex)
+    private void ShowSectionEditorDialog(int? editIndex, NoteSectionPlacement defaultPlacement = NoteSectionPlacement.Meeting)
     {
         if (editingTemplate == null) return;
         var existing = editIndex is int idx && idx >= 0 && idx < editingTemplate.Sections.Count
@@ -1281,6 +1356,7 @@ public sealed class TemplatesActivity : AppCompatActivity
                     editingTemplate.Sections.Add(new TemplateSection
                     {
                         Key = NextSectionKey(editingTemplate.Sections),
+                        Placement = defaultPlacement,
                         Title = nextTitle,
                         Instruction = nextInstruction,
                         Style = pickedStyle,
@@ -1349,25 +1425,42 @@ public sealed class TemplatesActivity : AppCompatActivity
                 section.Key = NextSectionKey(editingTemplate.Sections);
         }
 
+        if (editingTemplate.Sections.Any(s => string.IsNullOrWhiteSpace(s.Title)))
+        {
+            ShowToast(L.T("请填写栏目名称。"));
+            return;
+        }
+        if (!(editingTemplate.Summary || editingTemplate.Topics || editingTemplate.Terms || editingTemplate.Sections.Count > 0))
+        {
+            ShowToast(L.T("请至少开启一项或添加一个栏目。"));
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(editingTemplate.Id))
             editingTemplate.Id = "my-" + Guid.NewGuid().ToString("N")[..8];
 
-        var toSave = CloneTemplate(editingTemplate);
-        var existingIdx = Model.MyTemplates.FindIndex(t => t.Id == toSave.Id);
+        var toSave = editingTemplate.Clone();
+        var next = Model.MyTemplates.ToList();
+        var existingIdx = next.FindIndex(t => t.Id == toSave.Id);
         if (isNewDraft || existingIdx < 0)
         {
             while (Model.Templates.Any(t => t.Id == toSave.Id))
                 toSave.Id = "my-" + Guid.NewGuid().ToString("N")[..8];
-            Model.MyTemplates.Add(toSave);
+            next.Add(toSave);
         }
         else
         {
-            Model.MyTemplates[existingIdx] = toSave;
+            next[existingIdx] = toSave;
+        }
+
+        if (!Model.TrySaveTemplates(next))
+        {
+            ShowToast(L.T("保存失败，请检查数据目录的写入权限后重试。"));
+            return;
         }
 
         HideKeyboard();
         ResetEditorState();
-        Model.SaveTemplates();
         ShowToast(L.T("✓ 已保存，之后整理纪要就按它来"));
     }
 
@@ -1400,13 +1493,17 @@ public sealed class TemplatesActivity : AppCompatActivity
             .SetMessage(L.T("正在用这个模板的会议会改用默认模板，已经写好的纪要不受影响。"))!
             .SetPositiveButton(L.T("删除"), (_, _) =>
             {
+                var next = Model.MyTemplates.Where(t => t.Id != template.Id).ToList();
+                if (!Model.TrySaveTemplates(next))
+                {
+                    ShowToast(L.T("保存失败，请检查数据目录的写入权限后重试。"));
+                    return;
+                }
                 if (isEditing && editingTemplate?.Id == template.Id)
                 {
                     HideKeyboard();
                     ResetEditorState();
                 }
-                Model.MyTemplates.RemoveAll(t => t.Id == template.Id);
-                Model.SaveTemplates();
                 ShowToast(L.T("已删除模板"));
             })!
             .SetNegativeButton(L.T("取消"), (_, _) => { })!
@@ -1572,20 +1669,6 @@ public sealed class TemplatesActivity : AppCompatActivity
         while (used.Contains($"sec_{n}")) n++;
         return $"sec_{n}";
     }
-
-    private static NoteTemplate CloneTemplate(NoteTemplate t) => new()
-    {
-        Id = t.Id,
-        Name = t.Name,
-        Category = t.Category,
-        Description = t.Description,
-        Focus = t.Focus,
-        Topics = t.Topics,
-        Fishbone = t.Fishbone,
-        Terms = t.Terms,
-        BuiltIn = t.BuiltIn,
-        Sections = t.Sections.Select(s => s.Clone()).ToList(),
-    };
 
     private void HideKeyboard()
     {

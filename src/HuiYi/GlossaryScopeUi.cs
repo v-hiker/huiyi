@@ -7,11 +7,11 @@ internal static class GlossaryScopeUi
 {
     internal static string? Project(ComboBox box) => box.SelectedValue is string { Length: > 0 } id ? id : null;
 
-    internal static void Fill(ComboBox box, SessionStore store, string? project)
+    internal static void Fill(ComboBox box, SessionStore store, string? project, bool allProjects = true)
     {
         box.SelectedValuePath = nameof(ComboBoxItem.Tag);
         box.ItemsSource = new[] { new SessionGroup("", L.T("全局词库")) }
-            .Concat(store.Groups.Select(g => g with { Name = L.F("项目：{0}", g.Name) }))
+            .Concat(store.Groups.Where(g => allProjects || g.Id == project).Select(g => g with { Name = L.F("项目：{0}", g.Name) }))
             .Select(g => new ComboBoxItem { Content = g.Name, Tag = g.Id }).ToArray();
         box.SelectedValue = project ?? "";
     }
@@ -28,6 +28,7 @@ internal static class GlossaryScopeUi
         GlossaryWriteResult.ProjectDisabled => "项目词条已停用。启用后才能提升为全局。",
         GlossaryWriteResult.GlobalDisabled => "同名全局词条已停用，项目词条已保留。",
         GlossaryWriteResult.GlobalTemplateLimited => "同名全局词条限定了纪要模板，项目词条已保留。",
+        GlossaryWriteResult.GlobalSpellingConflict => "写法已被其他全局词条使用。修改后再提升。",
         GlossaryWriteResult.SourceRemovalFailed => "已写入目标词库，原词条未能移除。请重试。",
         _ => "保存失败，请检查数据目录的写入权限后重试。",
     });

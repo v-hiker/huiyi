@@ -56,10 +56,14 @@ public sealed partial class SessionDetailActivity
         var cleaned = (session.Cleaned ?? CleanedOf(session.Id)) is { Paragraphs.Count: > 0 } c ? c : null;
         var names = SpeakerLabels.Names(session);
         var displayMode = Model.SpeakerDisplayFor(session);
+        var scale = (float)AppSettings.ClampReadingScale(Model.Settings.ReadingScale);
+        var metaScale = ReadingScaleDialog.MetaScale(scale);
+        var scalePct = ReadingScaleDialog.ScaleToPercent(scale);
         var key = string.Join("|",
             session.Id,
             L.Language,
             AppColors.IsNight(this),
+            scalePct,
             Model.Ai.HasKey,
             working, queued, cleanup.Done, cleanup.Total, failed ?? "",
             cleaned?.UpdatedAt.Ticks ?? 0, cleaned?.Paragraphs.Count ?? 0, cleaned?.Covered ?? 0,
@@ -73,14 +77,14 @@ public sealed partial class SessionDetailActivity
         cleanedContainer.RemoveAllViews();
         var dp = Resources!.DisplayMetrics!.Density;
 
-        var note = new TextView(this) { Text = L.T("基于词库 + AI 润色，未改变事实内容"), TextSize = 12f };
+        var note = new TextView(this) { Text = L.T("基于词库 + AI 润色，未改变事实内容"), TextSize = 12f * metaScale };
         note.SetTextColor(new Color(AppColors.Faint(this)));
         cleanedContainer.AddView(note);
 
         if (cleaned == null && !Model.Ai.HasKey && !working && !queued)
         {
-            AddCleanedEmpty(L.T("在「设置 › AI 服务」里接入一个大模型后可以生成整理稿。"), dp);
-            var link = new TextView(this) { Text = L.T("去配置 →"), TextSize = 13f, Gravity = GravityFlags.Center, Clickable = true, Focusable = true };
+            AddCleanedEmpty(L.T("在「设置 › AI 服务」里接入一个大模型后可以生成整理稿。"), dp, scale);
+            var link = new TextView(this) { Text = L.T("去配置 →"), TextSize = 13f * scale, Gravity = GravityFlags.Center, Clickable = true, Focusable = true };
             link.SetTypeface(null, TypefaceStyle.Bold);
             link.SetTextColor(new Color(ColorPrimary));
             link.SetPadding(0, (int)(4 * dp), 0, (int)(8 * dp));
@@ -90,7 +94,7 @@ public sealed partial class SessionDetailActivity
         }
 
         if (cleaned == null && !working && !queued)
-            AddCleanedEmpty(L.T("整理稿会去掉口头语、理顺断句，保留全部事实，方便通读和转发。"), dp);
+            AddCleanedEmpty(L.T("整理稿会去掉口头语、理顺断句，保留全部事实，方便通读和转发。"), dp, scale);
 
         var button = new MaterialButton(this)
         {
@@ -117,9 +121,9 @@ public sealed partial class SessionDetailActivity
         button.Click += (_, _) => OnGenerateCleanedClicked();
         cleanedContainer.AddView(button);
 
-        if (failed != null) AddCleanedHint(failed, AppColors.Danger(this), dp);
+        if (failed != null) AddCleanedHint(failed, AppColors.Danger(this), dp, metaScale);
         else if (cleaned != null && !working && cleaned.Covered < session.Lines.Count)
-            AddCleanedHint(L.T("逐字稿有更新，可重新生成整理稿"), AppColors.WarnInk(this), dp);
+            AddCleanedHint(L.T("逐字稿有更新，可重新生成整理稿"), AppColors.WarnInk(this), dp, metaScale);
 
         if (cleaned == null) return;
 
@@ -129,23 +133,23 @@ public sealed partial class SessionDetailActivity
         var top = (int)(12 * dp);
         foreach (var p in cleaned.Paragraphs)
         {
-            cleanedContainer.AddView(BuildCleanedParagraph(session, p, numbers, names, displayMode, byId, localStart, dp, top));
+            cleanedContainer.AddView(BuildCleanedParagraph(session, p, numbers, names, displayMode, byId, localStart, dp, top, scale, metaScale));
             top = (int)(10 * dp);
         }
     }
 
-    private void AddCleanedEmpty(string text, float dp)
+    private void AddCleanedEmpty(string text, float dp, float scale)
     {
-        var empty = new TextView(this) { Text = text, TextSize = 14f, Gravity = GravityFlags.Center };
+        var empty = new TextView(this) { Text = text, TextSize = 14f * scale, Gravity = GravityFlags.Center };
         empty.SetTextColor(new Color(ColorMuted));
         empty.SetLineSpacing(0, 1.35f);
         empty.SetPadding((int)(12 * dp), (int)(36 * dp), (int)(12 * dp), (int)(6 * dp));
         cleanedContainer!.AddView(empty);
     }
 
-    private void AddCleanedHint(string text, int color, float dp)
+    private void AddCleanedHint(string text, int color, float dp, float metaScale)
     {
-        var hint = new TextView(this) { Text = text, TextSize = 12.5f };
+        var hint = new TextView(this) { Text = text, TextSize = 12.5f * metaScale };
         hint.SetTextColor(new Color(color));
         hint.SetPadding(0, (int)(8 * dp), 0, 0);
         cleanedContainer!.AddView(hint);
@@ -153,7 +157,7 @@ public sealed partial class SessionDetailActivity
 
     private View BuildCleanedParagraph(Session session, CleanParagraph p, IReadOnlyDictionary<string, int> numbers,
         IReadOnlyDictionary<int, string> names, SpeakerDisplayMode displayMode, Dictionary<string, TranscriptLine> byId,
-        DateTime localStart, float dp, int topMargin)
+        DateTime localStart, float dp, int topMargin, float scale, float metaScale)
     {
         var first = p.Lines.Count > 0 && byId.TryGetValue(p.Lines[0], out var f) ? f : null;
         var color = first?.Speaker == "me"
@@ -181,15 +185,15 @@ public sealed partial class SessionDetailActivity
         // Header: speaker · time, 保留原话, then 原文 on the right.
         var head = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         head.SetGravity(GravityFlags.CenterVertical);
-        var whoText = new TextView(this) { Text = who, TextSize = 12.5f, Ellipsize = TextUtils.TruncateAt.End };
+        var whoText = new TextView(this) { Text = who, TextSize = 12.5f * metaScale, Ellipsize = TextUtils.TruncateAt.End };
         whoText.SetSingleLine(true);
         whoText.SetTypeface(null, TypefaceStyle.Bold);
         whoText.SetTextColor(new Color(color));
         head.AddView(whoText);
-        var dot = new TextView(this) { Text = " · ", TextSize = 12.5f };
+        var dot = new TextView(this) { Text = " · ", TextSize = 12.5f * metaScale };
         dot.SetTextColor(new Color(AppColors.Faint(this)));
         head.AddView(dot);
-        var time = new TextView(this) { Text = NotesPrompt.ClockAt(localStart, p.T), TextSize = 12.5f };
+        var time = new TextView(this) { Text = NotesPrompt.ClockAt(localStart, p.T), TextSize = 12.5f * metaScale };
         time.SetTextColor(new Color(audioAvailable ? ColorPrimary : AppColors.Faint(this)));
         if (audioAvailable)
         {
@@ -203,7 +207,7 @@ public sealed partial class SessionDetailActivity
         head.AddView(time);
         if (p.Kept == true)
         {
-            var kept = new TextView(this) { Text = L.T("保留原话"), TextSize = 10.5f };
+            var kept = new TextView(this) { Text = L.T("保留原话"), TextSize = 10.5f * metaScale };
             kept.SetTextColor(new Color(AppColors.Faint(this)));
             kept.Background = LiveNotesViewBuilder.MakeRounded(AppColors.SurfaceRaised(this), 6 * dp);
             kept.SetPadding((int)(6 * dp), (int)(1 * dp), (int)(6 * dp), (int)(1 * dp));
@@ -214,13 +218,13 @@ public sealed partial class SessionDetailActivity
             head.AddView(kept);
         }
         head.AddView(new View(this) { LayoutParameters = new LinearLayout.LayoutParams(0, 1, 1f) });
-        var originalLink = new TextView(this) { Text = L.T("原文"), TextSize = 12f, Clickable = true, Focusable = true };
+        var originalLink = new TextView(this) { Text = L.T("原文"), TextSize = 12f * metaScale, Clickable = true, Focusable = true };
         originalLink.SetTextColor(new Color(ColorPrimary));
         originalLink.SetPadding((int)(8 * dp), (int)(2 * dp), 0, (int)(2 * dp));
         head.AddView(originalLink);
         card.AddView(head);
 
-        var body = new TextView(this) { Text = p.Text, TextSize = 15f };
+        var body = new TextView(this) { Text = p.Text, TextSize = 15f * scale };
         body.SetTextColor(new Color(AppColors.Ink(this)));
         body.SetLineSpacing(0, 1.38f);
         body.SetPadding(0, (int)(6 * dp), 0, 0);
@@ -243,7 +247,7 @@ public sealed partial class SessionDetailActivity
         foreach (var id in p.Lines)
         {
             if (!byId.TryGetValue(id, out var line)) continue;
-            var row = new TextView(this) { Text = $"{NotesPrompt.ClockAt(localStart, line.T)}  {line.Src}", TextSize = 13f };
+            var row = new TextView(this) { Text = $"{NotesPrompt.ClockAt(localStart, line.T)}  {line.Src}", TextSize = 13f * scale };
             row.SetTextColor(new Color(ColorMuted));
             row.SetLineSpacing(0, 1.3f);
             row.SetTextIsSelectable(true);
@@ -272,7 +276,7 @@ public sealed partial class SessionDetailActivity
             chips.ChipSpacingVertical = (int)(4 * dp);
             foreach (var flag in flags)
             {
-                var chip = new Chip(this) { Text = L.F("待确认：{0}", flag.Text), TextSize = 12f };
+                var chip = new Chip(this) { Text = L.F("待确认：{0}", flag.Text), TextSize = 12f * metaScale };
                 chip.ChipBackgroundColor = ColorStateList.ValueOf(new Color(AppColors.WarnSoft(this)));
                 chip.ChipStrokeColor = ColorStateList.ValueOf(new Color(AppColors.WarnBorder(this)));
                 chip.ChipStrokeWidth = Math.Max(1, dp);

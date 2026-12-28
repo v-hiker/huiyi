@@ -20,6 +20,7 @@ public partial class RecordsWindow : Window
     private readonly MacAppModel model;
     private readonly ObservableCollection<LineVM> lines = [];
     private string? selected;
+    private string? revealedLiveId;
     private bool refreshingList;
     private int searchRevision;
     /// A search hit: in the notes, one of their text blocks; in the transcript (whose lines are only
@@ -78,6 +79,7 @@ public partial class RecordsWindow : Window
         model.NotesChanged += OnNotesChanged;
         model.CleanupChanged += OnCleanupChanged;
         model.Glossary.Changed += GlossaryChanged;
+        model.GlossaryReview.Changed += GlossaryChanged;
         Palette.ThemeChanged += ThemeChanged;
         // Deletes also come from the command-line tool: let go of the audio before, refresh after.
         void BeforeDelete(IReadOnlyList<string> ids) { if (selected != null && ids.Contains(selected)) ApplyAudioPath(null); }
@@ -100,6 +102,7 @@ public partial class RecordsWindow : Window
             model.NotesChanged -= OnNotesChanged;
             model.CleanupChanged -= OnCleanupChanged;
             model.Glossary.Changed -= GlossaryChanged;
+            model.GlossaryReview.Changed -= GlossaryChanged;
             Palette.ThemeChanged -= ThemeChanged;
             model.MeetingsDeleting -= BeforeDelete;
             model.MeetingsDeleted -= AfterDelete;
@@ -166,22 +169,30 @@ public partial class RecordsWindow : Window
         RefreshListeningProject();
         RefreshTodoBadge();
         var q = (SearchBox.Text ?? "").Trim();
+        var liveId = model.Store.LiveId;
+        if (liveId == null) revealedLiveId = null;
         var rows = model.Store.All
             .Where(InLibraryScope)
-            .Where(s => SessionSearch.Matches(s, q) || (q.Length > 0 && DisplayTitle(s).Contains(q, StringComparison.OrdinalIgnoreCase)))
-            .Select(s => new SessionRow(s.Id, (s.Id == model.LiveSessionId ? "● " : "") + DisplayTitle(s),
+            .Where(s => SessionSearch.Matches(s, q) || (q.Length > 0 && s.DisplayTitle.Contains(q, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(s => s.StartedAt)
+            .Select(s => new SessionRow(s.Id, (s.Id == liveId ? "● " : "") + s.DisplayTitle,
                 L.F("{0:MM-dd HH:mm} · {1} · {2} 句", s.StartedAt.ToLocalTime(), Minutes(s), s.Lines.Count))
-                { Archived = model.Store.IsArchived(s.Id) })
+                { Archived = model.Store.IsArchived(s.Id), StartedAt = s.StartedAt })
             .ToList();
+        var groups = OrderMeetingGroups(rows);
         var keep = selected;
         refreshingList = true;
         // Only counts and titles changed (a meeting running): those rows change in place. A new tree
         // would build every row again and drop the scroll position.
-        if (!UpdateMeetingTree(rows, q)) BuildMeetingTree(rows, q);
+        if (!UpdateMeetingTree(groups, q)) BuildMeetingTree(groups, q);
         EmptyText.IsVisible = rows.Count == 0;
         RenderLibraryEmpty(q);
         var shown = treeGroups.SelectMany(g => g.Children).ToList();
-        var row = shown.FirstOrDefault(r => r.Id == keep) ?? shown.FirstOrDefault(r => r.Id == rows.FirstOrDefault()?.Id);
+        var liveGroup = liveId != null && liveId != revealedLiveId
+            ? treeGroups.FirstOrDefault(group => group.Children.Any(r => r.Id == liveId)) : null;
+        var newLive = liveGroup?.Children.First(r => r.Id == liveId);
+        var newestId = rows.FirstOrDefault()?.Id;
+        var row = newLive ?? shown.FirstOrDefault(r => r.Id == keep) ?? shown.FirstOrDefault(r => r.Id == newestId);
         if (row == null)
         {
             selected = null;
@@ -193,6 +204,19 @@ public partial class RecordsWindow : Window
             SearchNavigation.IsVisible = false;
             Detail.IsVisible = false;
             return;
+        }
+        // An ongoing meeting is revealed once; opening the newest saved record need not unfold it.
+        if (liveGroup != null)
+        {
+            revealedLiveId = liveId;
+            ClearMultiSelection();
+            liveGroup.IsExpanded = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (selected == row.Id)
+                    SessionList.GetVisualDescendants().OfType<TreeViewItem>()
+                        .FirstOrDefault(item => ReferenceEquals(item.DataContext, row))?.BringIntoView();
+            }, DispatcherPriority.Loaded);
         }
         row.IsSelected = true;
         refreshingList = false;
@@ -264,7 +288,7 @@ public partial class RecordsWindow : Window
         selected = id;
         Detail.IsVisible = true;
         EmptyText.IsVisible = false;
-        if (!TitleBox.IsFocused) TitleBox.Text = DisplayTitle(s);
+        if (!TitleBox.IsFocused) TitleBox.Text = s.DisplayTitle;
         if (!UserNotesBox.IsFocused) UserNotesBox.Text = s.UserNotes ?? "";
         var starred = s.Lines.Count(l => l.Starred == true);
         UserNotesStarBadge.IsVisible = starred > 0;
@@ -295,6 +319,7 @@ public partial class RecordsWindow : Window
         var names = SpeakerLabels.Names(s);
         var builtIn = model.TemplateFor(s).BuiltIn;
         var key = string.Join("|", s.Id, model.Store.GroupOf(s.Id), L.Language, Palette.IsDark, model.Ai.HasKey, generating, notesErr ?? "", glossaryRevision, builtIn, displayMode,
+            model.TemplateFor(s).Id,
             string.Join(",", names.OrderBy(n => n.Key).Select(n => $"{n.Key}={n.Value}")),
             s.Notes is { IsEmpty: false } ? System.Text.Json.JsonSerializer.Serialize(s.Notes) : "");
         if (key != notesKey || NotesHost.Content == null)
@@ -311,8 +336,14 @@ public partial class RecordsWindow : Window
     {
         if (s.Notes is { IsEmpty: false } n)
         {
+            var context = model.GlossaryFor(s.Id);
+            var view = model.Glossary.ScopeView(context.Template, context.Project);
+            var review = GlossaryReview.ReviewTerms(n).ToDictionary(t => t.Name,
+                t => model.GlossaryReview.Resolve(s.Id, t, context, model.Glossary, view), StringComparer.OrdinalIgnoreCase);
+            TermReviewItem? Resolve(NoteTerm term) => review.GetValueOrDefault(term.Name.Trim());
             var rendered = TextHighlight.MakeSelectable(NotesRenderer.Build(n, s.StartedAt, 14, cards: true, names: names, localizeHeadings: builtIn,
-                termExtra: term => LearnButton(s.Id, term), displayMode: displayMode));
+                termExtra: term => TermReviewButton(s.Id, term, Resolve(term)), displayMode: displayMode,
+                termAction: () => ReviewButton(s.Id), foldTerm: term => Resolve(term)?.Status == TermReviewStatus.Known));
             if (!generating && string.IsNullOrEmpty(notesErr)) return rendered;
             return new StackPanel { Children = { NotesStatusBanner(generating, notesErr), rendered } };
         }
@@ -565,8 +596,9 @@ public partial class RecordsWindow : Window
         ListenProjectBox.IsEnabled = !model.IsListening;
         ListenBtn.Margin = new Thickness(0, ListenProjectBox.IsVisible ? 8 : 14, 0, 0);
         var selectedProject = (ListenProjectBox.SelectedItem as Choice)?.Tag;
-        var options = new[] { new Choice("", L.T("未分组")) }
-            .Concat(groups.Select(g => new Choice(g.Id, g.Name)))
+        var options = SessionGroupOrder.ByName(groups)
+            .Select(g => new Choice(g.Id, g.Name))
+            .Prepend(new Choice("", L.T("未分组")))
             .ToList();
         if (ListenProjectBox.ItemsSource is List<Choice> old &&
             old.Select(c => (c.Tag, c.Label)).SequenceEqual(options.Select(c => (c.Tag, c.Label)))) return;
@@ -696,25 +728,61 @@ public partial class RecordsWindow : Window
         }
     }
 
-    /// Under a name or term the AI found misheard: add it to the glossary, or say it is there.
-    private Control? LearnButton(string meetingId, NoteTerm t)
+    /// 整理术语…, with how many differences still wait, so the card says what is left without opening it.
+    private Control ReviewButton(string id) => TermAction(ReviewLabel(id), async () =>
     {
-        if (t.Heard.Count == 0 || t.Name.Trim().Length == 0) return null;
-        if (!model.Store.TryGroupOf(meetingId, out var project)) return null;
-        if (model.Glossary.KnowsIn(project, t.Name, t.Heard))
-            return new TextBlock { Text = L.T("✓ 已在词库"), FontSize = 11, Foreground = Palette.OnAir, Margin = new Thickness(0, 4, 0, 0) };
+        if (model.Store.Get(id) is not { } session) return;
+        await ReviewTermsAsync(id, model.GlossaryReview.Collect([session], s => model.GlossaryFor(s.Id), model.Glossary,
+            new HashSet<string>(), includeKnown: true));
+    });
+
+    private string ReviewLabel(string id)
+    {
+        if (model.Store.Get(id) is not { } session) return L.T("整理术语…");
+        var pending = model.GlossaryReview.Collect([session], s => model.GlossaryFor(s.Id), model.Glossary, new HashSet<string>()).Count;
+        return pending > 0 ? L.F("整理术语（{0}）…", pending) : L.T("整理术语…");
+    }
+
+    private Button? TermReviewButton(string id, NoteTerm term, TermReviewItem? item)
+    {
+        if (item == null) return null;
+        string Label(TermReviewItem row) => row.Status switch
+        {
+            TermReviewStatus.Known => L.F("{0} · 编辑词条…", GlossaryScopeUi.ScopeName(model.Store, row.Project)),
+            TermReviewStatus.NewMisheard => L.F("{0} · 补充误听…", GlossaryScopeUi.ScopeName(model.Store, row.Project)),
+            TermReviewStatus.Similar or TermReviewStatus.Conflict => L.T("查看词库对照…"),
+            _ => L.T("编辑后加入…"),
+        };
+        return TermAction(Label(item), async () =>
+        {
+            var context = model.GlossaryFor(id);
+            var current = GlossaryReview.ReviewTerms(model.Store.Get(id)?.Notes).FirstOrDefault(t => Glossary.SameText(t.Name, term.Name.Trim()));
+            if (current == null) { RefreshSelectedDetails(); return; }
+            if (model.GlossaryReview.Resolve(id, current, context, model.Glossary) is not { } fresh) return;
+            if (fresh is { Status: TermReviewStatus.Known, Target: { } known })
+                await new GlossaryWindow(model, project: known.Project, termId: known.TermId, reviewItem: fresh).ShowDialog(this);
+            else
+                await ReviewTermsAsync(id, [fresh]);
+        });
+    }
+
+    private static Button TermAction(string label, Func<Task> action)
+    {
         var b = new Button
         {
-            Content = L.T("＋ 加入词库"), Classes = { "ghost" }, FontSize = 11, Padding = new Thickness(2, 2), HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(-2, 2, 0, 0),
+            Content = label, Classes = { "ghost" }, FontSize = 12,
+            Padding = new Thickness(4, 3), HorizontalAlignment = HorizontalAlignment.Left,
         };
-        ToolTip.SetTip(b, L.F("以后识别成「{0}」时自动改成「{1}」", string.Join("、", t.Heard), t.Name));
-        b.Click += (_, _) =>
-        {
-            if (LearnForMeeting(meetingId, t.Name, t.Heard, t.Note))
-                model.Say(L.F("「{0}」已加入词库", t.Name));
-        };
+        b.Click += async (_, _) => await action();
         return b;
+    }
+
+    private async Task ReviewTermsAsync(string id, IReadOnlyList<TermReviewItem> terms)
+    {
+        var window = new GlossaryCandidatesWindow(model, terms, meetingId: id);
+        await window.ShowDialog(this);
+        glossaryRevision++;
+        if (selected == id) RefreshSelectedDetails();
     }
 
     // MARK: Transcript lines
@@ -785,23 +853,33 @@ public partial class RecordsWindow : Window
         if (model.Store.Get(id) is not { } s) return;
         var count = s.Lines.Sum(l => Glossary.CountOf(l.Src, heard));
         if (await TermFixWindow.Ask(this, heard, count) is not { } answer) return;
-        var unchanged = answer.Text == heard;
-        if (!LearnForMeeting(id, answer.Text, unchanged ? [] : [heard])) return;
-        var changed = !unchanged && answer.Everywhere ? model.CorrectMeeting(id, heard, answer.Text) : 0;
-        model.Say(changed > 0 ? L.F("已加入词库，这场会议改正了 {0} 处", changed) : L.F("「{0}」已加入词库", answer.Text));
-    }
-
-    private bool LearnForMeeting(string id, string text, IEnumerable<string> misheard, string note = "")
-    {
-        if (!model.Store.TryGroupOf(id, out var project))
+        if (!model.Store.TryGroupOf(id, out var project) || model.Store.Get(id) is not { } current)
         {
             model.Say(L.T("会议已不存在。"));
-            return false;
+            return;
         }
-        var result = model.Glossary.LearnIn(project, text, misheard, note);
-        if (result == GlossaryWriteResult.Saved) return true;
-        model.Say(GlossaryScopeUi.Error(result));
-        return false;
+        var context = new GlossaryContext(model.TemplateFor(current).Id, project);
+        // The correction the user typed is a new spelling for the transcript: resolve it as a candidate so
+        // a word the glossary already has offers to append rather than make a second entry.
+        var term = new NoteTerm { Name = answer.Text, Heard = answer.Text == heard ? [] : [heard] };
+        var item = model.GlossaryReview.Resolve(id, term, context, model.Glossary, respectIgnored: false, useAssociation: false);
+        if (item == null) return;
+        if (item is { Status: TermReviewStatus.Known, TargetTerm: { } known })
+        {
+            // The first dialog already asked whether to correct this meeting. There is nothing left to
+            // write to the glossary, but the user can still apply that correction to the old transcript.
+            if (answer.Everywhere) ApplyMeetingCorrection(id, heard, known.Text);
+            return;
+        }
+        var review = new GlossaryCandidatesWindow(model, [item with { Manual = true }], meetingId: id);
+        await review.ShowDialog(this);
+        if (review.SavedCount > 0 && answer.Everywhere) ApplyMeetingCorrection(id, heard, review.LastSavedText!);
+    }
+
+    private void ApplyMeetingCorrection(string id, string heard, string text)
+    {
+        var changed = model.CorrectMeeting(id, heard, text);
+        if (changed > 0) model.Say(L.F("已加入词库，这场会议改正了 {0} 处", changed));
     }
 
     private void StarLine_Click(object? sender, PointerReleasedEventArgs e)
@@ -859,7 +937,9 @@ public partial class RecordsWindow : Window
         var menu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedRight };
         (string Label, string Format)[] items =
         [
-            ("Word 文档 (.docx)", "docx"), ("Markdown (.md)", "md"), ("文本 (.txt)", "txt"),
+            ("Word 文档 (.docx)", "docx"), ("Markdown (.md)", "md"),
+            ("HTML（不含图片）", "html"),
+            ("HTML（含图片）", "html-images"), ("文本 (.txt)", "txt"),
             ("双语字幕 (.srt)", "srt-bilingual"), ("原文字幕 (.srt)", "srt-source"), ("双语字幕 (.vtt)", "vtt-bilingual"),
         ];
         foreach (var (label, fmt) in items)
@@ -882,9 +962,15 @@ public partial class RecordsWindow : Window
         if (selected == null || model.Store.Snapshot(selected) is not { } s) return;
         // The store's Snapshot doesn't copy the 整理稿; the exports that carry it need it.
         s.Cleaned ??= model.Store.Get(selected)?.Cleaned;
-        var name = string.Concat(s.DisplayTitle.Split(Path.GetInvalidFileNameChars().Append(':').ToArray()));
+        if ((format == "docx" && !WordExport.CanExport(s)) ||
+            (format is "md" or "html" or "html-images" or "txt" && !TranscriptExport.CanExportMarkdown(s)))
+        {
+            model.Say(L.T("这场会议还没有对话内容"));
+            return;
+        }
         var (extension, label) = format switch
         {
+            "html" or "html-images" => ("html", "HTML (.html)"),
             "docx" => ("docx", L.T("Word 文档 (.docx)")),
             "md" => ("md", "Markdown (.md)"),
             "srt-bilingual" => ("srt", L.T("双语字幕 (.srt)")),
@@ -894,21 +980,29 @@ public partial class RecordsWindow : Window
             "cleaned-txt" => ("txt", L.T("整理稿（纯文本）")),
             _ => ("txt", L.T("文本 (.txt)")),
         };
-        // Beside the full export in the same folder, the 整理稿 mustn't take its file name.
-        if (format.StartsWith("cleaned-", StringComparison.Ordinal)) name += " · " + L.T("整理稿");
+        var suffix = format is "cleaned-md" or "cleaned-txt" ? L.T("整理稿") : null;
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            SuggestedFileName = name + "." + extension, DefaultExtension = extension,
+            SuggestedFileName = s.SuggestedFileName("." + extension, suffix), DefaultExtension = extension, ShowOverwritePrompt = true,
             FileTypeChoices = [new FilePickerFileType(label) { Patterns = ["*." + extension] }],
         });
         if (file?.TryGetLocalPath() is not { } path) return;
-        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        var temporary = Path.Combine(Path.GetDirectoryName(path)!, $".huiyi-{Guid.NewGuid():N}.tmp");
         try
         {
             var utf8 = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
             var display = model.Settings.SpeakerDisplay;
             switch (format)
             {
+                case "html":
+                case "html-images":
+                    var folder = format == "html-images" ? model.Store.SessionFolder(s.Id) : null;
+                    await Task.Run(() =>
+                    {
+                        using var writer = new StreamWriter(temporary);
+                        HtmlExport.Write(writer, s, display, folder);
+                    });
+                    break;
                 case "docx": await File.WriteAllBytesAsync(temporary, WordExport.Create(s, display)); break;
                 case "srt-bilingual": await File.WriteAllTextAsync(temporary, TranscriptExport.Srt(s, TranscriptExport.SubtitleTrack.Bilingual, includeSpeaker: false, display), utf8); break;
                 case "srt-source": await File.WriteAllTextAsync(temporary, TranscriptExport.Srt(s, TranscriptExport.SubtitleTrack.SourceOnly, includeSpeaker: false, display), utf8); break;
@@ -1235,16 +1329,6 @@ public partial class RecordsWindow : Window
     {
         if (selected == null || model.Store.Get(selected) is not { } s) return;
         var t = (TitleBox.Text ?? "").Trim();
-        if (t.Length > 0 && t != DisplayTitle(s)) model.Store.Rename(selected, t);
-    }
-
-    private static string DisplayTitle(Session session)
-    {
-        if ((session.Renamed ?? !session.Title.StartsWith("会议 ")) || L.Language == "zh-CN") return session.DisplayTitle;
-        var date = session.StartedAt.ToLocalTime();
-        var culture = System.Globalization.CultureInfo.GetCultureInfo(L.Language);
-        return !string.IsNullOrEmpty(session.Notes?.Title)
-            ? date.ToString("m", culture) + " " + session.Notes.Title
-            : L.F("会议 {0}", date.ToString("g", culture));
+        if (t.Length > 0 && t != s.DisplayTitle) model.Store.Rename(selected, t);
     }
 }

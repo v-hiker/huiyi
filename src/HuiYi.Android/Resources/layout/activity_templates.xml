@@ -332,7 +332,7 @@
           </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Card 2: Fixed Options (Topics, Fishbone, Terms) -->
+        <!-- Card 2: Fixed Options (Summary, Topics, Terms) -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -382,27 +382,27 @@
                   android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/templatesTopicsTitle"
+                    android:id="@+id/templatesSummaryTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="议题时间线"
+                    android:text="概要"
                     android:textColor="@color/huiyi_ink"
                     android:textSize="14.5sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/templatesTopicsSub"
+                    android:id="@+id/templatesSummarySub"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:lineSpacingMultiplier="1.25"
-                    android:text="按时间列出议题和要点，每条标出在会上的真实时间"
+                    android:text="概括整场会议"
                     android:textColor="@color/huiyi_muted"
                     android:textSize="12.5sp" />
               </LinearLayout>
 
               <com.google.android.material.materialswitch.MaterialSwitch
-                  android:id="@+id/templatesTopicsSwitch"
+                  android:id="@+id/templatesSummarySwitch"
                   android:layout_width="wrap_content"
                   android:layout_height="wrap_content" />
             </LinearLayout>
@@ -427,27 +427,27 @@
                   android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/templatesFishboneTitle"
+                    android:id="@+id/templatesTopicsTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="原因分析"
+                    android:text="议题时间线"
                     android:textColor="@color/huiyi_ink"
                     android:textSize="14.5sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/templatesFishboneSub"
+                    android:id="@+id/templatesTopicsSub"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:lineSpacingMultiplier="1.25"
-                    android:text="讨论原因时整理成问题和几条原因"
+                    android:text="每个议题有一句概述和最多 4 条带时间的要点"
                     android:textColor="@color/huiyi_muted"
                     android:textSize="12.5sp" />
               </LinearLayout>
 
               <com.google.android.material.materialswitch.MaterialSwitch
-                  android:id="@+id/templatesFishboneSwitch"
+                  android:id="@+id/templatesTopicsSwitch"
                   android:layout_width="wrap_content"
                   android:layout_height="wrap_content" />
             </LinearLayout>
@@ -517,10 +517,58 @@
               android:padding="16dp">
 
             <TextView
+                android:id="@+id/templatesTopicSectionsHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="每个议题下"
+                android:textColor="@color/huiyi_primary"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/templatesTopicSectionsHelp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:lineSpacingMultiplier="1.3"
+                android:textColor="@color/huiyi_muted"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/templatesTopicSectionsContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/templatesAddTopicSectionBtn"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="40dp"
+                android:text="＋ 添加议题栏目"
+                android:textColor="@color/huiyi_primary"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                app:cornerRadius="10dp"
+                app:strokeColor="@color/huiyi_primary" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="16dp"
+                android:background="@color/huiyi_line" />
+
+            <TextView
                 android:id="@+id/templatesSectionsHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="纪要包含 · 0 个部分"
+                android:text="整场会议末尾"
                 android:textColor="@color/huiyi_primary"
                 android:textSize="12.5sp"
                 android:textStyle="bold" />
@@ -537,13 +585,13 @@
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="10dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:minHeight="42dp"
-                android:text="＋ 添加一个部分"
+                android:minHeight="40dp"
+                android:text="＋ 添加整场栏目"
                 android:textColor="@color/huiyi_primary"
-                android:textSize="13.5sp"
+                android:textSize="13sp"
                 android:textStyle="bold"
                 app:cornerRadius="10dp"
                 app:strokeColor="@color/huiyi_primary" />

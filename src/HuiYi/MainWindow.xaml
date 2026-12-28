@@ -389,7 +389,7 @@
                             <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceRaised}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="18,8">
                                 <Grid>
                                     <DockPanel x:Name="LinesNormalBar">
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                             <Button x:Name="TrimAfterBtn" Content="{local:Loc Key='截断后续…'}" Style="{StaticResource GhostBtn}" FontSize="12" Padding="8,3"
                                                     Foreground="{DynamicResource Muted}" Click="TrimAfterToolbar_Click"
                                                     ToolTip="{local:Loc Key='按时间节点删除之后的逐字稿或截断录音'}"/>
@@ -400,8 +400,19 @@
                                                     Margin="4,0,0,0" Foreground="{DynamicResource Primary}" Click="InsertLines_Click"
                                                     ToolTip="{local:Loc Key='手工插入或按「发言人: 内容」样板批量补录遗漏的会议内容'}"/>
                                         </StackPanel>
-                                        <TextBlock x:Name="LinesToolbarHint" VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource Faint}"
-                                                   Text="{local:Loc Key='点击任意一句右侧 ✎ 可编辑，或点右侧「补录内容」插入缺失片段'}"/>
+                                        <WrapPanel VerticalAlignment="Center">
+                                            <ComboBox x:Name="LineSpeakerFilterBox" MinWidth="118" MaxWidth="180" Height="26" FontSize="12" Margin="0,0,8,0"
+                                                      SelectionChanged="LineFilter_Changed" ToolTip="{local:Loc Key='按发言人筛选逐字稿'}"/>
+                                            <TextBox x:Name="LineSearchBox" Style="{StaticResource Field}" Width="160" Height="26" Padding="8,3" FontSize="12" Margin="0,0,8,0"
+                                                     Tag="{local:Loc Key='搜逐字稿…'}" TextChanged="LineFilter_Changed" VerticalContentAlignment="Center"/>
+                                            <CheckBox x:Name="LineMatchOnlyBox" Content="{local:Loc Key='只看命中'}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                      Checked="LineFilter_Changed" Unchecked="LineFilter_Changed"/>
+                                            <TextBlock x:Name="LineFilterStatus" VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource Muted}" Margin="0,0,8,0" Visibility="Collapsed"/>
+                                            <Button x:Name="LineFilterClearBtn" Content="{local:Loc Key='清除'}" Style="{StaticResource GhostBtn}" FontSize="11.5" Padding="6,2"
+                                                    VerticalAlignment="Center" Foreground="{DynamicResource Primary}" Click="LineFilterClear_Click" Visibility="Collapsed"/>
+                                            <TextBlock x:Name="LinesToolbarHint" VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource Faint}" Margin="6,0,0,0"
+                                                       Text="{local:Loc Key='点击任意一句右侧 ✎ 可编辑'}"/>
+                                        </WrapPanel>
                                     </DockPanel>
                                     <DockPanel x:Name="LinesBatchBar" Visibility="Collapsed">
                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -474,7 +485,7 @@
                                                       Focusable="False" IsHitTestVisible="False"/>
                                             <StackPanel Grid.Column="1">
                                                 <Border x:Name="whoChip" CornerRadius="4" Padding="4,1,4,1" Margin="-4,-1,4,0" Background="Transparent"
-                                                        Cursor="Hand" ToolTip="{local:Loc Key='点击修正这句的发言人或改名'}" MouseLeftButtonUp="LineSpeaker_Click">
+                                                        Cursor="Hand" ToolTip="{local:Loc Key='点击修改、重命名或合并发言人'}" MouseLeftButtonUp="LineSpeaker_Click">
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Text="{Binding Who}" Foreground="{Binding WhoBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="74"/>
                                                         <TextBlock x:Name="whoDrop" Text="▾" Foreground="{Binding WhoBrush}" FontSize="10" Margin="3,1,0,0" Opacity="0" VerticalAlignment="Center"/>

@@ -15,9 +15,10 @@ public sealed class Dialog : Window
     private bool alternateChosen;
 
     /// Asks a yes/no question over `owner`. `danger`: the action can't be undone (red button).
-    public static bool Confirm(Window? owner, string title, string message, string confirm = "确定", bool danger = false)
+    public static bool Confirm(Window? owner, string title, string message, string confirm = "确定", bool danger = false,
+        bool preferCancel = false)
     {
-        var d = new Dialog(title, message, confirm, danger) { Owner = owner?.IsVisible == true ? owner : null };
+        var d = new Dialog(title, message, confirm, danger, preferCancel: preferCancel) { Owner = owner?.IsVisible == true ? owner : null };
         if (d.Owner == null) d.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         d.ShowDialog();
         return d.confirmed;
@@ -38,7 +39,7 @@ public sealed class Dialog : Window
         "确认后将停止收听并保存本场记录。", "结束会议", danger: false, onConfirmed: onConfirmed);
 
     private Dialog(string title, string message, string confirm, bool danger, string? alternate = null,
-        Action? onConfirmed = null)
+        Action? onConfirmed = null, bool preferCancel = false)
     {
         var safeDefault = onConfirmed != null;
         WindowStyle = WindowStyle.None;
@@ -86,7 +87,7 @@ public sealed class Dialog : Window
         var ok = new Button
         {
             Content = confirm, Style = (Style)Application.Current.FindResource(safeDefault ? "Btn" : danger && alternate == null ? "DangerBtn" : "PrimaryBtn"),
-            Padding = new Thickness(18, 6, 18, 6), IsDefault = !safeDefault && alternate == null,
+            Padding = new Thickness(18, 6, 18, 6), IsDefault = !safeDefault && !preferCancel && alternate == null,
         };
         void Accept()
         {
@@ -98,7 +99,7 @@ public sealed class Dialog : Window
         var cancel = UiText.Bind(new Button
         {
             Style = (Style)Application.Current.FindResource(safeDefault ? "PrimaryBtn" : "Btn"), Padding = new Thickness(18, 6, 18, 6),
-            Margin = new Thickness(0, 0, 8, 0), IsCancel = !safeDefault, IsDefault = safeDefault || alternate != null,
+            Margin = new Thickness(0, 0, 8, 0), IsCancel = !safeDefault, IsDefault = safeDefault || preferCancel || alternate != null,
         }, ("Content", () => L.T(safeDefault ? "继续记录" : "取消")));
         if (safeDefault)
         {
@@ -160,7 +161,7 @@ public sealed class Dialog : Window
         };
         // Drag it by the card, like any window.
         MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
-        Loaded += (_, _) => (safeDefault || alternate != null ? cancel : ok).Focus();
+        Loaded += (_, _) => (safeDefault || preferCancel || alternate != null ? cancel : ok).Focus();
     }
 
     /// Developer snapshot: the box as it would open.

@@ -529,10 +529,9 @@ public sealed class PostProcessWaitTests : IDisposable
 
     private sealed class DummyAudioSource : IAudioSource
     {
-#pragma warning disable CS0067
         public event Action<float[]>? Samples;
-        public event Action<string>? Failed;
-#pragma warning restore CS0067
+        public event Action<string>? Failed { add { } remove { } }
+        public void Push(float[] samples) => Samples?.Invoke(samples);
         public void Start() { }
         public void Stop() { }
         public void Dispose() { }
@@ -662,7 +661,7 @@ public sealed class PostProcessWaitTests : IDisposable
                 });
             }
         });
-        controller.Record(0, new float[Recognizer.SampleRate * 2]);
+        source.Push(new float[Recognizer.SampleRate * 2]);
 
         controller.Stop();
         try
@@ -743,7 +742,7 @@ public sealed class PostProcessWaitTests : IDisposable
                 });
             }
         });
-        controller.Record(0, new float[Recognizer.SampleRate * 2]);
+        source.Push(new float[Recognizer.SampleRate * 2]);
         observedStateValues.Clear();
         observedAfterIdle.Reset();
 
@@ -878,7 +877,7 @@ public sealed class PostProcessWaitTests : IDisposable
                 });
             }
         });
-        controller.Record(0, new float[Recognizer.SampleRate * 2]);
+        source.Push(new float[Recognizer.SampleRate * 2]);
 
         var hookActive = true;
         var sawIsRedoingInGap = false;

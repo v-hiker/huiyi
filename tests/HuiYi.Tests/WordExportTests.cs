@@ -1,13 +1,14 @@
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
 using DocumentFormat.OpenXml.Wordprocessing;
+using HuiYi.Localization;
 
 namespace HuiYi.Tests;
 
 public sealed class WordExportTests
 {
     [Fact]
-    public void WordDocumentPreservesNotesTranscriptNamesAndTodoTable()
+    public void WordDocumentPreservesNotesTranscriptNamesAndTodoTableWithoutProofreadingTerms()
     {
         var session = new Session
         {
@@ -20,7 +21,11 @@ public sealed class WordExportTests
                 Summary = "发言人1确认本周完成。",
                 Topics = [new() { Title = "发布安排", Summary = "检查进度", Points = ["周五完成"],
                     Fishbone = new() { Question = "为什么延期", Branches = [new() { Label = "依赖", Detail = "等待确认" }] } }],
-                Sections = [new() { Title = "待办事项", Style = "todo", Items = [new() { Text = "执行测试", Owner = "王敏", Due = "11月13日" }] }],
+                Sections =
+                [
+                    new() { Title = "待办事项", Style = "todo", Items = [new() { Text = "执行测试", Owner = "李佳", Due = "11月13日" }] },
+                    new() { Title = "人名与术语", Items = [new() { Text = "自定义栏目内容" }] },
+                ],
                 Terms = [new() { Name = "HuiYi", Note = "会议助手", Heard = ["会意"] }]
             }
         };
@@ -32,11 +37,32 @@ public sealed class WordExportTests
         Assert.Contains("王敏确认本周完成", body.InnerText);
         Assert.Contains("Testing starts today.", body.InnerText);
         Assert.Contains("等待确认", body.InnerText);
-        Assert.Contains("会意", body.InnerText);
-        Assert.Contains("王敏", body.Elements<Table>().Single().InnerText);
+        Assert.DoesNotContain("HuiYi", body.InnerText);
+        Assert.DoesNotContain("会议助手", body.InnerText);
+        Assert.DoesNotContain("会意", body.InnerText);
+        Assert.Single(body.Elements<Paragraph>(), p => p.InnerText == "人名与术语");
+        Assert.Contains("自定义栏目内容", body.InnerText);
+        Assert.Contains(body.Elements<Paragraph>(), p => p.InnerText.Contains("王敏") && p.InnerText.Contains("请在周五前完成检查"));
+        Assert.Contains("李佳", body.Elements<Table>().Single().InnerText);
         Assert.Equal(2, body.Elements<Table>().Single().Elements<TableRow>().Count());
         Assert.NotEmpty(body.Descendants<NumberingProperties>());
         Assert.Equal("Title", body.Elements<Paragraph>().First().ParagraphProperties!.ParagraphStyleId!.Val);
+    }
+
+    [Fact]
+    public void TermsOnlyNotesDoNotGetAWordHeadingOrEnableAnEmptyExport()
+    {
+        var session = new Session { StartedAt = DateTime.UtcNow, Notes = new() { Terms = [new() { Name = "会译" }] } };
+        Assert.False(WordExport.CanExport(session));
+
+        session.Lines.Add(new() { Src = "保留这句逐字稿" });
+        Assert.True(WordExport.CanExport(session));
+        using var stream = new MemoryStream(WordExport.Create(session));
+        using var document = WordprocessingDocument.Open(stream, false);
+        AssertValid(document);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        Assert.DoesNotContain(body.Elements<Paragraph>(), p => p.InnerText == L.T("纪要"));
+        Assert.Contains("保留这句逐字稿", body.InnerText);
     }
 
     [Fact]

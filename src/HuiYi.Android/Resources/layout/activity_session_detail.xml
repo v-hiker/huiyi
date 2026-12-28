@@ -140,6 +140,27 @@
           android:layout_weight="1" />
 
       <com.google.android.material.button.MaterialButton
+          android:id="@+id/detailFontSizeBtn"
+          style="@style/Widget.Material3.Button.OutlinedButton"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_marginStart="8dp"
+          android:ellipsize="end"
+          android:insetTop="0dp"
+          android:insetBottom="0dp"
+          android:maxLines="1"
+          android:minWidth="0dp"
+          android:minHeight="32dp"
+          android:paddingHorizontal="10dp"
+          android:text="Aa"
+          android:textAllCaps="false"
+          android:textColor="@color/huiyi_ink"
+          android:textSize="12sp"
+          android:textStyle="bold"
+          app:cornerRadius="10dp"
+          app:strokeColor="@color/huiyi_line" />
+
+      <com.google.android.material.button.MaterialButton
           android:id="@+id/detailExportBtn"
           style="@style/Widget.Material3.Button.OutlinedButton"
           android:layout_width="wrap_content"

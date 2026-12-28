@@ -421,7 +421,7 @@
                                             <Grid Classes="lineRow" ColumnDefinitions="92,*,Auto" Background="Transparent" Margin="20,0,20,14">
                                                 <StackPanel>
                                                     <Border Classes="whoChip" CornerRadius="4" Padding="4,1" Margin="-4,-1,4,0" Background="Transparent" Cursor="Hand"
-                                                            HorizontalAlignment="Left" ToolTip.Tip="{local:Loc 点击修正这句的发言人或改名}" PointerReleased="LineSpeaker_Click">
+                                                            HorizontalAlignment="Left" ToolTip.Tip="{local:Loc 点击修改、重命名或合并发言人}" PointerReleased="LineSpeaker_Click">
                                                         <StackPanel Orientation="Horizontal">
                                                             <TextBlock Text="{Binding Who}" Foreground="{Binding WhoBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="74"/>
                                                             <TextBlock Classes="drop" Text="▾" Foreground="{Binding WhoBrush}" FontSize="10" Margin="3,1,0,0" VerticalAlignment="Center"/>

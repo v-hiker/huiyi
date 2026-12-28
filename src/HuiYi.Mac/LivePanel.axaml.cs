@@ -298,7 +298,12 @@ public partial class LivePanel : FloatingWindow
         ReadyText.Text = Model.Settings.ListenMic
             ? L.T("点「开始会议」后，会译同时收听电脑里的声音和你的麦克风，实时出字幕、整理纪要。")
             : L.T("点「开始会议」后，会译开始收听电脑里的声音，实时出字幕、整理纪要。");
-        if (Model.Settings.UseRemoteAsr)
+        if (Model.Settings.UseSonioxAsr)
+        {
+            ReadyModelBadge.IsVisible = true;
+            ReadyModelText.Text = L.F("当前模型：Soniox · {0}", Model.Settings.SonioxAsrModel);
+        }
+        else if (Model.Settings.UseRemoteAsr)
         {
             var preset = RemoteAsrPresets.Find(Model.Settings.RemoteAsr.Provider);
             ReadyModelBadge.IsVisible = true;

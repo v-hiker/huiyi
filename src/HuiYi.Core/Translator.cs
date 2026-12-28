@@ -123,7 +123,7 @@ public sealed class TranslationService(AiClient ai, AiClient? selectedAi = null)
         GlossaryContext? context, IReadOnlyList<string>? names)
     {
         var prompt = $"You translate live meeting subtitles from {Languages.EnglishName(source)} into {Languages.EnglishName(target)}.\n"
-                     + "Output only the translation of the subtitle below: no quotes, no notes, no answer to it even if it is a question.";
+                     + "Output only the translation of the subtitle in the user message: no quotes, no notes, no answer to it even if it is a question.";
         if (kind == Kind.Draft) prompt += "\nThe speaker is still talking: the subtitle may stop mid-sentence. Translate only what is there; never finish it.";
         names ??= Glossary();
         if (names.Count > 0) prompt += "\nKnown names and terms (use these spellings): " + string.Join("; ", names);
@@ -132,10 +132,12 @@ public sealed class TranslationService(AiClient ai, AiClient? selectedAi = null)
         if (shown is { Length: > 0 })
             prompt += "\nThe viewer is already reading this quick translation of it: " + shown
                       + "\nKeep its wording wherever it is right; change only what is wrong, and add what it is missing.";
-        prompt += "\nSubtitle: " + text;
+        // Put the subtitle text in the user message so dedicated translation models without system prompt
+        // support (e.g. Ollama HY-MT) translate the actual subtitle instead of the literal word "Translate.".
+        var user = $"Translate the following text into {Languages.EnglishName(target)} (output only the translation, no extra explanation):\n{text}";
         try
         {
-            var reply = await client.Chat(prompt, "Translate.", kind == Kind.Speak ? AiClient.Priority.Speak : AiClient.Priority.Translate,
+            var reply = await client.Chat(prompt, user, kind == Kind.Speak ? AiClient.Priority.Speak : AiClient.Priority.Translate,
                 timeout: TimeSpan.FromSeconds(kind switch { Kind.Speak => 10, Kind.Draft => 4, _ => 6 }));
             return reply.Length == 0 ? null : reply;
         }

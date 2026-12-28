@@ -134,6 +134,39 @@ public static class LineSpeakerMenu
             };
             menu.Items.Add(rename);
         }
+        var choices = SpeakerMergeWindow.Choices(session, mode);
+        if (!vm.IsMe && choices.Length > 1 && choices.FirstOrDefault(c => c.Voice == vm.Voice) is { } from)
+        {
+            var mergeItem = new MenuItem { Header = L.T("并入其他发言人…") };
+            mergeItem.Click += async (_, _) =>
+            {
+                var live = model.Store.LiveId == sessionId;
+                if (await SpeakerMergeWindow.Ask(owner, from, choices.Where(c => c.Voice != from.Voice), live) is not { } into) return;
+                if (!model.MergeVoice(sessionId, from.Voice, into, live))
+                {
+                    model.Say(L.T("会议或发言人已变化，请重新选择。"));
+                    return;
+                }
+                onChanged();
+                model.Say(L.T("已合并发言人"));
+            };
+            menu.Items.Add(mergeItem);
+        }
+        if (model.Store.CanUndoVoiceMerge(sessionId))
+        {
+            var undoItem = new MenuItem { Header = L.T("撤销合并发言人") };
+            undoItem.Click += (_, _) =>
+            {
+                if (!model.UndoVoiceMerge(sessionId))
+                {
+                    model.Say(L.T("合并之后有其他改动，无法撤销。"));
+                    return;
+                }
+                onChanged();
+                model.Say(L.T("已撤销合并发言人"));
+            };
+            menu.Items.Add(undoItem);
+        }
         menu.Open(anchor);
     }
 

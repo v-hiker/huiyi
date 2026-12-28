@@ -12,9 +12,15 @@ public static class RemoteAsrProtocols
 {
     public const string DeepSeek = "deepseek";
     public const string OpenAi = "openai";
+    public const string Bailian = "bailian";
 
-    public static string Normalize(string? protocol) =>
-        string.Equals(protocol?.Trim(), DeepSeek, StringComparison.OrdinalIgnoreCase) ? DeepSeek : OpenAi;
+    public static string Normalize(string? protocol)
+    {
+        var clean = protocol?.Trim();
+        if (string.Equals(clean, DeepSeek, StringComparison.OrdinalIgnoreCase)) return DeepSeek;
+        if (string.Equals(clean, Bailian, StringComparison.OrdinalIgnoreCase)) return Bailian;
+        return OpenAi;
+    }
 }
 
 public sealed record RemoteAsrModelOption(string Id, string LabelKey);
@@ -31,6 +37,7 @@ public sealed record RemoteAsrPreset(
 public static class RemoteAsrPresets
 {
     public const string DeepSeek = "deepseek";
+    public const string Bailian = "bailian";
     public const string SiliconFlow = "siliconflow";
     public const string Groq = "groq";
     public const string OpenAi = "openai";
@@ -39,6 +46,10 @@ public static class RemoteAsrPresets
     public static readonly RemoteAsrPreset[] All =
     [
         new(DeepSeek, "DeepSeek ASR", RemoteAsrProtocols.DeepSeek, "https://api.deepseek.com", "", true, []),
+        new(Bailian, "阿里云百炼（Qwen3-ASR）", RemoteAsrProtocols.Bailian, "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen3-asr-flash", true,
+        [
+            new("qwen3-asr-flash", "qwen3-asr-flash（默认 · 极速多语）"),
+        ]),
         new(SiliconFlow, "硅基流动（SenseVoice）", RemoteAsrProtocols.OpenAi, "https://api.siliconflow.cn/v1", "FunAudioLLM/SenseVoiceSmall", true,
         [
             new("FunAudioLLM/SenseVoiceSmall", "FunAudioLLM/SenseVoiceSmall（默认 · 极速多语）"),
@@ -175,6 +186,14 @@ public sealed class RemoteAsrRecognizer : ISpeechRecognizer
             if (clean.EndsWith("/v1", StringComparison.OrdinalIgnoreCase)) return clean + "/tools/asr";
             return clean + "/v1/tools/asr";
         }
+        if (proto == RemoteAsrProtocols.Bailian)
+        {
+            if (clean.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase)) return clean;
+            if (clean.EndsWith("/compatible-mode/v1", StringComparison.OrdinalIgnoreCase)
+                || clean.EndsWith("/v1", StringComparison.OrdinalIgnoreCase))
+                return clean + "/chat/completions";
+            return clean + "/compatible-mode/v1/chat/completions";
+        }
         else
         {
             if (clean.EndsWith("/audio/transcriptions", StringComparison.OrdinalIgnoreCase)) return clean;
@@ -292,7 +311,7 @@ public sealed class RemoteAsrRecognizer : ISpeechRecognizer
         try
         {
             var wavBytes = EncodePcm16Wav(samples);
-            var (text, rawLang) = await SendMultipartAsync(
+            var (text, rawLang) = await SendAsync(
                 http ?? SharedHttp,
                 endpoint,
                 config.Protocol,
@@ -338,7 +357,7 @@ public sealed class RemoteAsrRecognizer : ISpeechRecognizer
             throw new InvalidOperationException("Invalid remote ASR endpoint.");
 
         var wavBytes = EncodePcm16Wav(samples);
-        var (text, rawLang) = await SendMultipartAsync(
+        var (text, rawLang) = await SendAsync(
             http,
             endpoint,
             settings.Protocol,
@@ -365,6 +384,122 @@ public sealed class RemoteAsrRecognizer : ISpeechRecognizer
             catch (Exception e) { Log.Debug($"glossary: fix failed {e.Message}"); }
         }
         return new Recognized(cleaned, lang, null, null, fixes);
+    }
+
+    private static Task<(string Text, string? Language)> SendAsync(
+        HttpClient client,
+        string endpoint,
+        string protocol,
+        string? model,
+        string? language,
+        string? apiKey,
+        byte[] wavBytes,
+        TimeSpan timeout,
+        CancellationToken ct) =>
+        RemoteAsrProtocols.Normalize(protocol) == RemoteAsrProtocols.Bailian
+            ? SendBailianChatAsync(client, endpoint, model, language, apiKey, wavBytes, timeout, ct)
+            : SendMultipartAsync(client, endpoint, protocol, model, language, apiKey, wavBytes, timeout, ct);
+
+    private static async Task<(string Text, string? Language)> SendBailianChatAsync(
+        HttpClient client,
+        string endpoint,
+        string? model,
+        string? language,
+        string? apiKey,
+        byte[] wavBytes,
+        TimeSpan timeout,
+        CancellationToken ct)
+    {
+        var modelName = string.IsNullOrWhiteSpace(model) ? "qwen3-asr-flash" : model.Trim();
+        var langCode = NormalizeLanguageHint(language);
+        var asrOptions = new Dictionary<string, object> { ["enable_itn"] = true };
+        if (!string.IsNullOrEmpty(langCode))
+            asrOptions["language"] = langCode;
+
+        var payload = new Dictionary<string, object>
+        {
+            ["model"] = modelName,
+            ["messages"] = new object[]
+            {
+                new Dictionary<string, object>
+                {
+                    ["role"] = "user",
+                    ["content"] = new object[]
+                    {
+                        new Dictionary<string, object>
+                        {
+                            ["type"] = "input_audio",
+                            ["input_audio"] = new Dictionary<string, string>
+                            {
+                                ["data"] = "data:audio/wav;base64," + Convert.ToBase64String(wavBytes),
+                            },
+                        },
+                    },
+                },
+            },
+            ["stream"] = false,
+            ["extra_body"] = new Dictionary<string, object>
+            {
+                ["asr_options"] = asrOptions,
+            },
+        };
+
+        var json = JsonSerializer.Serialize(payload);
+        using var req = new HttpRequestMessage(HttpMethod.Post, endpoint)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        };
+        if (!string.IsNullOrWhiteSpace(apiKey))
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey.Trim());
+
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(timeout);
+
+        using var resp = await client.SendAsync(req, timeoutCts.Token).ConfigureAwait(false);
+        var body = await resp.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
+        if (!resp.IsSuccessStatusCode)
+            throw new RemoteAsrHttpException(resp.StatusCode, ExtractErrorDetail(body));
+
+        return ParseBailianChatResponse(body);
+    }
+
+    internal static (string Text, string? Language) ParseBailianChatResponse(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return ("", null);
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("choices", out var choices) || choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0)
+                return ("", null);
+            var first = choices[0];
+            if (!first.TryGetProperty("message", out var msg) || msg.ValueKind != JsonValueKind.Object)
+                return ("", null);
+
+            var text = "";
+            if (msg.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.String)
+                text = content.GetString() ?? "";
+
+            string? lang = null;
+            if (msg.TryGetProperty("annotations", out var anns) && anns.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var ann in anns.EnumerateArray())
+                {
+                    if (ann.ValueKind == JsonValueKind.Object
+                        && ann.TryGetProperty("language", out var l)
+                        && l.ValueKind == JsonValueKind.String)
+                    {
+                        lang = l.GetString();
+                        break;
+                    }
+                }
+            }
+            return (text, lang);
+        }
+        catch (JsonException)
+        {
+            return ("", null);
+        }
     }
 
     private static async Task<(string Text, string? Language)> SendMultipartAsync(
@@ -479,7 +614,7 @@ public sealed class RemoteAsrRecognizer : ISpeechRecognizer
         var sw = Stopwatch.StartNew();
         try
         {
-            await SendMultipartAsync(
+            await SendAsync(
                 httpClient ?? SharedHttp,
                 endpoint,
                 config.Protocol,

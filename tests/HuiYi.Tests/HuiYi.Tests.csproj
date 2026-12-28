@@ -43,6 +43,7 @@
 
   <ItemGroup Condition="'$(HuiYiPlatform)' == 'windows'">
     <ProjectReference Include="..\..\src\HuiYi.Platform.Windows\HuiYi.Platform.Windows.csproj" />
+    <ProjectReference Include="..\..\src\HuiYi\HuiYi.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(HuiYiPlatform)' != 'windows'">

@@ -33,8 +33,7 @@ public static class MediaImport
         // never drop recognized speech past it, and finalize EndedAt from the actual decoded audio length.
         var estimatedDuration = Math.Max(0, duration);
         result.EndedAt = result.StartedAt.AddSeconds(estimatedDuration);
-        // Declare audioTap before engine so LIFO disposal stops the engine worker thread before
-        // closing/deleting the WAV writer on failure or cancellation.
+        // The offline worker finishes before we close the WAV writer, including on failure or cancellation.
         using var audioTap = AudioTap.TryCreate(saveAudioWavPath);
         using var engine = new ListenEngine(recognizer, models);
         string? failure = null;
@@ -77,10 +76,20 @@ public static class MediaImport
             source.Finished -= engine.CompleteInput;
             engine.Failed -= OnFailed;
             engine.Audio -= OnAudio;
+            engine.Stop();
+            await engine.StopCompletion.ConfigureAwait(false);
         }
         token.ThrowIfCancellationRequested();
         if (failure != null) throw new InvalidOperationException(failure);
         if (result.Lines.Count == 0) throw new MediaImportException(MediaFailure.NoSpeech);
+        if (prints != null)
+        {
+            var vectors = new Dictionary<string, float[]>();
+            foreach (var voice in result.Lines.Where(l => l.Voice != null).Select(l => l.Voice!.Value).Distinct())
+                if (tagger.CentroidOf(voice) is { Length: > 0 } vec)
+                    vectors[voice.ToString()] = vec;
+            if (vectors.Count > 0) result.VoiceVectors = vectors;
+        }
         // File sources append ~2 s of trailing silence for VAD flush; prefer actual decoded length over header estimate.
         var lastSegmentEnd = result.Lines.Max(l => l.End ?? l.T);
         var actualDuration = ResolveImportedDuration(estimatedDuration, engine.FedSeconds, lastSegmentEnd);

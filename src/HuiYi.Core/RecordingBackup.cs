@@ -1,43 +1,16 @@
-using System.Globalization;
-
 namespace HuiYi;
 
 /// Copies local meeting recordings, including backups made before deleting a meeting. Shared by the
 /// Windows and Mac apps: only how a folder's real location is found differs (see `ResolveDirectory`).
 public static class RecordingBackup
 {
-    /// What Windows refuses in a file name, refused on every platform: a copy saved on a Mac may end up
-    /// on a Windows disk or share, and the suggested name should read the same in both apps.
-    private static readonly char[] InvalidNameChars =
-        Path.GetInvalidFileNameChars().Concat("<>:\"/\\|?*").Concat(Enumerable.Range(0, 32).Select(c => (char)c)).Distinct().ToArray();
-
     /// The real location of a folder, for telling whether a destination is inside the meeting folder
     /// whatever path it was given by. The default follows symbolic links; the Windows platform puts its
     /// own in (junctions, short names, mapped drives) when it loads.
     public static Func<string, string> ResolveDirectory { get; set; } = FollowLinks;
 
-    /// "2026-01-02_03-04_{title}.m4a": the meeting's local start, its title made safe for a file name
-    /// (trimmed to 100 characters without splitting one), and the recording's own extension.
-    public static string SuggestedFileName(DateTime startedAt, string title, string source)
-    {
-        var clean = string.Concat(title.Split(InvalidNameChars)).Trim().TrimEnd('.', ' ');
-        const int maxTitleLength = 100;
-        if (clean.Length > maxTitleLength)
-        {
-            // Leave room for the date, extension and temporary copy without splitting a character.
-            var elements = StringInfo.GetTextElementEnumerator(clean);
-            var end = 0;
-            while (elements.MoveNext())
-            {
-                var next = elements.ElementIndex + elements.GetTextElement().Length;
-                if (next > maxTitleLength) break;
-                end = next;
-            }
-            clean = clean[..end].TrimEnd('.', ' ');
-        }
-        var stamp = startedAt.ToLocalTime().ToString("yyyy-MM-dd_HH-mm", CultureInfo.InvariantCulture);
-        return $"{stamp}_{(clean.Length > 0 ? clean : "audio")}{Path.GetExtension(source)}";
-    }
+    public static string SuggestedFileName(DateTime startedAt, string title, string source) =>
+        MeetingFileName.Create(startedAt, title, Path.GetExtension(source));
 
     /// True when every destination is outside `sessionFolder` (deleting the meeting would take a copy
     /// inside it along) and no two destinations are the same file.

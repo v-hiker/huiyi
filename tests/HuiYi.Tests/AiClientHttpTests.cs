@@ -108,8 +108,8 @@ public sealed class AiClientHttpTests : IDisposable
         {
             var messages = request.Body["messages"]!.AsArray();
             Assert.Equal("system", messages[0]!["role"]!.GetValue<string>());
-            Assert.Contains("Subtitle: Hello", messages[0]!["content"]!.GetValue<string>());
-            Assert.Equal("Translate.", messages[1]!["content"]!.GetValue<string>());
+            Assert.Equal("user", messages[1]!["role"]!.GetValue<string>());
+            Assert.Contains("Hello", messages[1]!["content"]!.GetValue<string>());
         });
     }
 
@@ -215,6 +215,120 @@ public sealed class AiClientHttpTests : IDisposable
     }
 
     [Fact]
+    public void ParseHeaders_ParsesValidLinesAndSkipsInvalidOrFramingHeaders()
+    {
+        var raw = """
+            # comment line
+
+            x-opencode-session: abc:123:def
+            User-Agent: opencode/1.0
+            Bad Name: nope
+            NoColonLine
+            Host: evil.example
+            Content-Length: 999
+            Content-Type: text/plain
+            Transfer-Encoding: chunked
+            Connection: close
+            X-Custom-Title: HuiYi
+            """;
+
+        var parsed = AiProvider.ParseHeaders(raw);
+
+        Assert.Equal(
+        [
+            ("x-opencode-session", "abc:123:def"),
+            ("User-Agent", "opencode/1.0"),
+            ("X-Custom-Title", "HuiYi"),
+        ], parsed);
+    }
+
+    [Fact]
+    public async Task CustomHeaders_SentOnListModelsAndPostAndOverrideUserAgent()
+    {
+        var seen = new List<(string? Ua, string? Session)>();
+        var handler = new StubHandler(req =>
+        {
+            var ua = req.Headers.TryGetValues("User-Agent", out var uas) ? string.Join(" ", uas) : null;
+            var sess = req.Headers.TryGetValues("x-opencode-session", out var ss) ? string.Join(",", ss) : null;
+            seen.Add((ua, sess));
+            return req.Method == HttpMethod.Get
+                ? JsonResponse(HttpStatusCode.OK, """{"data":[{"id":"demo-model"}]}""")
+                : JsonResponse(HttpStatusCode.OK, """{"choices":[{"message":{"content":"ok"}}]}""");
+        });
+        using var http = AiClient.CreateDefaultHttpClient(handler);
+        var provider = MakeCustomProvider("p-custom-headers");
+        provider.CustomHeaders = "User-Agent: CustomClient/2.0\nx-opencode-session: s-42";
+
+        var models = await AiClient.ListModels(provider, http);
+        Assert.Equal(["demo-model"], models);
+
+        var client = new AiClient(http) { Provider = () => provider };
+        await client.Check();
+
+        Assert.Equal(2, seen.Count);
+        Assert.All(seen, item =>
+        {
+            Assert.Equal("CustomClient/2.0", item.Ua);
+            Assert.Equal("s-42", item.Session);
+        });
+    }
+
+    [Fact]
+    public async Task Check_On400UnsupportedTemperature_RetriesWithoutTemperatureAndCachesModel()
+    {
+        var bodies = new List<string>();
+        var handler = new AsyncStubHandler(async req =>
+        {
+            var body = await req.Content!.ReadAsStringAsync();
+            bodies.Add(body);
+            if (body.Contains("\"temperature\""))
+            {
+                return JsonResponse(
+                    HttpStatusCode.BadRequest,
+                    """{"error":{"message":"Unsupported value: 'temperature' does not support 0.2 with this model. Only the default (1) value is supported.","type":"invalid_request_error","param":"temperature"}}""");
+            }
+            return JsonResponse(HttpStatusCode.OK, """{"choices":[{"message":{"content":"hi"}}]}""");
+        });
+        using var http = AiClient.CreateDefaultHttpClient(handler);
+        var provider = MakeCustomProvider("p-temp-fallback");
+        provider.Preset = "openai";
+        provider.BaseUrl = "https://api.openai.com/v1";
+        provider.Model = "gpt-6-temp-test";
+        var client = new AiClient(http) { Provider = () => provider };
+
+        await client.Check();
+        Assert.Equal(AiClient.KeyState.Ok, client.State);
+        Assert.Equal(2, bodies.Count);
+        Assert.Contains("\"temperature\"", bodies[0]);
+        Assert.DoesNotContain("\"temperature\"", bodies[1]);
+
+        // Second check skips temperature immediately without wasting a 400 round-trip.
+        await client.Check();
+        Assert.Equal(AiClient.KeyState.Ok, client.State);
+        Assert.Equal(3, bodies.Count);
+        Assert.DoesNotContain("\"temperature\"", bodies[2]);
+    }
+
+    [Fact]
+    public async Task Check_On400WithOtherDetail_SurfacesServerErrorMessage()
+    {
+        var handler = new StubHandler(_ => JsonResponse(
+            HttpStatusCode.BadRequest,
+            """{"error":{"message":"The model does not exist or you do not have access to it."}}"""));
+        using var http = AiClient.CreateDefaultHttpClient(handler);
+        var provider = MakeCustomProvider("p-400-detail");
+        provider.Model = "bad-model-400-detail";
+        var client = new AiClient(http) { Provider = () => provider };
+
+        await client.Check();
+
+        Assert.Equal(AiClient.KeyState.Unreachable, client.State);
+        Assert.NotNull(client.CheckError);
+        Assert.Contains("400", client.CheckError);
+        Assert.Contains("The model does not exist", client.CheckError);
+    }
+
+    [Fact]
     public void ExtractErrorMessage_CompactsWhitespaceAndTruncatesLongMessages()
     {
         var longMsg = new string('a', 200);
@@ -233,6 +347,12 @@ public sealed class AiClientHttpTests : IDisposable
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(respond(request));
+    }
+
+    private sealed class AsyncStubHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            respond(request);
     }
 
     private sealed class InMemoryKeyStore : IKeyStore

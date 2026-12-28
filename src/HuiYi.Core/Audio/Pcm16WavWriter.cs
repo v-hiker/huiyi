@@ -62,6 +62,14 @@ public sealed class Pcm16WavWriter : IDisposable
         }
     }
 
+    // Canonical PCM16 payload already quantized by a platform adapter: no second quantization.
+    internal void WritePcm16(ReadOnlySpan<byte> frames)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        stream.Write(frames);
+        DataBytes += frames.Length;
+    }
+
     public void Dispose()
     {
         if (disposed) return;

@@ -34,9 +34,10 @@
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton x:Name="AsrEngineLocal" Content="{local:Loc Key='本地识别'}" GroupName="asrengine" Style="{StaticResource Seg}" Checked="AsrEngine_Changed"/>
                                         <RadioButton x:Name="AsrEngineRemote" Content="{local:Loc Key='远程 ASR'}" GroupName="asrengine" Style="{StaticResource Seg}" Checked="AsrEngine_Changed"/>
+                                        <RadioButton x:Name="AsrEngineSoniox" Content="{local:Loc Key='Soniox 实时'}" GroupName="asrengine" Style="{StaticResource Seg}" Checked="AsrEngine_Changed"/>
                                     </StackPanel>
                                 </Border>
-                                <TextBlock Text="{local:Loc Key='语音识别模型'}" Style="{StaticResource Overline}" Margin="0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{local:Loc Key='语音识别模型'}" Style="{StaticResource Overline}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
                             </DockPanel>
                             <TextBlock x:Name="AsrBusyHint" Style="{StaticResource Helper}" Foreground="{DynamicResource Warn}" Text="{local:Loc Key='结束当前会议后可切换或删除模型'}" Visibility="Collapsed"/>
                             <StackPanel x:Name="LocalAsrPanel">
@@ -117,6 +118,42 @@
                                     <Button x:Name="RemoteAsrSaveBtn" Content="{local:Loc Key='保存并应用'}" Style="{StaticResource PrimaryBtn}" Margin="8,0,0,0" Click="RemoteAsrSave_Click"/>
                                     <TextBlock x:Name="RemoteAsrStatus" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
                                 </StackPanel>
+                            </StackPanel>
+                            <StackPanel x:Name="SonioxAsrPanel" Visibility="Collapsed" Margin="0,4,0,0">
+                                <TextBlock Style="{StaticResource Helper}" Margin="0"
+                                           Text="{local:Loc Key='Soniox 会接收会议音频用于实时转写，并可能按用量收费。'}"/>
+                                <TextBlock Style="{StaticResource Helper}" Margin="0,3,0,10"
+                                           Text="{local:Loc Key='启用 Soniox 前，请先下载本地识别模型。'}"/>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <PasswordBox x:Name="SonioxAsrKeyBox" DockPanel.Dock="Right" Width="220"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=SonioxAsrKeyLabel}"/>
+                                    <TextBlock x:Name="SonioxAsrKeyLabel" Text="{local:Loc Key='API Key'}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <TextBlock x:Name="SonioxAsrKeyHint" Style="{StaticResource Helper}" Margin="0,2,0,0"/>
+                                <DockPanel Style="{StaticResource Row}" Margin="0,8,0,0">
+                                    <TextBox x:Name="SonioxAsrModelBox" DockPanel.Dock="Right" Width="220"
+                                             AutomationProperties.LabeledBy="{Binding ElementName=SonioxAsrModelLabel}"/>
+                                    <TextBlock x:Name="SonioxAsrModelLabel" Text="{local:Loc Key='模型名称'}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource Row}" Margin="0,8,0,0">
+                                    <TextBox x:Name="SonioxAsrLangBox" DockPanel.Dock="Right" Width="220"
+                                             AutomationProperties.LabeledBy="{Binding ElementName=SonioxAsrLangLabel}"/>
+                                    <TextBlock x:Name="SonioxAsrLangLabel" Text="{local:Loc Key='识别语言'}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Helper}" Margin="0,2,0,0"
+                                           Text="{local:Loc Key='默认 auto（自动检测），也可填写语言代码，如 zh 或 en。'}"/>
+                                <DockPanel Style="{StaticResource Row}" Margin="0,10,0,0">
+                                    <CheckBox x:Name="SonioxAsrContinuousOn" DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=SonioxAsrContinuousLabel}"/>
+                                    <TextBlock x:Name="SonioxAsrContinuousLabel" Text="{local:Loc Key='持续连接（实验功能）'}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Helper}" Margin="0,2,0,0"
+                                           Text="{local:Loc Key='默认逐段发送语音。开启后边说边显示草稿，并按连接时长计费（含静音）。'}"/>
+                                <DockPanel Margin="0,12,0,0">
+                                    <Button DockPanel.Dock="Left" Content="{local:Loc Key='保存并应用'}" Style="{StaticResource PrimaryBtn}" Click="SonioxAsrSave_Click"/>
+                                    <TextBlock x:Name="SonioxAsrStatus" VerticalAlignment="Center" Margin="12,0,0,0" Style="{StaticResource Helper}"
+                                               AutomationProperties.LiveSetting="Polite"/>
+                                </DockPanel>
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -286,6 +323,12 @@
                                 <Button x:Name="FetchBtn" DockPanel.Dock="Right" Content="{local:Loc Key='获取模型列表'}" Style="{StaticResource GhostBtn}" Click="FetchModels_Click"/>
                                 <TextBlock x:Name="ModelHint" Style="{StaticResource Helper}" VerticalAlignment="Center" Margin="0"/>
                             </DockPanel>
+                            <DockPanel Style="{StaticResource Row}" Margin="0,8,0,0">
+                                <TextBox x:Name="HeadersBox" DockPanel.Dock="Right" Width="280" MinHeight="56" MaxHeight="100"
+                                         AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+                                <TextBlock Text="{local:Loc Key='自定义请求头'}" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Helper}" Text="{local:Loc Key='每行一条，格式为 名称: 值（可选，用于兼容服务）'}"/>
                             <DockPanel Margin="0,14,0,0">
                                 <Button DockPanel.Dock="Right" x:Name="SaveBtn" Content="{local:Loc Key='保存并验证'}" Style="{StaticResource PrimaryBtn}" Click="SaveProvider_Click"/>
                                 <Button x:Name="DeleteBtn" Content="{local:Loc Key='删除这个服务'}" Style="{StaticResource DeleteBtn}"
@@ -329,12 +372,7 @@
                             <TextBlock Text="{local:Loc Key='按键说话'}" Style="{StaticResource Overline}"/>
                             <CheckBox x:Name="SpeakOn" Style="{StaticResource SwitchRow}" Content="{local:Loc Key='打开同声传译：按住按键说话，松开后译成对方的语言，播报进会议'}" Checked="Changed" Unchecked="Changed"/>
                             <DockPanel Style="{StaticResource Row}" Margin="0,10,0,0">
-                                <Border DockPanel.Dock="Right" Background="{DynamicResource SegTrack}" CornerRadius="5" Padding="2">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="KeyCtrl" Content="{local:Loc Key='右 Ctrl'}" GroupName="key" Style="{StaticResource Seg}" Checked="Changed"/>
-                                        <RadioButton x:Name="KeyAlt" Content="{local:Loc Key='右 Alt'}" GroupName="key" Style="{StaticResource Seg}" Checked="Changed"/>
-                                    </StackPanel>
-                                </Border>
+                                <ComboBox x:Name="SpeakKeyBox" DockPanel.Dock="Right" MinWidth="160" MaxDropDownHeight="360" SelectionChanged="Changed"/>
                                 <TextBlock Text="{local:Loc Key='按住的键'}" VerticalAlignment="Center"/>
                             </DockPanel>
                             <DockPanel Style="{StaticResource Row}">
@@ -461,8 +499,17 @@
                     </Border>
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
+                            <TextBlock Text="{local:Loc Key='屏幕常亮'}" Style="{StaticResource Overline}"/>
+                            <CheckBox x:Name="KeepScreenOnBox" Style="{StaticResource SwitchRow}" Content="{local:Loc Key='开会时保持屏幕常亮'}" Checked="Changed" Unchecked="Changed"/>
+                            <TextBlock Style="{StaticResource Helper}" TextWrapping="Wrap" Text="{local:Loc Key='收听会议期间防止自动息屏或休眠，方便持续查看实时字幕和逐字稿；结束会议后恢复系统默认设置。'}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
                             <TextBlock Text="{local:Loc Key='本机录音回听'}" Style="{StaticResource Overline}"/>
                             <CheckBox x:Name="KeepAudioOn" Style="{StaticResource SwitchRow}" Content="{local:Loc Key='会后保留本机压缩录音，支持逐字稿点句回听（默认关闭）'}" Checked="Changed" Unchecked="Changed"/>
+                            <CheckBox x:Name="ReduceArchiveEchoOn" Style="{StaticResource SwitchRow}" Content="{local:Loc Key='降低外放回声'}"
+                                      IsEnabled="{Binding IsChecked, ElementName=KeepAudioOn}" Checked="Changed" Unchecked="Changed"/>
                             <TextBlock Style="{StaticResource Helper}" TextWrapping="Wrap" Text="{local:Loc Key='录音只保存在本机，从不同步。压缩录音每小时约 20 MB，默认保留 30 天，可在下方调整。'}"/>
                             <DockPanel Style="{StaticResource Row}" Margin="0,10,0,0">
                                 <ComboBox x:Name="AudioRetentionBox" DockPanel.Dock="Right" MinWidth="160" SelectionChanged="Changed"/>

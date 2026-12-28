@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
+  <data name="未命名会议" xml:space="preserve"><value>無題の会議</value></data>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
   </resheader>
@@ -844,8 +845,8 @@
   <data name="按工作线对照计划看进度；尽早暴露风险和阻塞；每条待办都要有负责人和截止日期。" xml:space="preserve">
     <value>業務分野別に計画と進捗を照合し、リスクと障害を早めに示す。各タスクには担当者と期限を付ける。</value>
   </data>
-  <data name="按时间列出议题和要点，每条标出在会上的真实时间" xml:space="preserve">
-    <value>議題と要点を時系列に並べ、それぞれに会議中の実際の時刻を付ける</value>
+  <data name="每个议题有一句概述和最多 4 条带时间的要点" xml:space="preserve">
+    <value>各議題に一文の概要と、時刻付きの要点を最大4件表示</value>
   </data>
   <data name="按键说话" xml:space="preserve">
     <value>押して話す</value>
@@ -2021,6 +2022,12 @@ D:\Apps\HuiYi など、別の場所を選んでください。</value>
   </data>
   <data name="Word 文档 (.docx)" xml:space="preserve">
     <value>Word 文書 (.docx)</value>
+  </data>
+  <data name="HTML（不含图片）" xml:space="preserve">
+    <value>HTML（画像なし）</value>
+  </data>
+  <data name="HTML（含图片）" xml:space="preserve">
+    <value>HTML（画像あり）</value>
   </data>
   <data name="Markdown (.md)" xml:space="preserve">
     <value>Markdown (.md)</value>
@@ -3771,6 +3778,9 @@ D:\Apps\HuiYi など、別の場所を選んでください。</value>
   <data name="录音自动清理" xml:space="preserve">
     <value>録音の自動削除</value>
   </data>
+  <data name="降低外放回声" xml:space="preserve">
+    <value>スピーカーのエコーを抑える</value>
+  </data>
   <data name="会后保留本机压缩录音，支持逐字稿点句回听（默认关闭）" xml:space="preserve">
     <value>会議後に圧縮音声をローカル保存し、発言タップで再生可能にする（初期値オフ）</value>
   </data>
@@ -4610,6 +4620,30 @@ D:\Apps\HuiYi など、別の場所を選んでください。</value>
   <data name="去配置远程 ASR" xml:space="preserve">
     <value>リモート ASR を設定</value>
   </data>
+  <data name="合并后保留原会议和录音" xml:space="preserve">
+    <value>結合後も元の会議と録音を残す</value>
+  </data>
+  <data name="会议之间的空档累计超过 2 小时，新记录不含录音。" xml:space="preserve">
+    <value>会議間の空き時間が合計で 2 時間を超えています。結合後の記録に録音は含まれません。</value>
+  </data>
+  <data name="有会议缺少本地录音，新记录不含录音。" xml:space="preserve">
+    <value>ローカル録音がない会議があります。結合後の記録に録音は含まれません。</value>
+  </data>
+  <data name="将按真实时间拼接本地录音。拼接失败则取消合并，保留原会议和录音。" xml:space="preserve">
+    <value>元の時間軸に沿ってローカル録音をつなぎます。失敗した場合は結合を中止し、元の会議と録音を残します。</value>
+  </data>
+  <data name="合并成功后，原会议和录音仍保留。" xml:space="preserve">
+    <value>結合後も元の会議と録音は残ります。</value>
+  </data>
+  <data name="合并成功后将删除原会议和录音，无法撤销。" xml:space="preserve">
+    <value>結合に成功すると、元の会議と録音は削除されます。この操作は取り消せません。</value>
+  </data>
+  <data name="新记录不包含原纪要，可以重新生成。" xml:space="preserve">
+    <value>元の議事録は引き継がれません。結合後に新しく生成できます。</value>
+  </data>
+  <data name="会议已合并，但新记录没有录音。" xml:space="preserve">
+    <value>会議を結合しましたが、新しい記録に録音は含まれていません。</value>
+  </data>
   <data name="确认合并" xml:space="preserve">
     <value>結合する</value>
   </data>
@@ -5333,6 +5367,8 @@ D:\Apps\HuiYi など、別の場所を選んでください。</value>
   <data name="同名全局词条已停用，项目词条已保留。" xml:space="preserve"><value>同じ表記の共通用語が無効のため、プロジェクトの用語を残しました。</value></data>
   <data name="同名全局词条限定了纪要模板，项目词条已保留。" xml:space="preserve"><value>同じ表記の共通用語は特定の議事録テンプレート専用のため、プロジェクトの用語を残しました。</value></data>
   <data name="已保存到{0}" xml:space="preserve"><value>保存先：{0}</value></data>
+  <data name="写法已被其他全局词条使用。修改后再提升。" xml:space="preserve"><value>この表記は別の共通用語で使われています。修正してから共通用語集へ移動してください。</value></data>
+  <data name="原词条或目标词条已变更，未移除原词条。请重新选择词条。" xml:space="preserve"><value>元の用語か移動先の用語が変更されたため、元の用語は削除していません。用語を選び直してください。</value></data>
   <data name="已写入目标词库，原词条未能移除。请重试。" xml:space="preserve"><value>移動先に保存しましたが、元の用語を削除できませんでした。再試行してください。</value></data>
   <data name="已有同名词条，或词条已变更。请重新选择或改名。" xml:space="preserve"><value>同じ表記の用語があるか、用語が変更されました。選び直すか、表記を変えてください。</value></data>
   <data name="所属范围" xml:space="preserve"><value>用語の範囲</value></data>
@@ -5486,6 +5522,331 @@ D:\Apps\HuiYi など、別の場所を選んでください。</value>
   </data>
   <data name="生成整理稿时发生异常，请重试" xml:space="preserve">
     <value>整理稿の作成中にエラーが発生しました。再試行してください</value>
+  </data>
+  <data name="词条已移动，但未能更新候选记录。" xml:space="preserve">
+    <value>用語を移動しましたが、候補とのリンクを更新できませんでした。</value>
+  </data>
+  <data name="保存到" xml:space="preserve">
+    <value>保存先</value>
+  </data>
+  <data name="整理术语" xml:space="preserve">
+    <value>用語を整理</value>
+  </data>
+  <data name="整理术语…" xml:space="preserve">
+    <value>用語を整理…</value>
+  </data>
+  <data name="编辑后加入…" xml:space="preserve">
+    <value>編集して追加…</value>
+  </data>
+  <data name="编辑词条…" xml:space="preserve">
+    <value>用語を編集…</value>
+  </data>
+  <data name="{0} · 编辑词条…" xml:space="preserve">
+    <value>{0} · 用語を編集…</value>
+  </data>
+  <data name="本次所选在同一词库内有重名，请改名或取消勾选。" xml:space="preserve">
+    <value>同じ用語集に同じ表記の選択項目があります。表記を変えるか、選択を外してください。</value>
+  </data>
+  <data name="已保存 {0} 项，所选仍待处理 {1} 项" xml:space="preserve">
+    <value>保存済み：{0} 件。選択中の未保存：{1} 件。</value>
+  </data>
+  <data name="确认保存" xml:space="preserve">
+    <value>保存を確定</value>
+  </data>
+  <data name="已写入{0}，候选状态未保存；可重试。" xml:space="preserve">
+    <value>{0} に保存しましたが、候補の状態は更新できませんでした。再試行できます。</value>
+  </data>
+  <data name="整理术语（{0}）…" xml:space="preserve">
+    <value>用語を整理（{0}）…</value>
+  </data>
+  <data name="从过往纪要挑选要收录的词。相似词默认不选中，原纪要不变。" xml:space="preserve"><value>過去の議事メモから登録する用語を選んでください。類似語は初期状態では未選択です。元のメモは変更されません。</value></data>
+  <data name="确认要收录的词和要补充的误听写法。相似词默认不选中，原纪要不变。" xml:space="preserve"><value>登録する用語と聞き間違いの表記を確認してください。類似語は初期状態では未選択です。元のメモは変更されません。</value></data>
+  <data name="词库已有「{0}」，只补新的误听写法。原词条的说明、译法、分组和开关都不变。" xml:space="preserve">
+    <value>辞書には「{0}」があります。新しい聞き間違いの表記だけを追加し、説明・訳語・グループ・スイッチは変わりません。</value>
+  </data>
+  <data name="本次补充：{0}" xml:space="preserve">
+    <value>今回の追加：{0}</value>
+  </data>
+  <data name="目标词条：{0}（{1}）" xml:space="preserve">
+    <value>対象の項目：{0}（{1}）</value>
+  </data>
+  <data name="相似词条" xml:space="preserve">
+    <value>似た項目</value>
+  </data>
+  <data name="只关联" xml:space="preserve">
+    <value>関連付けのみ</value>
+  </data>
+  <data name="仍然另建新词" xml:space="preserve">
+    <value>別の新しい語として追加</value>
+  </data>
+  <data name="就是它的误听写法" xml:space="preserve">
+    <value>すでに聞き間違いの表記</value>
+  </data>
+  <data name="只差分隔符或大小写" xml:space="preserve">
+    <value>区切り記号や大文字小文字だけが違う</value>
+  </data>
+  <data name="写法相近" xml:space="preserve">
+    <value>表記が近い</value>
+  </data>
+  <data name="同名但已停用" xml:space="preserve">
+    <value>同名だが無効</value>
+  </data>
+  <data name="同名但受纪要模板限制" xml:space="preserve">
+    <value>同名だが議事録テンプレート限定</value>
+  </data>
+  <data name="相近" xml:space="preserve">
+    <value>近い</value>
+  </data>
+  <data name="同名词条已停用，请先打开它确认要不要启用，而不是新建重复词条。" xml:space="preserve">
+    <value>同じ名前の項目が無効です。重複を作らず、まずそれを開いて有効にするか決めてください。</value>
+  </data>
+  <data name="同名全局词条只在本组某些纪要模板里生效，这里不宜另建。可打开原词条维护。" xml:space="preserve">
+    <value>同じ名前の全体項目は、このグループの一部の議事録テンプレートでのみ有効です。ここで別に作らず、元の項目を開いて整えてください。</value>
+  </data>
+  <data name="这条误听写法已被其他词条使用。请打开那个词条维护，或换一个写法。" xml:space="preserve">
+    <value>この聞き間違いの表記は別の項目が使っています。その項目を開くか、別の表記にしてください。</value>
+  </data>
+  <data name="同名条目状态冲突，请打开已有词条确认。" xml:space="preserve">
+    <value>同じ名前の項目と状態が衝突しています。既存の項目を開いて確認してください。</value>
+  </data>
+  <data name="相似或冲突的词条不会自动加入。请选择只关联、编辑已有词条，或勾选「仍然另建新词」。" xml:space="preserve">
+    <value>似た語や衝突する語は自動では追加されません。「関連付けのみ」を選ぶか、既存の項目を編集するか、「別の新しい語として追加」にチェックしてください。</value>
+  </data>
+  <data name="已有同名词条或写法冲突。" xml:space="preserve">
+    <value>同じ名前の項目か表記が衝突しています。</value>
+  </data>
+  <data name="已关联到已有词条，词库没有改动。" xml:space="preserve">
+    <value>既存の項目に関連付けました。辞書は変わっていません。</value>
+  </data>
+  <data name="已写入{0}，但候选状态未保存；再次勾选并保存只会补记关联。" xml:space="preserve">
+    <value>{0}に書き込みましたが、候補の状態を保存できませんでした。もう一度チェックして保存すると関連だけを記録します。</value>
+  </data>
+  <data name="词条已不在目标词库，请重新确认保存范围。" xml:space="preserve">
+    <value>項目が対象の辞書にありません。保存先を選び直してください。</value>
+  </data>
+  <data name="{0} · 补充误听…" xml:space="preserve">
+    <value>{0} · 聞き間違いを追加…</value>
+  </data>
+  <data name="已收录（{0}）" xml:space="preserve">
+    <value>辞書に登録済み（{0}）</value>
+  </data>
+  <data name="查看词库对照…" xml:space="preserve">
+    <value>辞書の候補と照合…</value>
+  </data>
+  <data name="补充误听写法？" xml:space="preserve">
+    <value>聞き間違いの表記を追加しますか？</value>
+  </data>
+  <data name="会议或词库有变化，请确认更新后的候选。" xml:space="preserve">
+    <value>会議または辞書が変わりました。更新された候補を確認してください。</value>
+  </data>
+  <data name="原会议或术语已不存在。" xml:space="preserve">
+    <value>元の会議または用語が見つかりません。</value>
+  </data>
+  <data name="这个改动会影响全局词条：适用的会议会用到，原纪要不变。" xml:space="preserve">
+    <value>全体辞書の項目を変更します。対象の会議に適用され、元の議事録は変わりません。</value>
+  </data>
+  <data name="只关联、补充误听或另建词条；相似项默认不选中。" xml:space="preserve">
+    <value>関連付けのみ、聞き間違いの表記を追加、または別の項目を作成できます。似た候補は既定で選択されません。</value>
+  </data>
+  <data name="新词按所选词库生效。" xml:space="preserve">
+    <value>新しい用語は選んだ辞書で有効になります。</value>
+  </data>
+  <data name="已忽略 {0} 项；出现新的误听写法时会再提示。" xml:space="preserve">
+    <value>{0} 件を無視しました。新しい聞き間違いの表記は再度表示されます。</value>
+  </data>
+  <data name="已保存 {0} 项；另有 {1} 项发生变化，已重新核对。" xml:space="preserve">
+    <value>{0} 件を保存し、変更のあった {1} 件を確認し直しました。</value>
+  </data>
+  <data name="「{0}」已移至{1}" xml:space="preserve">
+    <value>「{0}」を{1}に移動しました。</value>
+  </data>
+  <data name="会议或词库有变化，请关闭词条并重新打开审阅。" xml:space="preserve"><value>会議または用語集が変更されました。このウィンドウを閉じ、確認画面を開き直してください。</value></data>
+  <data name="使用已有词条" xml:space="preserve"><value>既存の用語を使う</value></data>
+  <data name="已收录到{0}" xml:space="preserve"><value>{0}に登録済み</value></data>
+  <data name="录音保存失败" xml:space="preserve">
+    <value>録音を保存できませんでした</value>
+  </data>
+  <data name="录音归档失败，已保留 WAV 回放" xml:space="preserve">
+    <value>録音を圧縮保存できなかったため、WAV 形式で保存しました</value>
+  </data>
+  <data name="录音归档失败，未能保存回放" xml:space="preserve">
+    <value>再生用の録音を保存できませんでした</value>
+  </data>
+  <data name="上一次识别还未结束，请稍后再试" xml:space="preserve">
+    <value>前回の音声認識がまだ終了していません。少し待ってから再試行してください。</value>
+  </data>
+  <data name="并入其他发言人…" xml:space="preserve">
+    <value>別の発言者に統合…</value>
+  </data>
+  <data name="并入其他发言人" xml:space="preserve">
+    <value>別の発言者に統合</value>
+  </data>
+  <data name="将「{0}」并入" xml:space="preserve">
+    <value>「{0}」の統合先</value>
+  </data>
+  <data name="{0} 行 · {1}" xml:space="preserve">
+    <value>{0} 行 · {1}</value>
+  </data>
+  <data name="将移动该发言人的全部逐字稿。会议中做的合并无法撤销。" xml:space="preserve">
+    <value>この話者の発言をすべて移動します。会議中に行った統合は元に戻せません。</value>
+  </data>
+  <data name="将移动该发言人的全部逐字稿。可在发言人菜单撤销一次；后续改动可能使撤销失效。" xml:space="preserve">
+    <value>この発言者のすべての行を移します。発言者メニューで一度だけ元に戻せます。その後の変更で元に戻せなくなる場合があります。</value>
+  </data>
+  <data name="会议或发言人已变化，请重新选择。" xml:space="preserve">
+    <value>会議の状態または話者が変わりました。選び直してください。</value>
+  </data>
+  <data name="已合并发言人" xml:space="preserve">
+    <value>発言者を統合しました</value>
+  </data>
+  <data name="撤销合并发言人" xml:space="preserve">
+    <value>発言者の統合を元に戻す</value>
+  </data>
+  <data name="合并之后有其他改动，无法撤销。" xml:space="preserve">
+    <value>統合後に別の変更があったため、元に戻せません。</value>
+  </data>
+  <data name="已撤销合并发言人" xml:space="preserve">
+    <value>発言者の統合を元に戻しました</value>
+  </data>
+  <data name="点击修改、重命名或合并发言人" xml:space="preserve">
+    <value>クリックして発言者を変更・改名・統合</value>
+  </data>
+  <data name="纪要结构" xml:space="preserve"><value>議事録の構成</value></data>
+  <data name="概括整场会议" xml:space="preserve"><value>会議全体を要約</value></data>
+  <data name="每个议题下" xml:space="preserve"><value>各議題の下</value></data>
+  <data name="时间线关闭时，议题栏目按下列顺序汇总在会议末尾，排在整场栏目之前。重新开启后恢复到每个议题下。" xml:space="preserve"><value>タイムラインがオフの間は、以下の順番で議事録の末尾にまとめ、会議全体の項目より前に表示します。オンに戻すと、各議題の下に表示します。</value></data>
+  <data name="整场会议末尾" xml:space="preserve"><value>議事録の末尾</value></data>
+  <data name="未添加整场栏目。" xml:space="preserve"><value>会議全体の項目はまだありません。</value></data>
+  <data name="＋ 添加议题栏目" xml:space="preserve"><value>＋ 議題の項目を追加</value></data>
+  <data name="＋ 添加整场栏目" xml:space="preserve"><value>＋ 会議全体の項目を追加</value></data>
+  <data name="栏目名称" xml:space="preserve"><value>項目名</value></data>
+  <data name="生成要求" xml:space="preserve"><value>記載する内容</value></data>
+  <data name="移到每个议题下" xml:space="preserve"><value>各議題の下に移動</value></data>
+  <data name="移到整场会议末尾" xml:space="preserve"><value>議事録の末尾に移動</value></data>
+  <data name="请填写栏目名称。" xml:space="preserve"><value>項目名を入力してください。</value></data>
+  <data name="请至少开启一项或添加一个栏目。" xml:space="preserve"><value>いずれかの設定をオンにするか、項目を追加してください。</value></data>
+  <data name="Soniox 实时" xml:space="preserve">
+    <value>Soniox リアルタイム</value>
+  </data>
+  <data name="Soniox 会接收会议音频用于实时转写，并可能按用量收费。" xml:space="preserve">
+    <value>リアルタイムで文字起こしするため、会議の音声を Soniox に送信します。利用量に応じて料金がかかる場合があります。</value>
+  </data>
+  <data name="启用 Soniox 前，请先下载本地识别模型。" xml:space="preserve">
+    <value>Soniox を有効にする前に、ローカル音声認識モデルをダウンロードしてください。</value>
+  </data>
+  <data name="默认 auto（自动检测），也可填写语言代码，如 zh 或 en。" xml:space="preserve">
+    <value>既定値は auto（自動検出）です。zh や en などの言語コードも入力できます。</value>
+  </data>
+  <data name="持续连接（实验功能）" xml:space="preserve">
+    <value>接続を維持（試験機能）</value>
+  </data>
+  <data name="默认逐段发送语音。开启后边说边显示草稿，并按连接时长计费（含静音）。" xml:space="preserve">
+    <value>既定では音声を区間ごとに送信します。有効にすると発話中に下書きを表示し、無音を含む接続時間全体に対して Soniox が課金します。</value>
+  </data>
+  <data name="当前模型：Soniox · {0}" xml:space="preserve">
+    <value>現在のモデル：Soniox · {0}</value>
+  </data>
+  <data name="请先填写 Soniox 的 API Key" xml:space="preserve">
+    <value>Soniox の API キーを入力してください</value>
+  </data>
+  <data name="已启用 Soniox 实时识别" xml:space="preserve">
+    <value>Soniox のリアルタイム認識を有効にしました</value>
+  </data>
+  <data name="无法应用 Soniox 设置，请重试。" xml:space="preserve">
+    <value>Soniox の設定を適用できませんでした。もう一度お試しください。</value>
+  </data>
+  <data name="选择本地识别时，语音识别与发言人区分都在本机完成。开源组件与许可见安装目录里的 NOTICE。" xml:space="preserve">
+    <value>ローカル認識を選ぶと、音声認識と話者の識別は端末内で行われます。オープンソースのコンポーネントとライセンスについては、インストール先の NOTICE をご覧ください。</value>
+  </data>
+  <data name="Soniox 持续连接中断，暂时使用逐段或本地识别。" xml:space="preserve">
+    <value>Soniox の連続接続が切断されたため、一時的に区間ごとの認識または端末上の認識を使用します。</value>
+  </data>
+  <data name="Soniox 请求失败，已改用本地识别。" xml:space="preserve">
+    <value>Soniox リクエストに失敗したため、端末上の認識に切り替えました。</value>
+  </data>
+  <data name="Soniox 整份文件识别 · {0}" xml:space="preserve">
+    <value>Soniox ファイル全体を認識 · {0}</value>
+  </data>
+  <data name="整份音轨将上传到 Soniox（api.soniox.com），按音频时长计费。启用词库时也会发送相关术语。识别模型：{0}。" xml:space="preserve">
+    <value>音声トラック全体が Soniox（api.soniox.com）にアップロードされ、音声の長さに応じて課金されます。用語集が有効な場合は関連用語も送信されます。認識モデル：{0}。</value>
+  </data>
+  <data name="正在准备整份音轨…" xml:space="preserve">
+    <value>音声トラック全体を準備中…</value>
+  </data>
+  <data name="正在上传整份录音至 Soniox…" xml:space="preserve">
+    <value>録音全体を Soniox にアップロード中…</value>
+  </data>
+  <data name="Soniox 已收件，正在排队…" xml:space="preserve">
+    <value>Soniox が録音を受け取りました。処理待ちです…</value>
+  </data>
+  <data name="Soniox 正在识别整份录音…" xml:space="preserve">
+    <value>Soniox で録音全体を認識中…</value>
+  </data>
+  <data name="正在整理逐字稿…" xml:space="preserve">
+    <value>文字起こしを整形中…</value>
+  </data>
+  <data name="{0} · 已等待 {1}" xml:space="preserve">
+    <value>{0} · 経過 {1}</value>
+  </data>
+  <data name="Soniox 单份录音最长 300 分钟。此录音未上传。" xml:space="preserve">
+    <value>Soniox に送信できる録音は 1 件につき最長 300 分です。この録音はアップロードしていません。</value>
+  </data>
+  <data name="Soniox 已完成识别，但没有返回有效文字。" xml:space="preserve">
+    <value>Soniox の認識は完了しましたが、利用できるテキストがありません。</value>
+  </data>
+  <data name="未能确认 Soniox 是否创建转录任务。没有自动重提；如再次开始，可能重复计费。" xml:space="preserve">
+    <value>Soniox が文字起こしジョブを作成したか確認できませんでした。自動で再送していません。再開すると二重に課金される場合があります。</value>
+  </data>
+  <data name="Soniox 无法验证密钥，请检查识别服务设置。" xml:space="preserve">
+    <value>Soniox がキーを確認できませんでした。音声認識の設定を確認してください。</value>
+  </data>
+  <data name="Soniox 请求过多，请稍后重试。" xml:space="preserve">
+    <value>Soniox へのリクエストが多すぎます。しばらくしてからお試しください。</value>
+  </data>
+  <data name="无法连接 Soniox，请检查网络后重试。" xml:space="preserve">
+    <value>Soniox に接続できませんでした。ネットワークを確認して再試行してください。</value>
+  </data>
+  <data name="Soniox 拒绝了请求，请检查服务配置、账户余额或上传文件。" xml:space="preserve">
+    <value>Soniox がリクエストを拒否しました。サービス設定、アカウント残高、またはファイルを確認してください。</value>
+  </data>
+  <data name="Soniox 转录任务已被删除或不存在。" xml:space="preserve">
+    <value>Soniox の文字起こしジョブは削除されたか、存在しません。</value>
+  </data>
+  <data name="已等待 Soniox 转录 3 小时，仍未取得结果。远端任务和文件已被删除。" xml:space="preserve">
+    <value>Soniox の文字起こし結果を 3 時間以内に取得できませんでした。クラウド上のジョブとファイルは削除しました。</value>
+  </data>
+  <data name="已等待 Soniox 转录 3 小时，仍未取得结果。已停止查询。" xml:space="preserve">
+    <value>Soniox の文字起こし結果が 3 時間以内に取得できなかったため、確認を停止しました。</value>
+  </data>
+  <data name="Soniox 未能完成识别，请稍后重试。" xml:space="preserve">
+    <value>Soniox の認識を完了できませんでした。しばらくしてからお試しください。</value>
+  </data>
+  <data name="上传音频到 Soniox？" xml:space="preserve">
+    <value>Soniox に音声をアップロードしますか？</value>
+  </data>
+  <data name="上传并转录" xml:space="preserve">
+    <value>アップロードして文字起こし</value>
+  </data>
+  <data name="屏幕常亮" xml:space="preserve">
+    <value>画面を常時点灯</value>
+  </data>
+  <data name="开会时保持屏幕常亮" xml:space="preserve">
+    <value>会議中は画面を常時点灯する</value>
+  </data>
+  <data name="收听会议期间防止自动息屏或休眠，方便持续查看实时字幕和逐字稿；结束会议后恢复系统默认设置。" xml:space="preserve">
+    <value>会議の聞き取り中は自動スリープを防ぎ、リアルタイム字幕と文字起こしを見やすく保ちます。会議終了後はシステム設定に戻ります。</value>
+  </data>
+  <data name="自定义请求头" xml:space="preserve">
+    <value>カスタムヘッダー</value>
+  </data>
+  <data name="每行一条，格式为 名称: 值（可选，用于兼容服务）" xml:space="preserve">
+    <value>1行に1つ「名前: 値」の形式で入力（任意・互換サービス向け）</value>
+  </data>
+  <data name="阿里云百炼（Qwen3-ASR）" xml:space="preserve">
+    <value>Alibaba Bailian（Qwen3-ASR）</value>
+  </data>
+  <data name="qwen3-asr-flash（默认 · 极速多语）" xml:space="preserve">
+    <value>qwen3-asr-flash（既定・高速多言語）</value>
   </data>
   <data name="已选 {0} 句" xml:space="preserve">
     <value>{0} 件選択</value>

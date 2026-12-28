@@ -200,6 +200,29 @@
           android:visibility="gone" />
     </LinearLayout>
 
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/providerHeadersLayout"
+        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:hint="自定义请求头"
+        app:boxCornerRadiusBottomEnd="10dp"
+        app:boxCornerRadiusBottomStart="10dp"
+        app:boxCornerRadiusTopEnd="10dp"
+        app:boxCornerRadiusTopStart="10dp">
+
+      <com.google.android.material.textfield.TextInputEditText
+          android:id="@+id/providerHeadersInput"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:gravity="top|start"
+          android:inputType="textMultiLine|textNoSuggestions"
+          android:maxLines="4"
+          android:minLines="2"
+          android:textColor="@color/huiyi_ink" />
+    </com.google.android.material.textfield.TextInputLayout>
+
     <LinearLayout
         android:id="@+id/providerActiveRow"
         android:layout_width="match_parent"

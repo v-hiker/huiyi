@@ -233,6 +233,37 @@ public sealed class TranscriptEditAndImportAudioTests
         }
     }
 
+#if WINDOWS
+    [Fact]
+    public void ImportedMediaArchiveUsesTheSavedTitleAndNeverOverwritesThePreviousTake()
+    {
+        var root = Directory.CreateTempSubdirectory("HuiYi-import-name-");
+        try
+        {
+            var store = new SessionStore(root.CreateSubdirectory("sessions").FullName);
+            var started = new DateTime(2026, 1, 2, 23, 59, 0, DateTimeKind.Local).ToUniversalTime();
+            var id = store.Import(new Session
+            {
+                Title = "会议 2026-01-01 素材", Renamed = true, StartedAt = started, EndedAt = started.AddMinutes(3),
+                Lines = [new TranscriptLine { Id = "1", Src = "测试" }],
+            });
+            var wave = Path.Combine(root.FullName, "input.wav");
+            using (var writer = new Pcm16WavWriter(wave)) writer.Write(new float[16000]);
+
+            var first = store.ArchiveRecording(id, [wave], WindowsAudioArchive.CompressToLocalArchive);
+            Assert.NotNull(first);
+            var extension = Path.GetExtension(first);
+            var firstBytes = File.ReadAllBytes(first);
+            var second = store.ArchiveRecording(id, [wave], WindowsAudioArchive.CompressToLocalArchive);
+            Assert.Equal("会议 2026-01-01 素材_2026-01-02" + extension, Path.GetFileName(first));
+            Assert.Equal("会议 2026-01-01 素材_2026-01-02 (2)" + extension, Path.GetFileName(second));
+            Assert.Equal(firstBytes, File.ReadAllBytes(first));
+            Assert.Equal(2, AudioArchive.FindAudioFiles(store.SessionFolder(id)).Count());
+        }
+        finally { root.Delete(true); }
+    }
+#endif
+
     [Fact]
     public void ResolveImportedDuration_PrefersActualDecodedLengthOverUnderReportedHeader()
     {

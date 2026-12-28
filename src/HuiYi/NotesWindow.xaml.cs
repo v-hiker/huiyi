@@ -30,6 +30,7 @@ public partial class NotesWindow : Window
         InitializeComponent();
         ApplyOpacity();
         LinesList.ItemsSource = lines;
+        ApplyLiveOrder();
         PropertyChangedEventManager.AddHandler(L.Instance, LanguageChanged, "Item[]");
         SourceInitialized += (_, _) =>
         {
@@ -348,7 +349,7 @@ public partial class NotesWindow : Window
         Tick();
     }
 
-    /// A click on a speaker's name: reassign this line's speaker or rename them for the whole meeting.
+    /// A click on a speaker's name opens the same transcript actions as in meeting records.
     private void Who_Click(object sender, MouseButtonEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: LineVM vm } chip || sessionId is not { } id) return;
@@ -398,29 +399,103 @@ public partial class NotesWindow : Window
         ScratchpadDot.Visibility = hasNotes ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    private void OrderBtn_Click(object sender, RoutedEventArgs e)
+    {
+        model.Settings.LiveNewestFirst = !model.Settings.LiveNewestFirst;
+        model.SaveSettings();
+        ApplyLiveOrder();
+        OnLine("");
+        if (model.Settings.LiveNewestFirst) LinesScroll.ScrollToTop();
+        else LinesScroll.ScrollToEnd();
+    }
+
+    private void ApplyLiveOrder()
+    {
+        var newest = model.Settings.LiveNewestFirst;
+        DockPanel.SetDock(LivePanel, newest ? Dock.Top : Dock.Bottom);
+        OrderIcon.Text = newest ? "\uE74A" : "\uE74B"; // Up arrow when newest-first, down arrow when oldest-first
+        OrderBtn.ToolTip = newest ? L.T("当前：最新在前（点击切换为时间顺序）") : L.T("当前：时间顺序（点击切换为最新在前）");
+    }
+
+    private static void CopyTextSafe(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        try { Clipboard.SetText(text); } catch { }
+    }
+
+    private static string FormatLineForCopy(LineVM vm) =>
+        string.IsNullOrWhiteSpace(vm.Dst)
+            ? $"{vm.Who} ({vm.Time}): {vm.Src}"
+            : $"{vm.Who} ({vm.Time}): {vm.Src}\n{vm.Dst}";
+
+    private void CopyLineBtn_Click(object sender, MouseButtonEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is LineVM vm)
+            CopyTextSafe(FormatLineForCopy(vm));
+        e.Handled = true;
+    }
+
+    private void CopyLineSrc_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is LineVM vm) CopyTextSafe(vm.Src);
+    }
+
+    private void CopyLineDst_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is LineVM vm) CopyTextSafe(vm.Dst);
+    }
+
+    private void CopyLineAll_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is LineVM vm) CopyTextSafe(FormatLineForCopy(vm));
+    }
+
     private void OnLine(string id)
     {
         if (sessionId == null) return;
-        var atBottom = LinesScroll.VerticalOffset >= LinesScroll.ScrollableHeight - 30;
-        if (model.Store.Snapshot(sessionId) is { } s) LineVM.Sync(lines, s, model.Settings.TranslationOn, model.Meeting is { } m ? m.Shown : null, model.SpeakerDisplayFor(s));
+        var newest = model.Settings.LiveNewestFirst;
+        var atEdge = newest
+            ? LinesScroll.VerticalOffset <= 30
+            : LinesScroll.VerticalOffset >= LinesScroll.ScrollableHeight - 30;
+        if (model.Store.Snapshot(sessionId) is { } s)
+        {
+            LineVM.Sync(lines, s, model.Settings.TranslationOn, model.Meeting is { } m ? m.Shown : null, model.SpeakerDisplayFor(s));
+            if (newest && lines.Count > 1)
+            {
+                var rev = lines.Reverse().ToList();
+                lines.Clear();
+                foreach (var item in rev) lines.Add(item);
+            }
+        }
         EmptyHint.Visibility = lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (atBottom) LinesScroll.ScrollToEnd();
+        if (atEdge)
+        {
+            if (newest) LinesScroll.ScrollToTop();
+            else LinesScroll.ScrollToEnd();
+        }
     }
 
     private void OnSubtitle(MeetingController.Subtitle s)
     {
         if (!IsVisible) return;
+        var newest = model.Settings.LiveNewestFirst;
         // Only the line being said shows here; finished lines are in the list.
         if (s.Live)
         {
-            var atBottom = LinesScroll.VerticalOffset >= LinesScroll.ScrollableHeight - 30;
+            var atEdge = newest
+                ? LinesScroll.VerticalOffset <= 30
+                : LinesScroll.VerticalOffset >= LinesScroll.ScrollableHeight - 30;
             LivePanel.Visibility = Visibility.Visible;
             EmptyHint.Visibility = Visibility.Collapsed;
             LiveSrc.Text = s.Partial;
             LiveDst.Text = model.Settings.TranslationOn ? s.PartialTranslation : "";
             LiveDst.Visibility = LiveDst.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             UiText.Set(LiveWho, "Text", () => L.T("正在说…"));
-            if (atBottom) LinesScroll.ScrollToEnd();
+            if (atEdge)
+            {
+                if (newest) LinesScroll.ScrollToTop();
+                else LinesScroll.ScrollToEnd();
+            }
         }
         else
         {
@@ -473,7 +548,7 @@ public partial class NotesWindow : Window
         var on = model.Settings.SpeakEnabled;
         SpeakSection.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         if (!on) return;
-        var key = model.Settings.SpeakKey == SpeakKey.RightAlt ? L.T("右 Alt") : L.T("右 Ctrl");
+        var key = SpeakKeys.Label(model.Settings.SpeakKey);
         var state = model.Speak?.Status ?? SpeakEngine.State.Idle;
         CheckCable();
         SpeakDot.Fill = state == SpeakEngine.State.Idle ? Theme.NightMuted : Theme.Primary;

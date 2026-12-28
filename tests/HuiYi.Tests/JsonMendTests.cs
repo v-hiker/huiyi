@@ -77,12 +77,14 @@ public class JsonMendTests
     [Fact]
     public void NotesInACodeFenceAreReadMendedToo()
     {
-        var third = Topic(300, "三")[..^1];
-        var reply = "```json\n{\"title\":\"周会\",\"summary\":\"总结\",\"topics\":[" + Topic(0, "一") + "," + third +
-                    "]}," + Topic(420, "四") + "]" + Tail + "\n```";
+        static string CitedTopic(string title, int line) =>
+            $$"""{"title":"{{title}}","summary":"议题小结","points":[{"text":"讨论要点","evidence":["L{{line}}"]}],"evidence":["L{{line}}"]}""";
+        var third = CitedTopic("三", 2)[..^1];
+        var reply = "```json\n{\"title\":\"周会\",\"summary\":\"总结\",\"topics\":[" + CitedTopic("一", 1) + "," + third +
+                    "]}," + CitedTopic("四", 3) + "]" + Tail + "\n```";
         var notes = NotesPrompt.Parse(reply, [0, 60, 120, 180], 0);
         Assert.NotNull(notes);
-        Assert.Equal(3, notes!.Topics.Count);
+        Assert.Equal(["一", "三", "四"], notes!.Topics.Select(t => t.Title));
         Assert.Single(notes.Conclusions!);
     }
 }

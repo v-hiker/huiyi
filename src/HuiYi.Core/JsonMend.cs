@@ -37,11 +37,19 @@ public static class JsonMend
         return null;
     }
 
+    private static readonly object RepairGate = new();
+
     private static JsonObject? Repaired(string text)
     {
         // InputType.Other: the LLM mode drops whatever follows a closed object, which here is most
-        // of the notes.
-        try { return Parse(JsonRepairSharp.JsonRepair.RepairJson(text, JsonRepairSharp.JsonRepair.InputType.Other, true)); }
+        // of the notes. JsonRepairSharp keeps static parser state, so serialize calls across threads.
+        try
+        {
+            string repaired;
+            lock (RepairGate)
+                repaired = JsonRepairSharp.JsonRepair.RepairJson(text, JsonRepairSharp.JsonRepair.InputType.Other, true);
+            return Parse(repaired);
+        }
         catch (Exception) { return null; }
     }
 

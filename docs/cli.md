@@ -45,8 +45,10 @@ Windows PowerShell 5.1 里中文显示成乱码时，先运行 `[Console]::Outpu
 | `search TEXT [--limit N]` | 在所有会议里搜匹配的句子 |
 | `todos [ID] [--all]` | 待办，默认只列未完成的 |
 | `groups` / `templates` | 分组 / 纪要模板 |
-| `export ID --format md\|docx\|txt\|srt\|vtt\|json -o PATH` | 导出成文件 |
+| `export ID --format md\|docx\|html\|html-images\|txt\|srt\|vtt\|json -o PATH` | 导出成文件 |
 | `audio ID` | 本机录音的路径 |
+
+导出网页时，`html` 只保留截图时间、文件名和说明，`html-images` 还会把本地可读的 PNG 和 JPEG 图片嵌入同一个 HTML 文件。缺失的图片仍会保留说明。
 
 交给 App：
 
@@ -114,6 +116,12 @@ $ huiyi todos
 
 $ huiyi export latest --format md -o ~/Desktop/weekly.md
 /Users/me/Desktop/weekly.md
+
+$ huiyi export latest --format html -o ~/Desktop/weekly.html
+/Users/me/Desktop/weekly.html
+
+$ huiyi export latest --format html-images -o ~/Desktop/weekly-images.html
+/Users/me/Desktop/weekly-images.html
 
 $ huiyi translate "你好，今天的会议几点开始？" --to en
 Hello, what time does today's meeting start?

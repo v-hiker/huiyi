@@ -6,39 +6,62 @@ namespace HuiYi;
 /// and enforces automatic retention cleanup). Audio files are strictly local and never uploaded by cloud sync.
 public static class AudioArchive
 {
-    private static readonly string[] Candidates = ["audio.m4a", "audio.opus", "audio.wav"];
+    private static readonly string[] Extensions = [".m4a", ".opus", ".wav"];
+    private static readonly StringComparer FileNames = StringComparer.OrdinalIgnoreCase;
+
+    private static int PlaybackOrder(FileInfo file) => Array.FindIndex(Extensions, ext => FileNames.Equals(ext, file.Extension));
+
+    private static IEnumerable<FileInfo> ArchiveFiles(string sessionFolder)
+    {
+        if (string.IsNullOrWhiteSpace(sessionFolder) || !Directory.Exists(sessionFolder)) yield break;
+        FileInfo[] files;
+        try { files = new DirectoryInfo(sessionFolder).GetFiles(); }
+        catch (IOException) { yield break; }
+        catch (UnauthorizedAccessException) { yield break; }
+        foreach (var file in files)
+            if (PlaybackOrder(file) >= 0 && (FileNames.Equals(file.Name, "audio" + file.Extension) || MeetingFileName.HasDateSuffix(file.Name)))
+                yield return file;
+    }
 
     /// Returns the local archived audio file path inside `sessionFolder`, or null if none exists.
     public static string? FindAudioFile(string sessionFolder) => FindAudioFiles(sessionFolder).FirstOrDefault();
 
-    /// All recognized local recordings, in playback preference order.
-    public static IEnumerable<string> FindAudioFiles(string sessionFolder)
+    /// Uses a playable recording if available, but lets a merge reject a damaged file rather than skip it silently.
+    internal static string? FindAudioFileForMerge(string sessionFolder) => FindAudioFile(sessionFolder) ??
+        ArchiveFiles(sessionFolder).OrderBy(PlaybackOrder).ThenByDescending(file => file.LastWriteTimeUtc)
+            .ThenBy(file => file.Name, FileNames).Select(file => file.FullName).FirstOrDefault();
+
+    /// Prefer the same formats as before, and within a format, play the newest saved recording first.
+    public static IEnumerable<string> FindAudioFiles(string sessionFolder) => ArchiveFiles(sessionFolder)
+        .Where(HasAudioData).OrderBy(PlaybackOrder).ThenByDescending(file => file.LastWriteTimeUtc)
+        .ThenBy(file => file.Name, FileNames).Select(file => file.FullName);
+
+    private static bool HasAudioData(FileInfo file)
     {
-        if (string.IsNullOrWhiteSpace(sessionFolder) || !Directory.Exists(sessionFolder)) yield break;
-        foreach (var name in Candidates)
-        {
-            string? found = null;
-            try
-            {
-                var file = new FileInfo(Path.Combine(sessionFolder, name));
-                if (file.Exists && file.Length > 44) found = file.FullName;
-            }
-            catch (IOException) { } // The recording may have been removed since the folder was opened.
-            catch (UnauthorizedAccessException) { }
-            if (found != null) yield return found;
-        }
+        try { return file.Exists && file.Length > 44; }
+        catch (IOException) { return false; } // The recording may have been removed since the folder was opened.
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    internal static string AvailableTitledFile(string folder, string suggested)
+    {
+        var occupied = Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName).ToHashSet(FileNames);
+        var name = suggested;
+        for (var n = 2; occupied.Contains(name); n++) name = MeetingFileName.Numbered(suggested, n);
+        return Path.Combine(folder, name);
     }
 
     /// Removes any locally archived audio files from `sessionFolder`.
-    public static bool DeleteAudioFiles(string sessionFolder)
+    public static bool DeleteAudioFiles(string sessionFolder) => DeleteAudioFiles(sessionFolder, f => true);
+
+    private static bool DeleteAudioFiles(string sessionFolder, Func<FileInfo, bool> shouldDelete)
     {
         var deleted = false;
-        if (string.IsNullOrWhiteSpace(sessionFolder) || !Directory.Exists(sessionFolder)) return false;
-        foreach (var name in Candidates)
+        foreach (var file in ArchiveFiles(sessionFolder).Where(shouldDelete))
         {
-            var full = Path.Combine(sessionFolder, name);
-            if (!File.Exists(full)) continue;
-            try { File.Delete(full); deleted = true; } catch { }
+            try { File.Delete(file.FullName); deleted = true; }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
         return deleted;
     }
@@ -104,16 +127,10 @@ public static class AudioArchive
         {
             if (s.Id == store.LiveId) continue;
             var folder = store.SessionFolder(s.Id);
-            var audio = FindAudioFile(folder);
-            if (audio == null) continue;
-            var fileDate = File.GetLastWriteTimeUtc(audio);
-            if (fileDate < cutoff)
+            if (DeleteAudioFiles(folder, file => file.LastWriteTimeUtc < cutoff))
             {
-                if (DeleteAudioFiles(folder))
-                {
-                    store.SetHasAudio(s.Id, false);
-                    pruned++;
-                }
+                store.SetHasAudio(s.Id, FindAudioFile(folder) != null);
+                pruned++;
             }
         }
         if (pruned > 0) Log.Debug($"audio: pruned {pruned} expired local recording(s) (> {retentionDays}d)");

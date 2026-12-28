@@ -6,7 +6,38 @@ public enum DisplayMode { Notes, Subtitles }
 /// App appearance across normal windows and dialogs; live overlays stay dark.
 public enum AppTheme { System, Light, Dark }
 /// The hold-to-talk key. `RightCommand` is the Mac's (where `RightCtrl`, the default, means 右 Option).
-public enum SpeakKey { RightCtrl, RightAlt, RightCommand }
+public enum SpeakKey
+{
+    RightCtrl, RightAlt, RightCommand,
+    F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+}
+
+public static class SpeakKeys
+{
+    public static readonly SpeakKey[] WindowsChoices =
+    [
+        SpeakKey.RightCtrl, SpeakKey.RightAlt,
+        SpeakKey.F1, SpeakKey.F2, SpeakKey.F3, SpeakKey.F4, SpeakKey.F5, SpeakKey.F6,
+        SpeakKey.F7, SpeakKey.F8, SpeakKey.F9, SpeakKey.F10, SpeakKey.F11, SpeakKey.F12,
+    ];
+
+    public static int WindowsVk(SpeakKey key) => key switch
+    {
+        SpeakKey.RightAlt => 0xA5,
+        SpeakKey.F1 => 0x70, SpeakKey.F2 => 0x71, SpeakKey.F3 => 0x72, SpeakKey.F4 => 0x73,
+        SpeakKey.F5 => 0x74, SpeakKey.F6 => 0x75, SpeakKey.F7 => 0x76, SpeakKey.F8 => 0x77,
+        SpeakKey.F9 => 0x78, SpeakKey.F10 => 0x79, SpeakKey.F11 => 0x7A, SpeakKey.F12 => 0x7B,
+        _ => 0xA3, // VK_RCONTROL
+    };
+
+    public static string Label(SpeakKey key) => key switch
+    {
+        SpeakKey.RightAlt => Localization.L.T("右 Alt"),
+        SpeakKey.RightCommand => Localization.L.T("右 Command"),
+        SpeakKey.RightCtrl => Localization.L.T("右 Ctrl"),
+        _ => key.ToString(),
+    };
+}
 /// How named speakers appear in transcripts, notes and exports.
 public enum SpeakerDisplayMode { Name, NameWithNumber, NumberOnly }
 /// How background update checks notify the user on desktop.
@@ -95,6 +126,8 @@ public sealed class AppSettings
 
     public bool SpeakEnabled { get; set; }
     public SpeakKey SpeakKey { get; set; } = SpeakKey.RightCtrl;
+    /// When true, the live panel shows the newest transcript lines at the top instead of the bottom.
+    public bool LiveNewestFirst { get; set; } = false;
     /// What I speak into the room: "auto" is the language the other side last spoke.
     public string SpeakTarget { get; set; } = "auto";
     /// Playback speed level for simultaneous interpretation / face-to-face TTS (1 = slowest .. 5 = fastest, default 3 = 1.0x).
@@ -140,6 +173,12 @@ public sealed class AppSettings
     public string AsrLanguage { get; set; } = "auto";
     /// When true, replaces on-device ASR inference with a configured remote ASR HTTP API (local Silero VAD still segments speech).
     public bool UseRemoteAsr { get; set; }
+    /// Use Soniox for live speech recognition on Windows. The API key lives only in AIKey.
+    public bool UseSonioxAsr { get; set; }
+    public string SonioxAsrModel { get; set; } = Speech.SonioxRecognizer.DefaultModel;
+    public string SonioxAsrLanguage { get; set; } = "auto";
+    /// Experimental: keep a Soniox connection open while listening instead of sending individual segments.
+    public bool SonioxContinuousStream { get; set; }
     /// When using local ASR, optionally send each finished utterance to the configured remote ASR in the background to refine accuracy.
     public bool RefineWithRemoteAsr { get; set; }
     private Speech.RemoteAsrSettings remoteAsr = new();
@@ -159,8 +198,12 @@ public sealed class AppSettings
     public bool SnapshotVisionOn { get; set; } = true;
     /// Optional local compressed audio retention for click-to-replay transcript verification (off by default, never synced).
     public bool KeepAudio { get; set; }
+    /// Windows only: reduce loudspeaker echo when creating a new meeting playback archive.
+    public bool ReduceArchiveEcho { get; set; } = true;
     /// Automatic retention window in days for locally kept meeting audio (0 = keep until deleted).
     public int AudioRetentionDays { get; set; } = 30;
+    /// Keep display awake while listening to a meeting so live captions and transcripts stay visible. On by default.
+    public bool KeepScreenOn { get; set; } = true;
     /// Notify when a meeting app activates the microphone while HuiYi is idle (never auto-records without user click).
     public bool MeetingDetectPrompt { get; set; } = true;
     /// Android floating bilingual subtitle overlay toggle (requires SYSTEM_ALERT_WINDOW on demand).

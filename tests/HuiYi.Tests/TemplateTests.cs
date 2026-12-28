@@ -37,7 +37,8 @@ public class TemplateTests
             Assert.Contains("2026年11月4日（周三）14:00", p);
             foreach (var s in t.Sections) Assert.Contains($"\"{s.Key}\": [", p);
             Assert.Equal(t.Topics, p.Contains("\"topics\""));
-            Assert.Equal(t.Fishbone && t.Topics, p.Contains("\"fishbone\""));
+            Assert.DoesNotContain("\"fishbone\"", p);
+            Assert.Equal(t.Topics, p.Contains("\"points\""));
             if (t.Sections.Any(s => s.Due)) Assert.Contains("\"due\"", p);
             Assert.Contains("never leave a relative word alone", p, StringComparison.OrdinalIgnoreCase);
             if (t.Focus.Length > 0) Assert.Contains("- Focus: " + t.Focus, p);
@@ -51,7 +52,7 @@ public class TemplateTests
         var weekly = NoteTemplates.Find("weekly", []);
         const string raw = """
         {"title": "项目周会", "summary": "回顾了进度。",
-         "topics": [{"start": 0, "title": "进度", "summary": "", "points": [{"text": "登录模块", "evidence": ["L2"]}]}],
+         "topics": [{"start": 0, "title": "进度", "summary": "登录模块还需完善。", "points": [{"text": "登录模块", "evidence": ["L2"]}]}],
          "progress": [{"text": "接口联调完成", "evidence": ["L1"]}],
          "next": ["修复登录模块"],
          "risks": [{"text": "测试环境不稳定", "owner": "发言人1", "evidence": ["L2"]}],
@@ -93,7 +94,7 @@ public class TemplateTests
     {
         var weekly = NoteTemplates.Find("weekly", []);
         var notes = NotesPrompt.Parse("""
-            {"title": "周会", "summary": "回顾进度。", "topics": [{"start": 300, "title": "进度", "points": [{"text": "登录模块", "evidence": ["L2"]}]}],
+            {"title": "周会", "summary": "回顾进度。", "topics": [{"start": 300, "title": "进度", "summary": "登录模块还需完善。", "evidence": ["L3"], "points": [{"text": "登录模块", "evidence": ["L2"]}]}],
              "risks": [{"text": "环境不稳", "owner": "发言人1"}], "todos": [{"text": "修完登录", "owner": "你", "due": "11月6日（周五）"}]}
             """, [0, 65, 300], 0, weekly)!;
         var s = new Session { Id = "s", Title = "会议 11月4日 14:00", StartedAt = Start.ToUniversalTime(), EndedAt = Start.AddMinutes(30).ToUniversalTime(), Lines = Lines(), Notes = notes };

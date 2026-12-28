@@ -8,16 +8,16 @@ using System.Windows.Media.Effects;
 namespace HuiYi.App;
 
 /// User confirmation payload from MergeSessionsWindow.
-public sealed record MergeSessionsResult(string Title, bool GenerateNotes);
+public sealed record MergeSessionsResult(string Title, bool GenerateNotes, bool KeepSources);
 
-/// Modal confirmation dialog shown before irreversibly merging multiple interrupted meeting records.
+/// Modal confirmation dialog showing what will happen to the recordings and source meetings.
 public sealed class MergeSessionsWindow : Window
 {
     private readonly TextBox titleBox;
     private readonly CheckBox generateNotesCheck;
     private MergeSessionsResult? result;
 
-    /// Shows the merge preview over `owner`. Returns the chosen merged title and auto-notes option, or null when cancelled.
+    /// Shows the merge preview and returns the chosen title and options, or null when cancelled.
     public static MergeSessionsResult? Ask(Window owner, SessionMergePreview preview, bool hasAiKey = true)
     {
         var w = new MergeSessionsWindow(preview, hasAiKey) { Owner = owner?.IsVisible == true ? owner : null };
@@ -152,7 +152,33 @@ public sealed class MergeSessionsWindow : Window
         };
         body.Children.Add(generateNotesCheck);
 
-        // Irreversible warning banner
+        var keepSourcesCheck = new CheckBox
+        {
+            FontSize = 12.5,
+            Foreground = ink,
+            Margin = new Thickness(0, 0, 0, 12),
+        };
+        UiText.Set(keepSourcesCheck, "Content", () => L.T("合并后保留原会议和录音"));
+        body.Children.Add(keepSourcesCheck);
+
+        var warning = new TextBlock
+        {
+            FontSize = 12,
+            Foreground = ink,
+            TextWrapping = TextWrapping.Wrap,
+        };
+        var audioMessage = preview.AudioGapLimitExceeded
+            ? "会议之间的空档累计超过 2 小时，新记录不含录音。"
+            : preview.Sources.Any(source => !source.HasLocalAudio)
+                ? "有会议缺少本地录音，新记录不含录音。"
+                : "将按真实时间拼接本地录音。拼接失败则取消合并，保留原会议和录音。";
+        void SetWarning() => UiText.Set(warning, "Text", () => L.T(audioMessage) + "\n" + L.T(keepSourcesCheck.IsChecked == true
+            ? "合并成功后，原会议和录音仍保留。"
+            : "合并成功后将删除原会议和录音，无法撤销。") + "\n" + L.T("新记录不包含原纪要，可以重新生成。"));
+        SetWarning();
+        keepSourcesCheck.Checked += (_, _) => SetWarning();
+        keepSourcesCheck.Unchecked += (_, _) => SetWarning();
+
         var warnBox = new Border
         {
             Background = Theme.WarnSoft,
@@ -161,13 +187,7 @@ public sealed class MergeSessionsWindow : Window
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(10, 8, 10, 8),
             Margin = new Thickness(0, 0, 0, 16),
-            Child = new TextBlock
-            {
-                Text = L.T("提示：合并后原有多条片段将被删除且不可撤销；原局部纪要会清空，合并完成后可重新生成完整纪要。"),
-                FontSize = 12,
-                Foreground = Theme.Warn,
-                TextWrapping = TextWrapping.Wrap,
-            },
+            Child = warning,
         };
         body.Children.Add(warnBox);
 
@@ -189,7 +209,7 @@ public sealed class MergeSessionsWindow : Window
         confirmBtn.Click += (_, _) =>
         {
             var title = string.IsNullOrWhiteSpace(titleBox.Text) ? preview.SuggestedTitle : titleBox.Text.Trim();
-            result = new MergeSessionsResult(title, generateNotesCheck.IsChecked == true);
+            result = new MergeSessionsResult(title, generateNotesCheck.IsChecked == true, keepSourcesCheck.IsChecked == true);
             Close();
         };
         actions.Children.Add(cancelBtn);

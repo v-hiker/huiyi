@@ -65,7 +65,14 @@ public static class HeardText
     /// A line this long takes nothing more: past it a translation is slow and the line hard to read.
     public const int JoinWords = 40;
 
-    public static bool IsCjk(string s) => s.Any(c => c is >= '぀' and <= '鿿' or >= '가' and <= '힯');
+    public static bool IsCjk(string s) => IsCjk(s.AsSpan());
+
+    public static bool IsCjk(ReadOnlySpan<char> s)
+    {
+        foreach (var c in s)
+            if (c is >= '\u3040' and <= '\u9fff' or >= '\uac00' and <= '\ud7af') return true;
+        return false;
+    }
 
     /// Whether `next` carries on `previous`, from the same voice, rather than starting a sentence.
     /// `cut`: the recognizer ended `previous` at a short pause, so its closing "." is a guess, not the

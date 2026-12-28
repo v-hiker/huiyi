@@ -5,6 +5,32 @@
         Foreground="{DynamicResource Ink}" FontFamily="Microsoft YaHei UI, Segoe UI"
         Title="{local:Loc Key='模板中心'}" Width="1000" Height="700" MinWidth="820" MinHeight="520"
         Background="{DynamicResource Ground}" WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <Style x:Key="TemplateRow" TargetType="RadioButton" BasedOn="{StaticResource Seg}">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                                CornerRadius="5" Padding="9,6">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource SurfaceHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource PrimarySoft}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Primary}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
     <Grid LayoutTransform="{StaticResource UiScaleTransform}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="270"/>
@@ -18,7 +44,10 @@
                     <TextBlock Text="{local:Loc Key='纪要模板'}" FontSize="18" FontWeight="SemiBold"/>
                     <TextBlock Style="{StaticResource Helper}" Text="{local:Loc Key='选一个模板，AI 就按它的结构写纪要。'}"/>
                 </StackPanel>
-                <Button DockPanel.Dock="Bottom" Content="{local:Loc Key='＋ 新建空白模板'}" Style="{StaticResource Btn}" Margin="2,10,8,0" Click="New_Click"/>
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource Btn}" Margin="2,10,8,0" Click="New_Click"
+                        AutomationProperties.Name="{local:Loc Key='＋ 新建空白模板'}">
+                    <TextBlock Text="{local:Loc Key='＋ 新建空白模板'}" TextWrapping="Wrap" TextAlignment="Center"/>
+                </Button>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="ListHost"/>
                 </ScrollViewer>
@@ -27,26 +56,25 @@
 
         <!-- One template -->
         <DockPanel Grid.Column="1" Margin="28,20,24,16">
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,4,0,0">
-                    <Button x:Name="DeleteBtn" Content="{local:Loc Key='删除'}" Style="{StaticResource DeleteBtn}" Margin="0,0,8,0" Click="Delete_Click"/>
-                    <Button x:Name="CopyBtn" Content="{local:Loc Key='复制为我的模板'}" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="Copy_Click"/>
-                    <Button x:Name="DefaultBtn" Content="{local:Loc Key='设为默认'}" Style="{StaticResource PrimaryBtn}" Click="Default_Click"/>
-                    <Button x:Name="SaveBtn" Content="{local:Loc Key='保存'}" Style="{StaticResource PrimaryBtn}" MinWidth="72" Margin="8,0,0,0" Click="Save_Click"/>
-                </StackPanel>
-                <StackPanel>
-                    <TextBlock x:Name="NameText" FontSize="22" FontWeight="SemiBold"/>
-                    <TextBox x:Name="NameBox" Style="{StaticResource TitleField}" Tag="{local:Loc Key='给模板起个名字'}" Visibility="Collapsed"
-                             Margin="-6,0,24,0" MaxWidth="460" HorizontalAlignment="Left" MinWidth="240" ToolTip="{local:Loc Key='点击修改名称'}"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                        <Border x:Name="CategoryChip" Background="{DynamicResource PrimarySoft}" CornerRadius="9" Padding="8,1" Margin="0,0,8,0">
-                            <TextBlock x:Name="CategoryText" FontSize="11" Foreground="{DynamicResource Primary}" FontWeight="SemiBold"/>
-                        </Border>
-                        <TextBlock x:Name="SavedText" FontSize="12" Foreground="#22B07D" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </StackPanel>
-            </DockPanel>
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <TextBlock x:Name="NameText" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBox x:Name="NameBox" Style="{StaticResource TitleField}" Tag="{local:Loc Key='给模板起个名字'}" Visibility="Collapsed"
+                         Margin="-6,0,0,0" MaxWidth="460" HorizontalAlignment="Left" MinWidth="240" ToolTip="{local:Loc Key='点击修改名称'}"
+                         AutomationProperties.Name="{local:Loc Key='模板名称'}"/>
+                <WrapPanel Margin="0,6,0,0">
+                    <Border Background="{DynamicResource PrimarySoft}" CornerRadius="9" Padding="8,1" Margin="0,0,8,0">
+                        <TextBlock x:Name="CategoryText" FontSize="11" Foreground="{DynamicResource Primary}" FontWeight="SemiBold"/>
+                    </Border>
+                    <TextBlock x:Name="SavedText" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Visibility="Collapsed"/>
+                </WrapPanel>
+                <WrapPanel Margin="0,8,0,0">
+                    <Button x:Name="DeleteBtn" Content="{local:Loc Key='删除'}" Style="{StaticResource DeleteBtn}" Margin="0,0,8,4" Click="Delete_Click"/>
+                    <Button x:Name="CopyBtn" Content="{local:Loc Key='复制为我的模板'}" Style="{StaticResource Btn}" Margin="0,0,8,4" Click="Copy_Click"/>
+                    <Button x:Name="DefaultBtn" Content="{local:Loc Key='设为默认'}" Style="{StaticResource PrimaryBtn}" Margin="0,0,8,4" Click="Default_Click"/>
+                    <Button x:Name="SaveBtn" Content="{local:Loc Key='保存'}" Style="{StaticResource PrimaryBtn}" MinWidth="72" Margin="0,0,0,4" Click="Save_Click"/>
+                </WrapPanel>
+            </StackPanel>
+            <ScrollViewer x:Name="DetailScroll" VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="DetailHost" Margin="0,0,8,0"/>
             </ScrollViewer>
         </DockPanel>

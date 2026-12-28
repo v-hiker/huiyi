@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace HuiYi;
@@ -20,25 +19,15 @@ public sealed partial class SessionStore
 
 public static class SessionGroupExport
 {
-    private static readonly char[] InvalidNameChars = Path.GetInvalidFileNameChars().Concat("<>:\"/\\|?*").Distinct().ToArray();
-
-    public static string FileName(Session session)
-    {
-        var title = (session.Renamed ?? !session.Title.StartsWith("会议 "))
-            ? session.Title : session.Notes?.Title ?? session.Title;
-        var cleaned = string.Concat(title.Select(c => char.IsControl(c) || InvalidNameChars.Contains(c) ? '_' : c)).Trim().TrimEnd('.', ' ');
-        if (cleaned.Length > 100)
-            cleaned = cleaned[..(char.IsHighSurrogate(cleaned[99]) ? 99 : 100)].TrimEnd('.', ' ');
-        return $"{DatePrefix(session)}{(cleaned.Length == 0 ? "会议" : cleaned)}.md";
-    }
-
-    private static string DatePrefix(Session session) =>
-        session.StartedAt.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " ";
+    public static string FileName(Session session) => session.SuggestedFileName(".md");
 
     /// Export ownership is tracked in the local meeting folder, and the marker protects files
     /// users have put in place of a previously exported file. Neither is part of session.json.
     public static bool TryWrite(Session session, string meetingFolder, string folder, SpeakerDisplayMode speakerDisplay)
     {
+        // No notes body means there is no new automatic export; leave any previous file alone.
+        if (!TranscriptExport.HasNotesBody(session.Notes)) return true;
+
         try
         {
             folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
@@ -48,22 +37,23 @@ public static class SessionGroupExport
                 ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(indexPath)) ?? []
                 : [];
             var key = OperatingSystem.IsWindows() ? folder.ToUpperInvariant() : folder;
-            var marker = $"<!-- HuiYi meeting {Convert.ToBase64String(Encoding.UTF8.GetBytes(session.Id))} -->";
+            // Only manage exports written with the new scheme. Keep existing date-first files, even
+            // if the same title produces a new suggestion that happens to match an old filename.
+            var marker = $"<!-- HuiYi meeting {Convert.ToBase64String(Encoding.UTF8.GetBytes(session.Id))} title-date -->";
             var oldName = exports.GetValueOrDefault(key);
+            var name = FileName(session);
             var oldPath = oldName != null && Path.GetFileName(oldName) == oldName && oldName.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
                 ? Path.Combine(folder, oldName) : null;
             if (oldPath != null && !Owns(oldPath, marker)) oldPath = null;
 
-            var name = FileName(session);
-            var stem = Path.GetFileNameWithoutExtension(name);
             string target;
-            if (oldPath != null && (oldName == name || IsNumberedName(oldName!, stem)))
+            if (oldPath != null && MeetingFileName.MatchesSuggestion(oldName!, name))
                 target = oldPath;
             else
             {
                 target = Path.Combine(folder, name);
                 for (var n = 2; File.Exists(target) || Directory.Exists(target); n++)
-                    target = Path.Combine(folder, $"{stem} ({n}).md");
+                    target = Path.Combine(folder, MeetingFileName.Numbered(name, n));
             }
 
             var markdown = marker + Environment.NewLine + Environment.NewLine + TranscriptExport.Markdown(session, speakerDisplay);
@@ -89,13 +79,6 @@ public static class SessionGroupExport
             Log.Debug($"group export: {e.GetType().Name}");
             return false;
         }
-    }
-
-    private static bool IsNumberedName(string name, string stem)
-    {
-        var prefix = stem + " (";
-        return name.StartsWith(prefix, StringComparison.Ordinal) && name.EndsWith(").md", StringComparison.Ordinal) &&
-            name.Length > prefix.Length + 4 && int.TryParse(name.AsSpan(prefix.Length, name.Length - prefix.Length - 4), out var n) && n >= 2;
     }
 
     private static bool Owns(string path, string marker)

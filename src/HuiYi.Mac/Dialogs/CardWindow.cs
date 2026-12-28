@@ -128,8 +128,9 @@ public abstract class CardWindow<T> : Window
 public sealed class Dialog : CardWindow<bool>
 {
     /// Asks a yes/no question over `owner`. `danger`: the action can't be undone (red button).
-    public static async Task<bool> Confirm(Window? owner, string title, string message, string? confirm = null, bool danger = false) =>
-        await new Dialog(title, message, confirm ?? L.T("确定"), danger).Ask(owner);
+    public static async Task<bool> Confirm(Window? owner, string title, string message, string? confirm = null, bool danger = false,
+        bool preferCancel = false) =>
+        await new Dialog(title, message, confirm ?? L.T("确定"), danger, preferCancel: preferCancel).Ask(owner);
 
     /// A message with one button (an export that failed).
     public static async Task Tell(Window? owner, string title, string message) =>
@@ -142,7 +143,8 @@ public sealed class Dialog : CardWindow<bool>
     /// The compact card's room for its shadow: small, so the card sits right by the button.
     private const double CompactMargin = 10;
 
-    private Dialog(string title, string message, string confirm, bool danger, bool single = false, Action? onConfirmed = null, bool compact = false)
+    private Dialog(string title, string message, string confirm, bool danger, bool single = false, Action? onConfirmed = null,
+        bool compact = false, bool preferCancel = false)
     {
         if (compact)
         {
@@ -169,7 +171,7 @@ public sealed class Dialog : CardWindow<bool>
         var ok = Btn(safeDefault ? () => L.T(confirm) : () => confirm,
             safeDefault ? null : danger ? "danger" : "primary",
             Accept);
-        ok.IsDefault = !safeDefault;
+        ok.IsDefault = !safeDefault && !preferCancel;
 
         Button? cancel = null;
         if (safeDefault)
@@ -199,12 +201,17 @@ public sealed class Dialog : CardWindow<bool>
                 }
             }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         }
+        else if (!single)
+        {
+            cancel = CancelButton();
+            cancel.IsDefault = preferCancel;
+        }
 
         var body = new StackPanel();
         body.Children.Add(top);
-        body.Children.Add(single ? Buttons(ok) : Buttons(cancel ?? CancelButton(), ok));
+        body.Children.Add(single ? Buttons(ok) : Buttons(cancel!, ok));
         SetBody(body);
-        Opened += (_, _) => (safeDefault ? cancel! : ok).Focus();
+        Opened += (_, _) => (safeDefault || (preferCancel && cancel != null) ? cancel! : ok).Focus();
     }
 
     private void BuildCompact(string title, string message, string confirm, Action onConfirmed)

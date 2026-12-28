@@ -1116,15 +1116,6 @@ public sealed class SyncEngine : IDisposable
 
     private static void MergeTodoStates(MeetingNotes target, MeetingNotes other)
     {
-        static IEnumerable<NoteItem> AllTodos(MeetingNotes notes)
-        {
-            foreach (var t in notes.Todos) yield return t;
-            if (notes.Sections != null)
-                foreach (var sec in notes.Sections.Where(TodoCenter.IsTodoSection))
-                    foreach (var t in sec.Items)
-                        yield return t;
-        }
-
         static bool IsNewerState(NoteItem candidate, NoteItem existing)
         {
             if (candidate.DoneAt is { } cAt)
@@ -1134,7 +1125,7 @@ public sealed class SyncEngine : IDisposable
 
         var byId = new Dictionary<string, NoteItem>(StringComparer.Ordinal);
         var byKey = new Dictionary<string, NoteItem>(StringComparer.Ordinal);
-        foreach (var item in AllTodos(other))
+        foreach (var item in TodoCenter.RawItems(other))
         {
             if (!string.IsNullOrWhiteSpace(item.Id))
             {
@@ -1149,7 +1140,7 @@ public sealed class SyncEngine : IDisposable
         // If `target` was regenerated more recently than `other`, do not let pre-regeneration checkmarks bleed into fresh todos.
         var targetRegenerated = other.UpdatedAt != default && target.UpdatedAt > other.UpdatedAt;
 
-        foreach (var t in AllTodos(target))
+        foreach (var t in TodoCenter.RawItems(target))
         {
             NoteItem? match = null;
             if (!string.IsNullOrWhiteSpace(t.Id))

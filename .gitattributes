@@ -2,5 +2,6 @@
 *.cs text eol=crlf
 *.xaml text eol=crlf
 *.csproj text eol=crlf
+scripts/ci-recording-vad.sh text eol=lf
 *.ico binary
 *.png binary

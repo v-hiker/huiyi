@@ -9,6 +9,7 @@ using Android.Media;
 using Android.OS;
 using Android.Runtime;
 using Android.Text;
+using Android.Util;
 using Android.Views;
 using Android.Widget;
 using AndroidX.Activity.Result;
@@ -88,6 +89,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
     private TextView? metaText;
     private MaterialButton? askBtn;
     private MaterialButton? glossaryBtn;
+    private MaterialButton? fontSizeBtn;
     private MaterialButton? exportBtn;
     private View? speakerScroll;
     private LinearLayout? speakerRow;
@@ -252,6 +254,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         metaText = FindViewById<TextView>(Resource.Id.detailMetaText);
         askBtn = FindViewById<MaterialButton>(Resource.Id.detailAskBtn);
         glossaryBtn = FindViewById<MaterialButton>(Resource.Id.detailGlossaryBtn);
+        fontSizeBtn = FindViewById<MaterialButton>(Resource.Id.detailFontSizeBtn);
         exportBtn = FindViewById<MaterialButton>(Resource.Id.detailExportBtn);
         speakerScroll = FindViewById<View>(Resource.Id.detailSpeakerScroll);
         speakerRow = FindViewById<LinearLayout>(Resource.Id.detailSpeakerRow);
@@ -330,6 +333,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         if (linesRecycler == null) return;
         linesLayoutManager = new LinearLayoutManager(this);
         linesAdapter = new DetailLineAdapter(OnSpeakerPillClicked, OnGlossaryLineClicked, OnLineLongClicked, OnDetailStarClicked, OnDetailPlayClicked, ShowEditLineDialog);
+        linesAdapter.SetTextScale((float)AppSettings.ClampReadingScale(Model.Settings.ReadingScale));
         linesRecycler.SetLayoutManager(linesLayoutManager);
         linesRecycler.SetAdapter(linesAdapter);
         if (linesRecycler.GetItemAnimator() is SimpleItemAnimator animator)
@@ -344,6 +348,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         if (titleContainer != null) titleContainer.Click += (_, _) => ShowRenameTitleDialog();
         if (askBtn != null) askBtn.Click += (_, _) => StartActivity(AskMeetingActivity.CreateIntent(this, sessionId));
         if (glossaryBtn != null) glossaryBtn.Click += (_, _) => StartActivity(GlossaryActivity.CreateIntent(this, Model.Store.GroupOf(sessionId)));
+        if (fontSizeBtn != null) fontSizeBtn.Click += (_, _) => ShowReadingScaleDialog();
         if (exportBtn != null) exportBtn.Click += (_, _) => ShowExportMenu();
         if (templatePicker != null) templatePicker.Click += (_, _) => ShowTemplatePicker();
         if (generateBtn != null) generateBtn.Click += (_, _) => OnGenerateNotesClicked();
@@ -384,7 +389,9 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
             Model.NotesChanged += OnNotesChanged;
             Model.CleanupChanged += OnCleanupChanged;
             Model.StateChanged += OnModelStateChanged;
+            Model.ReadingScaleChanged += OnReadingScaleChanged;
             Model.Glossary.Changed += OnGlossaryChanged;
+            Model.GlossaryReview.Changed += OnGlossaryChanged;
             Model.LineChanged += OnLineChanged;
         }
         else
@@ -394,7 +401,9 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
             Model.NotesChanged -= OnNotesChanged;
             Model.CleanupChanged -= OnCleanupChanged;
             Model.StateChanged -= OnModelStateChanged;
+            Model.ReadingScaleChanged -= OnReadingScaleChanged;
             Model.Glossary.Changed -= OnGlossaryChanged;
+            Model.GlossaryReview.Changed -= OnGlossaryChanged;
             Model.LineChanged -= OnLineChanged;
         }
     }
@@ -418,6 +427,47 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
     {
         if (IsAlive()) RefreshAll(allowSearchJump: false);
     });
+
+    private void OnReadingScaleChanged() => Model.Ui(() =>
+    {
+        if (!IsAlive()) return;
+        ApplyReadingScaleVisuals();
+        if (Model.Store.Snapshot(sessionId) is { } session)
+        {
+            RenderNotes(session);
+            RenderCleaned(session);
+            RenderLines(session);
+            RebuildSearchMatches(jumpToActive: false);
+        }
+    });
+
+    private void ApplyReadingScaleVisuals()
+    {
+        var scale = (float)AppSettings.ClampReadingScale(Model.Settings.ReadingScale);
+        var pct = ReadingScaleDialog.ScaleToPercent(scale);
+        linesAdapter?.SetTextScale(scale);
+        linesEmptyText?.SetTextSize(ComplexUnitType.Sp, 14f * scale);
+        if (fontSizeBtn != null)
+        {
+            fontSizeBtn.Text = "Aa";
+            fontSizeBtn.ContentDescription = L.T("会议记录文字大小");
+            var custom = pct != 100;
+            fontSizeBtn.SetTextColor(new Color(custom ? ColorPrimary : AppColors.Ink(this)));
+            fontSizeBtn.StrokeColor = ColorStateList.ValueOf(new Color(custom ? AppColors.PrimaryBorder(this) : ColorLine));
+        }
+    }
+
+    private void ShowReadingScaleDialog()
+    {
+        if (!IsAlive()) return;
+        activeDialog?.Dismiss();
+        activeDialog = ReadingScaleDialog.Show(
+            this,
+            L.T("会议记录文字大小"),
+            L.T("会议记录与实时面板的阅读文字大小各自独立，互不影响。"),
+            AppSettings.ClampReadingScale(Model.Settings.ReadingScale),
+            scale => Model.SetReadingScale(scale));
+    }
 
     private void OnGlossaryChanged() => Model.Ui(() =>
     {
@@ -450,6 +500,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         }
 
         RenderLocalizedLabels();
+        ApplyReadingScaleVisuals();
         RenderHeader(session);
         RenderSpeakers(session);
         RenderNotesToolsAndProgress(session);
@@ -466,6 +517,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         if (backBtn != null) backBtn.ContentDescription = L.T("返回");
         if (askBtn != null) askBtn.Text = L.T("AI 追问");
         if (glossaryBtn != null) glossaryBtn.Text = L.T("词库");
+        if (fontSizeBtn != null) fontSizeBtn.ContentDescription = L.T("会议记录文字大小");
         if (exportBtn != null) exportBtn.Text = L.T("导出 ▾");
         if (templatePrefix != null) templatePrefix.Text = L.T("模板");
         if (tabNotes != null) tabNotes.Text = L.T("纪要");
@@ -482,7 +534,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
     private void RenderHeader(Session session)
     {
         if (titleText != null)
-            titleText.Text = LocalizedDisplayTitle(session);
+            titleText.Text = session.DisplayTitle;
 
         if (metaText != null)
         {
@@ -687,6 +739,9 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         if (ordered.Count == 0) return;
 
         var names = SpeakerLabels.Names(session);
+        var mode = Model.SpeakerDisplayFor(session);
+        var mergeChoices = SessionStore.SpeakerMergeChoices(session, mode);
+        var isLiveSession = Model.Store.LiveId == sessionId;
         var dp = Resources!.DisplayMetrics!.Density;
         var lineCounts = session.Lines
             .Where(l => l.Voice != null && l.Speaker != "me")
@@ -785,6 +840,47 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
             textCol.AddView(metaRow);
             row.AddView(textCol);
 
+            var mergeFrom = mergeChoices.Length > 1
+                ? mergeChoices.FirstOrDefault(c => c.Voice == capturedVoice)
+                : null;
+            if (mergeFrom != null)
+            {
+                var capturedMergeFrom = mergeFrom;
+                var mergeBtn = new TextView(this)
+                {
+                    Text = L.T("合并"),
+                    TextSize = 12f,
+                    Gravity = GravityFlags.Center,
+                    Clickable = true,
+                    Focusable = true,
+                    Background = LiveNotesViewBuilder.MakeRounded(AppColors.PrimarySoft(this), 8 * dp),
+                    LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent)
+                    {
+                        RightMargin = (int)(4 * dp),
+                    },
+                };
+                mergeBtn.SetTypeface(Typeface.DefaultBold, TypefaceStyle.Bold);
+                mergeBtn.SetTextColor(new Color(ColorPrimary));
+                mergeBtn.SetPadding((int)(8 * dp), (int)(4 * dp), (int)(8 * dp), (int)(4 * dp));
+                mergeBtn.Click += (_, _) =>
+                {
+                    activeDialog?.Dismiss();
+                    activeDialog = SpeakerMergeDialog.Show(
+                        this,
+                        Model,
+                        sessionId,
+                        capturedMergeFrom,
+                        mergeChoices.Where(c => c.Voice != capturedMergeFrom.Voice).ToList(),
+                        isLiveSession,
+                        () =>
+                        {
+                            RefreshAll(allowSearchJump: false);
+                            ShowSpeakersManagerDialog();
+                        });
+                };
+                row.AddView(mergeBtn);
+            }
+
             var editBtn = new TextView(this)
             {
                 Text = "✎",
@@ -800,11 +896,15 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         }
 
         activeDialog?.Dismiss();
-        activeDialog = new MaterialAlertDialogBuilder(this)
+        var dlgBuilder = new MaterialAlertDialogBuilder(this)
             .SetTitle(L.F("发言人 · {0} 人", ordered.Count))!
             .SetView(scroll)!
-            .SetNegativeButton(L.T("关闭"), (_, _) => { })!
-            .Show();
+            .SetNegativeButton(L.T("关闭"), (_, _) => { })!;
+        if (Model.Store.CanUndoVoiceMerge(sessionId))
+        {
+            dlgBuilder.SetNeutralButton(L.T("撤销合并发言人"), (_, _) => UndoVoiceMergeAndToast());
+        }
+        activeDialog = dlgBuilder.Show();
     }
 
     private static string SpeakerDisplayShortLabel(SpeakerDisplayMode mode) => mode switch
@@ -922,16 +1022,21 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
 
         var names = SpeakerLabels.Names(session);
         var displayMode = Model.SpeakerDisplayFor(session);
-        var builtIn = Model.TemplateFor(session).BuiltIn;
+        var tpl = Model.TemplateFor(session);
+        var builtIn = tpl.BuiltIn;
         var isBusy = IsNotesBusyForSession();
         var serializedNotes = session.Notes is { IsEmpty: false } ? JsonSerializer.Serialize(session.Notes, Json.Options) : "";
         var snapshotsKey = session.Snapshots is { Count: > 0 }
             ? string.Join(";", session.Snapshots.Select(s => $"{s.Id}:{s.FileName}:{s.Caption}"))
             : "";
+        var scale = (float)AppSettings.ClampReadingScale(Model.Settings.ReadingScale);
+        var scalePct = ReadingScaleDialog.ScaleToPercent(scale);
         var key = string.Join("|",
             session.Id,
             Model.Store.GroupOf(session.Id) ?? "",
+            tpl.Id,
             L.Language,
+            scalePct,
             Model.Ai.HasKey,
             Model.Ai.Usable,
             isBusy,
@@ -953,6 +1058,19 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
                 ? L.T("在「设置 › AI 服务」里接入一个大模型后可以生成纪要。完整的双语内容在「逐字稿」里。")
                 : L.T("这场会议还没有纪要，点击「生成纪要」即可生成。");
 
+        Dictionary<string, TermReviewItem?>? review = null;
+        if (session.Notes is { IsEmpty: false } writtenNotes)
+        {
+            var context = Model.GlossaryFor(session.Id);
+            var view = Model.Glossary.ScopeView(context.Template, context.Project);
+            review = new Dictionary<string, TermReviewItem?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var noteTerm in GlossaryReview.ReviewTerms(writtenNotes))
+            {
+                review.TryAdd(noteTerm.Name, Model.GlossaryReview.Resolve(session.Id, noteTerm, context, Model.Glossary, view));
+            }
+        }
+        TermReviewItem? ResolveTerm(NoteTerm t) => review != null && review.TryGetValue(t.Name, out var found) ? found : null;
+
         notesSearch = LiveNotesViewBuilder.PopulateCards(
             this,
             notesContainer,
@@ -961,18 +1079,22 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
             names,
             builtIn,
             emptyMsg,
-            CreateTermLearnButton,
+            term => CreateTermReviewButton(session.Id, term, ResolveTerm(term)),
             searchQuery,
-            displayMode);
+            displayMode,
+            termAction: () => CreateReviewTermsButton(session.Id),
+            foldTerm: term => ResolveTerm(term)?.Status == TermReviewStatus.Known,
+            textScale: scale);
 
         // Prepend personal scratchpad and meeting snapshots cards at the top of Notes pane.
-        notesContainer.AddView(CreateUserNotesCard(session.UserNotes), 0);
-        notesContainer.AddView(CreateSnapshotsCard(session), 1);
+        notesContainer.AddView(CreateUserNotesCard(session.UserNotes, scale), 0);
+        notesContainer.AddView(CreateSnapshotsCard(session, scale), 1);
     }
 
-    private View CreateUserNotesCard(string? userNotes)
+    private View CreateUserNotesCard(string? userNotes, float scale)
     {
         var dp = Resources!.DisplayMetrics!.Density;
+        var metaScale = ReadingScaleDialog.MetaScale(scale);
         var card = new MaterialCardView(this)
         {
             LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
@@ -999,7 +1121,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         var title = new TextView(this)
         {
             Text = L.T("我的笔记"),
-            TextSize = 12.5f,
+            TextSize = 12.5f * metaScale,
             LayoutParameters = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f),
         };
         title.SetTypeface(null, TypefaceStyle.Bold);
@@ -1007,7 +1129,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         var action = new TextView(this)
         {
             Text = string.IsNullOrWhiteSpace(userNotes) ? L.T("添加") : L.T("编辑"),
-            TextSize = 12f,
+            TextSize = 12f * metaScale,
         };
         action.SetTextColor(new Color(ColorPrimary));
         head.AddView(title);
@@ -1019,7 +1141,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
             Text = string.IsNullOrWhiteSpace(userNotes)
                 ? L.T("记下你的重点或待确认问题，AI 整理纪要时会优先纳入。")
                 : userNotes.Trim(),
-            TextSize = 13.5f,
+            TextSize = 13.5f * scale,
         };
         body.SetTextColor(new Color(string.IsNullOrWhiteSpace(userNotes) ? AppColors.Faint(this) : AppColors.Ink(this)));
         body.SetPadding(0, (int)(6 * dp), 0, 0);
@@ -1030,9 +1152,10 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         return card;
     }
 
-    private View CreateSnapshotsCard(Session session)
+    private View CreateSnapshotsCard(Session session, float scale)
     {
         var dp = Resources!.DisplayMetrics!.Density;
+        var metaScale = ReadingScaleDialog.MetaScale(scale);
         var snaps = session.Snapshots ?? [];
         var card = new MaterialCardView(this)
         {
@@ -1059,7 +1182,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         var title = new TextView(this)
         {
             Text = snaps.Count > 0 ? $"{L.T("会议截图")}  ·  {L.F("{0} 张截图", snaps.Count)}" : L.T("会议截图"),
-            TextSize = 12.5f,
+            TextSize = 12.5f * metaScale,
             LayoutParameters = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f),
         };
         title.SetTypeface(null, TypefaceStyle.Bold);
@@ -1068,7 +1191,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         var addBtn = new TextView(this)
         {
             Text = $"＋ {L.T("添加")}",
-            TextSize = 12f,
+            TextSize = 12f * metaScale,
             Clickable = true,
             Focusable = true,
         };
@@ -1086,7 +1209,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
             var hint = new TextView(this)
             {
                 Text = L.T("截取会议画面（PPT / 流程图），可选 AI 识图融合进纪要"),
-                TextSize = 12.5f,
+                TextSize = 12.5f * scale,
                 Clickable = true,
                 Focusable = true,
             };
@@ -1618,18 +1741,72 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
             .Show();
     }
 
-    private View? CreateTermLearnButton(NoteTerm term)
+    private View CreateReviewTermsButton(string id)
     {
-        if (string.IsNullOrWhiteSpace(term.Name)) return null;
-        if (!Model.Store.TryGroupOf(sessionId, out var project)) return null;
+        var label = L.T("整理术语…");
+        if (Model.Store.Get(id) is { } session)
+        {
+            var pending = Model.GlossaryReview.Collect(
+                [session],
+                s => Model.GlossaryFor(s.Id),
+                Model.Glossary,
+                new HashSet<string>()).Count;
+            if (pending > 0) label = L.F("整理术语（{0}）…", pending);
+        }
 
+        return BuildTermActionButton(label, highlight: true, () =>
+        {
+            if (Model.Store.Get(id) is not { } current) return;
+            var items = Model.GlossaryReview.Collect(
+                [current],
+                s => Model.GlossaryFor(s.Id),
+                Model.Glossary,
+                new HashSet<string>(),
+                includeKnown: true);
+            OpenTermReview(id, items);
+        });
+    }
+
+    private View? CreateTermReviewButton(string id, NoteTerm term, TermReviewItem? item)
+    {
+        if (item == null || string.IsNullOrWhiteSpace(term.Name)) return null;
+        var label = item.Status switch
+        {
+            TermReviewStatus.Known => L.F("{0} · 编辑词条…", GlossaryScopeUi.ScopeName(Model.Store, item.Project)),
+            TermReviewStatus.NewMisheard => L.F("{0} · 补充误听…", GlossaryScopeUi.ScopeName(Model.Store, item.Project)),
+            TermReviewStatus.Similar or TermReviewStatus.Conflict => L.T("查看词库对照…"),
+            _ => L.T("编辑后加入…"),
+        };
+
+        return BuildTermActionButton(label, highlight: item.Status != TermReviewStatus.Known, () =>
+        {
+            var context = Model.GlossaryFor(id);
+            var current = GlossaryReview.ReviewTerms(Model.Store.Get(id)?.Notes)
+                .FirstOrDefault(t => Glossary.SameText(t.Name, term.Name.Trim()));
+            if (current == null)
+            {
+                RefreshAll(allowSearchJump: false);
+                return;
+            }
+            if (Model.GlossaryReview.Resolve(id, current, context, Model.Glossary) is not { } fresh) return;
+            if (fresh is { Status: TermReviewStatus.Known, Target: { } known })
+            {
+                StartActivity(GlossaryActivity.CreateIntent(this, known.Project, known.TermId));
+            }
+            else
+            {
+                OpenTermReview(id, [fresh]);
+            }
+        });
+    }
+
+    private MaterialButton BuildTermActionButton(string label, bool highlight, Action onClick)
+    {
         var dp = Resources!.DisplayMetrics!.Density;
-        var knows = Model.Glossary.KnowsIn(project, term.Name, term.Heard);
         var btn = new MaterialButton(this)
         {
-            Text = knows ? L.T("✓ 已在词库") : L.T("＋ 加入词库"),
+            Text = label,
             TextSize = 12f,
-            Enabled = !knows,
             InsetTop = 0,
             InsetBottom = 0,
             StrokeWidth = (int)Math.Max(1, dp),
@@ -1643,38 +1820,31 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         btn.SetPadding((int)(12 * dp), (int)(4 * dp), (int)(12 * dp), (int)(4 * dp));
         btn.CornerRadius = (int)(8 * dp);
 
-        if (knows)
+        if (highlight)
+        {
+            btn.SetTextColor(new Color(ColorPrimary));
+            btn.StrokeColor = ColorStateList.ValueOf(new Color(AppColors.PrimaryBorder(this)));
+            btn.BackgroundTintList = ColorStateList.ValueOf(new Color(AppColors.Surface(this)));
+        }
+        else
         {
             btn.SetTextColor(new Color(ColorOnAir));
             btn.StrokeColor = ColorStateList.ValueOf(new Color(AppColors.IsNight(this) ? Color.Rgb(0x25, 0x66, 0x51) : Color.Rgb(0xC6, 0xEB, 0xDC)));
             btn.BackgroundTintList = ColorStateList.ValueOf(new Color(AppColors.OnAirSoft(this)));
         }
-        else
-        {
-            btn.SetTextColor(new Color(ColorPrimary));
-            btn.StrokeColor = ColorStateList.ValueOf(new Color(AppColors.PrimaryBorder(this)));
-            btn.BackgroundTintList = ColorStateList.ValueOf(new Color(AppColors.Surface(this)));
-            btn.Click += (_, _) =>
-            {
-                if (LearnForMeeting(term.Name, term.Heard, term.Note))
-                    ShowToast(L.F("「{0}」已加入词库", term.Name));
-            };
-        }
-
+        btn.Click += (_, _) => onClick();
         return btn;
     }
 
-    private bool LearnForMeeting(string text, IEnumerable<string> misheard, string note = "")
+    private void OpenTermReview(string id, IReadOnlyList<TermReviewItem> terms, Action<int, string?>? onDone = null)
     {
-        if (!Model.Store.TryGroupOf(sessionId, out var project))
+        activeDialog?.Dismiss();
+        activeDialog = GlossaryCandidatesDialog.Show(this, Model, terms, id, (saved, lastText) =>
         {
-            ShowToast(L.T("会议已不存在。"));
-            return false;
-        }
-        var result = Model.Glossary.LearnIn(project, text, misheard, note);
-        if (result == GlossaryWriteResult.Saved) return true;
-        ShowToast(GlossaryScopeUi.Error(result));
-        return false;
+            glossaryRevision++;
+            onDone?.Invoke(saved, lastText);
+            RefreshAll(allowSearchJump: false);
+        });
     }
 
     private void RenderLines(Session session)
@@ -1944,7 +2114,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
 
         var input = new TextInputEditText(inputLayout.Context!)
         {
-            Text = LocalizedDisplayTitle(session),
+            Text = session.DisplayTitle,
             InputType = InputTypes.ClassText,
         };
         input.SetSingleLine(true);
@@ -1972,19 +2142,33 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         var voices = SpeakerLabels.VoiceNumbers(session);
         var names = SpeakerLabels.Names(session);
         var mode = Model.SpeakerDisplayFor(session);
+        var mergeChoices = SessionStore.SpeakerMergeChoices(session, mode);
+        var mergeFrom = !item.IsMe && mergeChoices.Length > 1
+            ? mergeChoices.FirstOrDefault(c => c.Voice == item.Voice)
+            : null;
+        var canUndoMerge = Model.Store.CanUndoVoiceMerge(sessionId);
 
-        var options = new List<(string Label, string Speaker, int? Voice, bool IsNew)>();
+        var options = new List<(string Label, string Speaker, int? Voice, int Action)>();
+        const int ActAssign = 0;
+        const int ActNew = 1;
+        const int ActMerge = 2;
+        const int ActUndoMerge = 3;
+
         var checkedIdx = -1;
         foreach (var (voiceId, number) in voices.OrderBy(kv => kv.Value))
         {
             var label = SpeakerLabels.Format(number, names.GetValueOrDefault(number), mode, num => L.F("发言人 {0}", num));
             if (!item.IsMe && item.Voice == voiceId) checkedIdx = options.Count;
-            options.Add((label, "them", voiceId, false));
+            options.Add((label, "them", voiceId, ActAssign));
         }
 
         if (item.IsMe) checkedIdx = options.Count;
-        options.Add((L.T("我"), "me", null, false));
-        options.Add((L.T("＋ 设为新发言人…"), "them", null, true));
+        options.Add((L.T("我"), "me", null, ActAssign));
+        options.Add((L.T("＋ 设为新发言人…"), "them", null, ActNew));
+        if (mergeFrom != null)
+            options.Add((L.T("并入其他发言人…"), "them", null, ActMerge));
+        if (canUndoMerge)
+            options.Add((L.T("撤销合并发言人"), "them", null, ActUndoMerge));
 
         var labels = options.Select(o => o.Label).ToArray();
         activeDialog?.Dismiss();
@@ -1995,9 +2179,26 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
                 (s as AndroidX.AppCompat.App.AlertDialog)?.Dismiss();
                 if (e.Which < 0 || e.Which >= options.Count) return;
                 var picked = options[e.Which];
-                if (picked.IsNew)
+                if (picked.Action == ActNew)
                 {
                     ShowNewSpeakerForLineDialog(item.Id);
+                    return;
+                }
+                if (picked.Action == ActMerge && mergeFrom != null)
+                {
+                    activeDialog = SpeakerMergeDialog.Show(
+                        this,
+                        Model,
+                        sessionId,
+                        mergeFrom,
+                        mergeChoices.Where(c => c.Voice != mergeFrom.Voice).ToList(),
+                        Model.Store.LiveId == sessionId,
+                        () => RefreshAll(allowSearchJump: false));
+                    return;
+                }
+                if (picked.Action == ActUndoMerge)
+                {
+                    UndoVoiceMergeAndToast();
                     return;
                 }
                 if (Model.ReassignLineSpeaker(sessionId, item.Id, picked.Speaker, picked.Voice))
@@ -2014,6 +2215,19 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         }
 
         activeDialog = builder.Show();
+    }
+
+    private void UndoVoiceMergeAndToast()
+    {
+        if (Model.UndoVoiceMerge(sessionId))
+        {
+            ShowToast(L.T("已撤销合并发言人"));
+            RefreshAll(allowSearchJump: false);
+        }
+        else
+        {
+            ShowToast(L.T("合并之后有其他改动，无法撤销。"));
+        }
     }
 
     private void ShowNewSpeakerForLineDialog(string lineId)
@@ -2285,21 +2499,23 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         var menu = new PopupMenu(this, exportBtn);
         menu.Menu.Add(0, 1, 0, L.T("Word 文档 (.docx)"));
         menu.Menu.Add(0, 2, 1, L.T("Markdown (.md)"));
-        menu.Menu.Add(0, 3, 2, L.T("纯文本 (.txt)"));
-        menu.Menu.Add(0, 5, 3, L.T("双语字幕 (.srt)"));
-        menu.Menu.Add(0, 6, 4, L.T("原文字幕 (.srt)"));
-        menu.Menu.Add(0, 7, 5, L.T("双语字幕 (.vtt)"));
-        menu.Menu.Add(0, 4, 6, L.T("会话包 (.zip)"));
+        menu.Menu.Add(0, 11, 2, L.T("HTML（不含图片）"));
+        menu.Menu.Add(0, 12, 3, L.T("HTML（含图片）"));
+        menu.Menu.Add(0, 3, 4, L.T("纯文本 (.txt)"));
+        menu.Menu.Add(0, 5, 5, L.T("双语字幕 (.srt)"));
+        menu.Menu.Add(0, 6, 6, L.T("原文字幕 (.srt)"));
+        menu.Menu.Add(0, 7, 7, L.T("双语字幕 (.vtt)"));
+        menu.Menu.Add(0, 4, 8, L.T("会话包 (.zip)"));
         // As on the desktop: a finished meeting with a local recording can save a copy of it.
         var recording = sessionId == (Model.Store.LiveId ?? Model.LiveSessionId)
             ? null
             : AudioArchive.FindAudioFile(Model.Store.SessionFolder(sessionId));
         if (CleanedOf(sessionId) is { Paragraphs.Count: > 0 })
         {
-            menu.Menu.Add(0, 9, 7, L.T("整理稿（Markdown）"));
-            menu.Menu.Add(0, 10, 8, L.T("整理稿（纯文本）"));
+            menu.Menu.Add(0, 9, 9, L.T("整理稿（Markdown）"));
+            menu.Menu.Add(0, 10, 10, L.T("整理稿（纯文本）"));
         }
-        if (recording != null) menu.Menu.Add(1, 8, 9, L.T("另存录音…"));
+        if (recording != null) menu.Menu.Add(1, 8, 11, L.T("另存录音…"));
         menu.MenuItemClick += (_, args) =>
         {
             if (args.Item?.ItemId == 8 && recording != null)
@@ -2312,6 +2528,8 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
                 1 => ExportFormat.Docx,
                 2 => ExportFormat.Markdown,
                 3 => ExportFormat.Text,
+                11 => ExportFormat.Html,
+                12 => ExportFormat.HtmlImages,
                 4 => ExportFormat.Zip,
                 5 => ExportFormat.SrtBilingual,
                 6 => ExportFormat.SrtSource,
@@ -2336,7 +2554,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
             ShowToast(L.T("本地录音已不存在。"));
             return;
         }
-        recordingSave.Save([source], session.StartedAt, LocalizedDisplayTitle(session), beforeDelete: false, _ => { });
+        recordingSave.Save([source], session.StartedAt, session.DisplayTitle, beforeDelete: false, _ => { });
     }
 
     private async Task ExportAndShareAsync(ExportFormat format)
@@ -2350,17 +2568,24 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         }
 
         snapshot.Cleaned ??= CleanedOf(sessionId);
+        if ((format == ExportFormat.Docx && !WordExport.CanExport(snapshot)) ||
+            (format is ExportFormat.Markdown or ExportFormat.Html or ExportFormat.HtmlImages or ExportFormat.Text && !TranscriptExport.CanExportMarkdown(snapshot)))
+        {
+            ShowToast(L.T("这场会议还没有对话内容"));
+            return;
+        }
         isExporting = true;
         if (exportBtn != null) exportBtn.Enabled = false;
 
         try
         {
-            var title = LocalizedDisplayTitle(snapshot);
             var defaultDisplay = Model.Settings.SpeakerDisplay;
             var (ext, mimeType, bytes) = await Task.Run(() => format switch
             {
                 ExportFormat.Docx => ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", WordExport.Create(snapshot, defaultDisplay)),
                 ExportFormat.Markdown => ("md", "text/markdown", Encoding.UTF8.GetBytes(TranscriptExport.Markdown(snapshot, defaultDisplay))),
+                ExportFormat.Html => ("html", "text/html", HtmlExport.Create(snapshot, defaultDisplay)),
+                ExportFormat.HtmlImages => ("html", "text/html", HtmlExport.Create(snapshot, defaultDisplay, Model.Store.SessionFolder(snapshot.Id))),
                 ExportFormat.Text => ("txt", "text/plain", Encoding.UTF8.GetBytes(TranscriptExport.Markdown(snapshot, defaultDisplay))),
                 ExportFormat.SrtBilingual => ("srt", "application/x-subrip", Encoding.UTF8.GetBytes(TranscriptExport.Srt(snapshot, TranscriptExport.SubtitleTrack.Bilingual, false, defaultDisplay))),
                 ExportFormat.SrtSource => ("srt", "application/x-subrip", Encoding.UTF8.GetBytes(TranscriptExport.Srt(snapshot, TranscriptExport.SubtitleTrack.SourceOnly, false, defaultDisplay))),
@@ -2373,10 +2598,10 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
 
             if (IsDestroyed || IsFinishing) return;
 
-            var safeName = AndroidExportHelper.SanitizeFileName(title, ext);
             try
             {
-                AndroidExportHelper.ShareBytes(this, safeName, bytes, mimeType);
+                var suffix = format is ExportFormat.CleanedMarkdown or ExportFormat.CleanedText ? L.T("整理稿") : null;
+                AndroidExportHelper.ShareMeeting(this, snapshot, "." + ext, bytes, mimeType, suffix);
             }
             catch (ActivityNotFoundException)
             {
@@ -2802,18 +3027,40 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
                 var right = rightInput.Text?.Trim() ?? "";
                 if (right.Length == 0) return;
 
-                if (heard.Length == 0 || heard == right)
+                if (!Model.Store.TryGroupOf(sessionId, out var project) || Model.Store.Get(sessionId) is not { } current)
                 {
-                    if (LearnForMeeting(right, []))
-                        ShowToast(L.F("「{0}」已加入词库", right));
+                    ShowToast(L.T("会议已不存在。"));
                     return;
                 }
-
-                if (!LearnForMeeting(right, [heard])) return;
-                var changed = replaceCheck.Checked ? Model.CorrectMeeting(sessionId, heard, right) : 0;
-                ShowToast(changed > 0
-                    ? L.F("已加入词库，这场会议改正了 {0} 处", changed)
-                    : L.F("「{0}」已加入词库", right));
+                var replaceEverywhere = replaceCheck.Checked && heard.Length > 0 && heard != right;
+                var context = new GlossaryContext(Model.TemplateFor(current).Id, project);
+                var noteTerm = new NoteTerm { Name = right, Heard = heard.Length == 0 || right == heard ? [] : [heard] };
+                var resolved = Model.GlossaryReview.Resolve(
+                    sessionId,
+                    noteTerm,
+                    context,
+                    Model.Glossary,
+                    respectIgnored: false,
+                    useAssociation: false);
+                if (resolved == null) return;
+                if (resolved is { Status: TermReviewStatus.Known, TargetTerm: { } known })
+                {
+                    if (replaceEverywhere)
+                    {
+                        var changed = Model.CorrectMeeting(sessionId, heard, known.Text);
+                        if (changed > 0) ShowToast(L.F("已加入词库，这场会议改正了 {0} 处", changed));
+                        RefreshAll(allowSearchJump: false);
+                    }
+                    return;
+                }
+                OpenTermReview(sessionId, [resolved with { Manual = true }], (saved, lastText) =>
+                {
+                    if (saved > 0 && replaceEverywhere && !string.IsNullOrEmpty(lastText))
+                    {
+                        var changed = Model.CorrectMeeting(sessionId, heard, lastText);
+                        if (changed > 0) ShowToast(L.F("已加入词库，这场会议改正了 {0} 处", changed));
+                    }
+                });
             })!
             .SetNegativeButton(L.T("取消"), (_, _) => { })!
             .Show()!;
@@ -2848,17 +3095,6 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         rightInput.TextChanged += (_, _) => UpdateDialogState();
     }
 
-    private static string LocalizedDisplayTitle(Session session)
-    {
-        if ((session.Renamed ?? !session.Title.StartsWith("会议 ")) || L.Language == "zh-CN")
-            return session.DisplayTitle;
-        var date = session.StartedAt.ToLocalTime();
-        var culture = CultureInfo.GetCultureInfo(L.Language);
-        return !string.IsNullOrEmpty(session.Notes?.Title)
-            ? date.ToString("m", culture) + " " + session.Notes.Title
-            : L.F("会议 {0}", date.ToString("g", culture));
-    }
-
     private void ShowToast(string message)
     {
         if (IsDestroyed || IsFinishing || string.IsNullOrWhiteSpace(message)) return;
@@ -2871,6 +3107,8 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
     {
         None,
         Docx,
+        Html,
+        HtmlImages,
         Markdown,
         Text,
         Zip,
@@ -2933,12 +3171,21 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
         Action<DetailLineItem> onEditClick) : RecyclerView.Adapter
     {
         private List<DetailLineItem> items = [];
+        private float textScale = 1f;
         private string? searchQuery;
         private int activeLinePos = -1;
         private bool activeInDst;
         private int activeOrdinal = -1;
 
         public override int ItemCount => items.Count;
+
+        public void SetTextScale(float scale)
+        {
+            var clamped = (float)AppSettings.ClampReadingScale(scale);
+            if (Math.Abs(textScale - clamped) < 0.001f) return;
+            textScale = clamped;
+            if (items.Count > 0) NotifyItemRangeChanged(0, items.Count);
+        }
 
         public void Submit(List<DetailLineItem> next)
         {
@@ -2988,6 +3235,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
                 var isActiveLine = position == activeLinePos;
                 vh.Bind(
                     items[position],
+                    textScale,
                     searchQuery,
                     isActiveLine && !activeInDst ? activeOrdinal : -1,
                     isActiveLine && activeInDst ? activeOrdinal : -1);
@@ -3069,9 +3317,10 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
                 dstText.LongClick += (_, e) => { TriggerLongClick(); e.Handled = true; };
             }
 
-            public void Bind(DetailLineItem item, string? query, int activeSrcOrdinal, int activeDstOrdinal)
+            public void Bind(DetailLineItem item, float scale, string? query, int activeSrcOrdinal, int activeDstOrdinal)
             {
                 var dp = ItemView.Resources!.DisplayMetrics!.Density;
+                var metaScale = ReadingScaleDialog.MetaScale(scale);
                 var speakerColor = new Color(item.SpeakerColor);
 
                 accentBar.Background = LiveNotesViewBuilder.MakeRounded(item.SpeakerColor, 2 * dp);
@@ -3083,12 +3332,15 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
 
                 speakerText.Text = item.Who;
                 speakerText.SetTextColor(speakerColor);
+                speakerText.SetTextSize(ComplexUnitType.Sp, 12f * metaScale);
 
                 speakerEditMark.Text = "▾";
                 speakerEditMark.Visibility = ViewStates.Visible;
                 speakerEditMark.SetTextColor(speakerColor);
+                speakerEditMark.SetTextSize(ComplexUnitType.Sp, 10.5f * metaScale);
 
                 timeText.Text = item.Time;
+                timeText.SetTextSize(ComplexUnitType.Sp, 11.5f * metaScale);
                 playBtn.Visibility = item.CanReplay ? ViewStates.Visible : ViewStates.Gone;
                 playBtn.ContentDescription = L.T("点击从此句原声回听");
                 editBtn.ContentDescription = L.T("编辑逐字稿");
@@ -3096,6 +3348,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
                 starBtn.SetTextColor(new Color(item.Starred ? AppColors.Warn() : AppColors.Faint()));
 
                 srcText.SetTranscriptText(item.Src, item.Fixes, query, activeSrcOrdinal);
+                srcText.SetTextSize(ComplexUnitType.Sp, 15f * scale);
                 var hasFixes = !string.IsNullOrEmpty(srcText.FixesSummary);
                 srcText.Clickable = hasFixes;
                 srcText.Focusable = hasFixes;
@@ -3103,6 +3356,7 @@ public sealed partial class SessionDetailActivity : AppCompatActivity
                 if (!string.IsNullOrEmpty(item.Dst))
                 {
                     GlossaryTextView.SetHighlightedText(dstText, item.Dst!, query, activeDstOrdinal);
+                    dstText.SetTextSize(ComplexUnitType.Sp, 14f * scale);
                     dstText.Visibility = ViewStates.Visible;
                 }
                 else

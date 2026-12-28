@@ -48,7 +48,7 @@ public sealed class MediaImportWindow : Window
         var panel = new StackPanel { Margin = new Thickness(24, 22, 24, 20) };
         panel.Children.Add(UiText.Bind(new TextBlock { FontSize = 20, FontWeight = FontWeight.SemiBold }, (TextBlock.TextProperty, () => L.T("导入音视频"))));
         panel.Children.Add(UiText.Bind(new TextBlock { Classes = { "helper" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 16) },
-            (TextBlock.TextProperty, () => L.T("使用本地模型识别，完成后可生成会议纪要"))));
+            (TextBlock.TextProperty, () => model.Settings.UseSonioxAsr ? SonioxFileUi.Route() : L.T("使用本地模型识别，完成后可生成会议纪要"))));
 
         // The drop target: a dashed card that lights up while a file is dragged over it.
         UiText.Set(file, ContentControl.ContentProperty, () => L.T("选择本地文件"));
@@ -194,10 +194,22 @@ public sealed class MediaImportWindow : Window
         try
         {
             var reporter = new Progress<double>(value => progress.Value = value);
-            ImportedId = await model.ImportMedia(input, remote, saveAudio, ShowStage, reporter, token);
+            var sonioxStages = new Progress<SonioxFileProgress>(stage =>
+            {
+                if (cancellation?.Token != token) return;
+                progress.IsIndeterminate = true;
+                Say(SonioxFileUi.Stage(stage));
+            });
+            ImportedId = await model.ImportMedia(input, remote, saveAudio, ShowStage, reporter, token,
+                () => SonioxFileUi.Confirm(this), sonioxStages);
         }
         catch (OperationCanceledException) { Say(L.T("已取消导入")); }
         catch (ModelsNotReadyException) { Say(L.T("导入失败") + " · " + L.T("请先完成识别模型下载")); }
+        catch (SonioxFileException known)
+        {
+            Log.Debug($"soniox import: failed ({known.Failure}, status={known.Status})");
+            Say(L.T("导入失败") + " · " + SonioxFileUi.Failure(known));
+        }
         catch (MediaImportException known)
         {
             Log.Debug($"import: failed {known.Failure}");

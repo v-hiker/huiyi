@@ -162,7 +162,9 @@ internal sealed partial class CliRun(CliParsed p, string roaming, string? dataGi
     {
         var s = Meeting(NeedPositional(0, "meeting id"));
         var format = TranscriptFormat(["md", "txt", "json"], "md");
-        if (s.Notes is not { IsEmpty: false }) throw new ExitException(CliExitCodes.NotFound, $"meeting {s.Id} has no notes yet");
+        if (s.Notes is not { IsEmpty: false } notes) throw new ExitException(CliExitCodes.NotFound, $"meeting {s.Id} has no notes yet");
+        if (format != "json" && !TranscriptExport.HasNotesBody(notes))
+            throw new ExitException(CliExitCodes.NotFound, $"meeting {s.Id} has no notes body to export");
         StdOut.Write(CliFormat.Notes(s, format));
         return 0;
     }
@@ -226,11 +228,16 @@ internal sealed partial class CliRun(CliParsed p, string roaming, string? dataGi
     {
         var s = Meeting(NeedPositional(0, "meeting id"));
         var format = (p.Value("format") ?? "").ToLowerInvariant();
-        string[] formats = ["md", "docx", "txt", "srt", "vtt", "json"];
+        string[] formats = ["md", "docx", "html", "html-images", "txt", "srt", "vtt", "json"];
         if (!formats.Contains(format)) throw new ExitException(CliExitCodes.Usage, $"--format must be one of {string.Join(", ", formats)}");
         var target = p.Value("o") ?? throw new ExitException(CliExitCodes.Usage, "export needs -o PATH");
+        if ((format == "docx" && !WordExport.CanExport(s)) || (format is "md" or "html" or "html-images" && !TranscriptExport.CanExportMarkdown(s)) ||
+            (format == "txt" && s.Lines.Count == 0 && s.Notes is { Terms.Count: > 0 } && !TranscriptExport.HasNotesBody(s.Notes)))
+            throw new ExitException(CliExitCodes.NotFound, $"meeting {s.Id} has no content to export");
         byte[] bytes;
         if (format == "docx") bytes = WordExport.Create(s);
+        else if (format is "html" or "html-images")
+            bytes = HtmlExport.Create(s, sessionFolder: format == "html-images" ? Path.Combine(roaming, "Sessions", s.Id) : null);
         else if (format == "md") bytes = new System.Text.UTF8Encoding(false).GetBytes(TranscriptExport.Markdown(s));
         else bytes = new System.Text.UTF8Encoding(false).GetBytes(CliFormat.Transcript(s, format));
         var full = Path.GetFullPath(target);

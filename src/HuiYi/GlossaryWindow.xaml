@@ -25,7 +25,7 @@
                     <TextBox x:Name="SearchBox" Tag="{local:Loc Key='搜索词条'}" Margin="0,10,0,0" TextChanged="Search_Changed"/>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" Margin="2,10,8,0">
-                    <Button Content="{local:Loc Key='＋ 添加词条'}" Style="{StaticResource PrimaryBtn}" Click="New_Click"/>
+                    <Button x:Name="NewBtn" Content="{local:Loc Key='＋ 添加词条'}" Style="{StaticResource PrimaryBtn}" Click="New_Click"/>
                     <Button x:Name="CandidatesBtn" Content="{local:Loc Key='从会议里找词'}" Style="{StaticResource Btn}" Margin="0,8,0,0" Click="Candidates_Click"/>
                     <Grid x:Name="ExchangeButtons" Margin="0,8,0,0">
                         <Grid.ColumnDefinitions>
@@ -48,6 +48,8 @@
         <DockPanel Grid.Column="1" Margin="28,20,24,16">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,2,0,0">
+                    <Button x:Name="CancelEditBtn" Content="{local:Loc Key='取消'}" Style="{StaticResource Btn}" Margin="0,0,8,0"
+                            Visibility="Collapsed" Click="CancelEdit_Click"/>
                     <Button x:Name="PromoteBtn" Content="{local:Loc Key='提升为全局…'}" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="Promote_Click"/>
                     <Button x:Name="DeleteBtn" Content="{local:Loc Key='删除'}" Style="{StaticResource DeleteBtn}" Margin="0,0,8,0" Click="Delete_Click"/>
                     <Button x:Name="SaveBtn" Content="{local:Loc Key='保存'}" Style="{StaticResource PrimaryBtn}" MinWidth="72" Click="Save_Click"/>
@@ -59,7 +61,7 @@
             </DockPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="0,0,8,0">
-                    <Border Style="{StaticResource Panel}">
+                    <Border x:Name="EditorPanel" Style="{StaticResource Panel}">
                         <StackPanel>
                             <Label x:Name="TermScopeLabel" Content="{local:Loc Key='所属范围'}" Target="{Binding ElementName=TermScopeBox}"
                                    Padding="0" FontWeight="SemiBold"/>

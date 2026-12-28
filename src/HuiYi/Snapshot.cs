@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using HuiYi.Localization;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -9,6 +11,22 @@ namespace HuiYi.App;
 /// checking the UI without taking over the desktop (and the capture-proof panels render too).
 public static class Snapshot
 {
+    private static void SaveSpeakerMergeConfirmation(string folder)
+    {
+        var example = new Session
+        {
+            VoiceNames = new() { ["1"] = "Daniel" },
+            Lines = Enumerable.Range(0, 18).Select(i => new TranscriptLine
+            {
+                Voice = i < 12 ? 1 : i < 16 ? 2 : i == 16 ? 3 : 4,
+                Src = "演示句子", T = i * 10, End = i * 10 + 7,
+            }).ToList(),
+        };
+        var speakers = SpeakerMergeWindow.Choices(example, SpeakerDisplayMode.Name);
+        Save(new SpeakerMergeWindow(speakers.Single(s => s.Voice == 4), speakers.Where(s => s.Voice != 4), live: false),
+            folder, "transcript-speaker-merge");
+    }
+
     public static async Task Run(AppModel model, string folder)
     {
         Directory.CreateDirectory(folder);
@@ -34,6 +52,7 @@ public static class Snapshot
 
         if (latest != null) SaveRecordingActions(model, latest, folder);
         Save(VoiceRenameWindow.MergeConfirmationForSnapshot(), folder, "voice-merge-confirmation");
+        SaveSpeakerMergeConfirmation(folder);
         Save(new SetupWindow(model), folder, "setup");
         var main = new MainWindow(model);
         Save(main, folder, "main-notes", keepOpen: true);
@@ -105,6 +124,7 @@ public static class Snapshot
         glossary.TryBox.Text = "我周五前改好网管配置，跟普丽雅确认后跑一轮鸭测。";
         Save(glossary, folder, "glossary");
         Save(GroupScopeWindow.ForSnapshot("支付项目", model.Templates, model.Glossary.TemplatesOf("支付项目")), folder, "glossary-scope");
+        if (Environment.GetCommandLineArgs().Contains("--demo")) VerifyGlossaryReview(model, folder);
 
         // Notes in a work template, with owners, deadlines and risks.
         // The open meeting's own notes when they use sections (the --demo one does), else a sample.
@@ -228,12 +248,14 @@ public static class Snapshot
     /// The meeting list with two meetings Ctrl-selected (the batch actions' highlight).
     private static void SaveMultiSelection(AppModel model, MainWindow main, string folder)
     {
-        var rows = main.SessionList.Items.OfType<SessionGroupNode>().SelectMany(g => g.Children)
-            .Where(r => r.Id != model.Store.LiveId).Take(2).ToList();
+        var groups = main.SessionList.Items.OfType<SessionGroupNode>().ToList();
+        var rows = groups.SelectMany(g => g.Children).Where(r => r.Id != model.Store.LiveId).Take(2).ToList();
         if (rows.Count == 2)
         {
             main.ApplyMeetingSelection(rows[0], System.Windows.Input.ModifierKeys.Control);
             main.ApplyMeetingSelection(rows[1], System.Windows.Input.ModifierKeys.Control);
+            foreach (var group in groups.Where(group => group.Children.Any(rows.Contains)))
+                group.IsExpanded = true;
         }
         Save(main, folder, "records-multiselect");
     }
@@ -278,6 +300,46 @@ public static class Snapshot
         {
             yield return child;
             foreach (var descendant in LogicalChildren(child)) yield return descendant;
+        }
+    }
+
+    private static void VerifyGlossaryReview(AppModel model, string folder)
+    {
+        var term = new NoteTerm { Name = "灯塔网关", Heard = ["灯塔网管"] };
+        var start = DateTime.UtcNow;
+        var id = model.Store.Import(new Session
+        {
+            StartedAt = start, EndedAt = start.AddMinutes(1),
+            Lines = [new() { Src = "灯塔网管" }], Notes = new() { Terms = [term] },
+        });
+        TermReviewItem Resolve() => model.GlossaryReview.Resolve(id, term, model.GlossaryFor(id), model.Glossary)!;
+        var review = new GlossaryCandidatesWindow(model, [Resolve()], meetingId: id);
+        Save(review, folder, "glossary-review", keepOpen: true);
+        var entry = new GlossaryTerm { Text = term.Name, Misheard = [.. term.Heard] };
+        if (model.Glossary.SaveIn(null, entry) != GlossaryWriteResult.Saved)
+            throw new InvalidOperationException("Could not seed the glossary review recheck.");
+        var submit = Children<Button>(review).Single(b => Equals(b.Content, L.F("加入所选（{0}）", 1)));
+        submit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (review.SavedCount != 0 || !Children<TextBlock>(review).Any(t => t.Text == L.F("已收录到{0}", L.T("全局词库"))))
+            throw new InvalidOperationException("The stale review did not show the refreshed glossary match.");
+        Save(review, folder, "glossary-review-rechecked");
+
+        var editor = new GlossaryWindow(model, termId: entry.Id, reviewItem: Resolve());
+        Prepare(editor);
+        editor.TextBox.Text = "我确认的旧草稿";
+        model.Store.SetNotes(id, new MeetingNotes { Terms = [new() { Name = term.Name, Heard = ["灯塔望关"] }] });
+        editor.SaveBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (editor.SaveBtn.IsEnabled || model.Glossary.Original(null, entry.Id)?.Text != term.Name)
+            throw new InvalidOperationException("The stale glossary editor did not block the write.");
+        Save(editor, folder, "glossary-editor-rechecked");
+    }
+
+    private static IEnumerable<T> Children<T>(DependencyObject root) where T : DependencyObject
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+        {
+            if (child is T match) yield return match;
+            foreach (var descendant in Children<T>(child)) yield return descendant;
         }
     }
 

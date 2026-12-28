@@ -22,7 +22,7 @@ public sealed class RecordingReader : IDisposable
 
     public RecordingReader(string path)
     {
-        stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         try
         {
             Span<byte> riff = stackalloc byte[12];

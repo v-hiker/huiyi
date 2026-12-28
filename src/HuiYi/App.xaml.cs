@@ -618,6 +618,12 @@ public partial class App : Application
             File.Copy(file, file.Replace(from, to), true);
     }
 
+    protected override void OnExit(ExitEventArgs e)
+    {
+        Model?.Shutdown();
+        base.OnExit(e);
+    }
+
     public void Quit()
     {
         Theme.Shutdown();

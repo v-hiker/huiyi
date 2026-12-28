@@ -42,7 +42,8 @@ public sealed class MediaImportWindow : Window
         UiText.Set(heading, "Text", () => L.T("导入音视频"));
         panel.Children.Add(heading);
         var sub = new TextBlock { Style = (Style)FindResource("Helper"), TextWrapping = TextWrapping.Wrap, Margin = new(0, 4, 0, 16) };
-        UiText.Set(sub, "Text", () => L.T("使用本地模型识别，完成后可生成会议纪要"));
+        UiText.Set(sub, "Text", () => model.Settings.UseSonioxAsr
+            ? SonioxFileUi.Route() : L.T("使用本地模型识别，完成后可生成会议纪要"));
         panel.Children.Add(sub);
 
         // The drop target: a dashed card that lights up while a file is dragged over it.
@@ -200,13 +201,24 @@ public sealed class MediaImportWindow : Window
                     _ => "正在识别音轨…",
                 }));
             });
+            var sonioxStages = new Progress<SonioxFileProgress>(stage =>
+            {
+                if (cancellation?.Token != token) return;
+                progress.IsIndeterminate = true;
+                UiText.Set(status, "Text", () => SonioxFileUi.Stage(stage));
+            });
             ImportedId = await model.ImportMedia(input, remote, saveAudio, ShowStage, reporter, token,
-                ConfirmFfmpegDownload, ffmpegStages);
+                ConfirmFfmpegDownload, ffmpegStages, () => SonioxFileUi.Confirm(this), sonioxStages);
         }
         catch (OperationCanceledException) { UiText.Set(status, "Text", () => L.T("已取消导入")); }
         catch (ModelsNotReadyException)
         {
             UiText.Set(status, "Text", () => L.T("导入失败") + " · " + L.T("请先完成识别模型下载"));
+        }
+        catch (SonioxFileException known)
+        {
+            Log.Debug($"soniox import: failed ({known.Failure}, status={known.Status})");
+            UiText.Set(status, "Text", () => L.T("导入失败") + " · " + SonioxFileUi.Failure(known));
         }
         catch (MediaImportException known)
         {

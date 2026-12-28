@@ -35,39 +35,33 @@ public static class NotesRenderer
     /// `displayMode`, and owners keep their voice's colour.
     public static UIElement Build(MeetingNotes n, DateTime start, double fontSize = 14, bool cards = false,
         IReadOnlyDictionary<int, string>? names = null, bool localizeHeadings = true, Func<NoteTerm, UIElement?>? termExtra = null,
-        SpeakerDisplayMode displayMode = SpeakerDisplayMode.Name)
+        SpeakerDisplayMode displayMode = SpeakerDisplayMode.Name, Func<UIElement>? termAction = null, Func<NoteTerm, bool>? foldTerm = null)
     {
-        TermExtra = termExtra;
         n = SpeakerLabels.FormatNotes(n, names ?? new Dictionary<int, string>(), displayMode, num => L.F("发言人 {0}", num));
         var k = new Look(cards, fontSize, start.ToLocalTime(), names);
         var root = new StackPanel();
         if (n.IsEmpty) return root;
 
-        Overview(root, n, k);
+        if (n.TemplateLayout == null || n.Summary.Length > 0) Overview(root, n, k);
         if (n.Topics.Count > 0) Timeline(root, n, k);
         // The template's parts in its order; each style has its own mark.
         foreach (var part in n.Parts().Where(p => p.Items.Count > 0))
-            Section(root, k, localizeHeadings ? L.T(part.Title) : part.Title, part.Items.Count, panel =>
-            {
-                for (var i = 0; i < part.Items.Count; i++)
-                {
-                    var it = part.Items[i];
-                    var mark = part.Style switch
-                    {
-                        "check" => Check(k),
-                        "todo" => Box(k),
-                        "warn" => Warn(k),
-                        _ => Dot(k),
-                    };
-                    panel.Children.Add(Item(k, mark, it.Text, it.Owner, it.T, top: i == 0 ? 0 : 7, due: it.Due));
-                }
-            });
+            Section(root, k, localizeHeadings && part.Owner == null ? L.T(part.Title) : part.Title, part.Items.Count,
+                panel => AddItems(panel, k, part));
         if (n.Terms.Count > 0)
             Section(root, k, L.T("人名与术语"), n.Terms.Count, panel =>
             {
+                if (termAction != null) panel.Children.Add(termAction());
                 var wrap = new WrapPanel();
-                foreach (var t in NoteTerm.Ordered(n.Terms)) wrap.Children.Add(Term(k, t, TermExtra?.Invoke(t)));
-                panel.Children.Add(wrap);
+                var known = new WrapPanel();
+                foreach (var term in NoteTerm.Ordered(n.Terms))
+                    (foldTerm?.Invoke(term) == true ? known : wrap).Children.Add(Term(k, term, termExtra?.Invoke(term)));
+                if (wrap.Children.Count > 0) panel.Children.Add(wrap);
+                if (known.Children.Count > 0) panel.Children.Add(new Expander
+                {
+                    Header = L.F("已收录（{0}）", known.Children.Count), Content = known,
+                    FontSize = 12, Margin = new Thickness(0, 4, 0, 0),
+                });
             });
         return SelectableText.MakeSelectable(root);
     }
@@ -145,11 +139,35 @@ public static class NotesRenderer
             for (var p = 0; p < t.Points.Count; p++)
                 body.Children.Add(Item(k, Dot(k), t.Points[p], null, t.PointTime(p), top: p == 0 ? 8 : 4));
             if (t.Fishbone is { } f) body.Children.Add(Causes(k, f));
+            foreach (var part in (t.Sections ?? []).Where(s => s.Items.Count > 0))
+            {
+                var heading = Label(k, part.Title);
+                heading.TextWrapping = TextWrapping.Wrap;
+                heading.Margin = new Thickness(0, 10, 0, 4);
+                body.Children.Add(heading);
+                AddItems(body, k, part);
+            }
             Grid.SetColumn(body, 1);
             row.Children.Add(body);
             list.Children.Add(row);
         }
         Section(root, k, L.T("议题"), n.Topics.Count, panel => panel.Children.Add(list));
+    }
+
+    private static void AddItems(StackPanel panel, Look k, NoteSection part)
+    {
+        for (var i = 0; i < part.Items.Count; i++)
+        {
+            var it = part.Items[i];
+            var mark = part.Style switch
+            {
+                "check" => Check(k),
+                "todo" => Box(k),
+                "warn" => Warn(k),
+                _ => Dot(k),
+            };
+            panel.Children.Add(Item(k, mark, it.Text, it.Owner, it.T, top: i == 0 ? 0 : 7, due: it.Due));
+        }
     }
 
     /// "Why": the question, then each cause; weakly supported ones fade.
@@ -239,7 +257,6 @@ public static class NotesRenderer
     }
 
     /// A name or term: bold name, what it is, and how recognition misheard it.
-    [ThreadStatic] private static Func<NoteTerm, UIElement?>? TermExtra;
 
     private static UIElement Term(Look k, NoteTerm t, UIElement? extra = null)
     {

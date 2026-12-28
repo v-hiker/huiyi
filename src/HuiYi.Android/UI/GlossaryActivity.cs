@@ -43,6 +43,7 @@ namespace HuiYi.App.UI;
 public sealed class GlossaryActivity : AppCompatActivity
 {
     public const string ExtraProjectId = "project_id";
+    public const string ExtraTermId = "term_id";
 
     private const string StateCurrentProject = "glossary_current_project";
     private const string StateFilterGroup = "glossary_filter_group";
@@ -68,12 +69,14 @@ public sealed class GlossaryActivity : AppCompatActivity
 
     private AndroidAppModel Model => HuiYiApplication.CurrentModel;
 
-    public static Intent CreateIntent(Context context, string? projectId = null)
+    public static Intent CreateIntent(Context context, string? projectId = null, string? termId = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         var intent = new Intent(context, typeof(GlossaryActivity));
         if (!string.IsNullOrWhiteSpace(projectId))
             intent.PutExtra(ExtraProjectId, projectId);
+        if (!string.IsNullOrWhiteSpace(termId))
+            intent.PutExtra(ExtraTermId, termId);
         return intent;
     }
 
@@ -134,6 +137,7 @@ public sealed class GlossaryActivity : AppCompatActivity
     private TextView? tryFixesText;
 
     private string? currentProject;
+    private string? pendingOpenTermId;
     private List<(string? Id, string Label)> projectScopeOptions = [];
     private string? projectScopeKey;
     private bool suppressProjectSpinner;
@@ -168,6 +172,9 @@ public sealed class GlossaryActivity : AppCompatActivity
             var extraProject = Intent?.GetStringExtra(ExtraProjectId);
             if (!string.IsNullOrWhiteSpace(extraProject) && Model.Store.HasGroup(extraProject))
                 currentProject = extraProject;
+            var extraTermId = Intent?.GetStringExtra(ExtraTermId);
+            if (!string.IsNullOrWhiteSpace(extraTermId))
+                pendingOpenTermId = extraTermId;
         }
 
         BindViews();
@@ -472,7 +479,7 @@ public sealed class GlossaryActivity : AppCompatActivity
         RenderLocalizedCopy(scopeTerms.Count);
         SyncSwitchState();
         var isGlobal = currentProject == null;
-        if (moreBtn != null) moreBtn.Visibility = isGlobal ? ViewStates.Visible : ViewStates.Gone;
+        if (moreBtn != null) moreBtn.Visibility = ViewStates.Visible;
         if (projectHintText != null) projectHintText.Visibility = isGlobal ? ViewStates.Gone : ViewStates.Visible;
         if (groupScroll != null) groupScroll.Visibility = isGlobal ? ViewStates.Visible : ViewStates.Gone;
         if (isGlobal)
@@ -487,6 +494,14 @@ public sealed class GlossaryActivity : AppCompatActivity
         RefreshTermList(scopeTerms);
         SyncTryCardVisibility();
         RefreshTryIt();
+
+        if (pendingOpenTermId is { } openId)
+        {
+            pendingOpenTermId = null;
+            var target = Model.Glossary.Original(currentProject, openId);
+            if (target != null) ShowTermEditorDialog(target);
+            else ShowToast(GlossaryScopeUi.Error(GlossaryWriteResult.Conflict));
+        }
     }
 
     private void RefreshProjectScopeSpinner()
@@ -495,7 +510,7 @@ public sealed class GlossaryActivity : AppCompatActivity
         if (currentProject != null && !Model.Store.HasGroup(currentProject))
             currentProject = null;
 
-        var groups = Model.Store.Groups;
+        var groups = SessionGroupOrder.ByName(Model.Store.Groups);
         var nextOptions = new List<(string? Id, string Label)>(groups.Count + 1)
         {
             (null, L.T("全局词库")),
@@ -943,7 +958,7 @@ public sealed class GlossaryActivity : AppCompatActivity
         {
             (null, L.T("全局词库")),
         };
-        foreach (var g in Model.Store.Groups)
+        foreach (var g in SessionGroupOrder.ByName(Model.Store.Groups))
             scopeOptions.Add((g.Id, L.F("项目：{0}", g.Name)));
         if (sourceProject != null && scopeOptions.All(o => o.Id != sourceProject))
             scopeOptions.Add((sourceProject, L.T("项目已不存在")));
@@ -1268,7 +1283,12 @@ public sealed class GlossaryActivity : AppCompatActivity
 
         void ExecuteMove()
         {
-            var (result, _) = Model.Glossary.MoveTerm(observed.Id, sourceProject, destination, observed, draft, existingTarget);
+            var (result, targetId) = Model.Glossary.MoveTerm(observed.Id, sourceProject, destination, out var pending, observed, draft, existingTarget);
+            if (result == GlossaryWriteResult.SourceRemovalFailed && pending != null)
+            {
+                ShowPendingMoveRetryDialog(editorDialog, pending, observed.Id, sourceProject, destination, targetId ?? draft.Id, draft);
+                return;
+            }
             if (result != GlossaryWriteResult.Saved)
             {
                 ShowToast(GlossaryScopeUi.Error(result == GlossaryWriteResult.ConfirmationRequired
@@ -1277,22 +1297,7 @@ public sealed class GlossaryActivity : AppCompatActivity
                 return;
             }
 
-            currentProject = destination;
-            if (currentProject == null)
-                selectedGroupFilter = FilterAll;
-            groupsRenderKey = null;
-            searchQuery = "";
-            if (searchInput != null)
-            {
-                suppressFieldEvents = true;
-                searchInput.Text = "";
-                suppressFieldEvents = false;
-                UpdateSearchClearVisibility();
-            }
-
-            editorDialog.Dismiss();
-            RefreshAll();
-            ShowToast(L.F("已保存到{0}", GlossaryScopeUi.ScopeName(Model.Store, currentProject)));
+            CompleteMove(editorDialog, observed.Id, sourceProject, destination, targetId ?? draft.Id, draft);
         }
 
         if (existingTarget != null)
@@ -1319,6 +1324,78 @@ public sealed class GlossaryActivity : AppCompatActivity
         }
 
         ExecuteMove();
+    }
+
+    private void ShowPendingMoveRetryDialog(
+        AndroidX.AppCompat.App.AlertDialog editorDialog,
+        Glossary.PendingMove pending,
+        string sourceTermId,
+        string? sourceProject,
+        string? destination,
+        string targetId,
+        GlossaryTerm draft)
+    {
+        if (IsDestroyed || IsFinishing) return;
+        subDialog?.Dismiss();
+        subDialog = new MaterialAlertDialogBuilder(this)
+            .SetTitle(L.T("重试"))!
+            .SetMessage(GlossaryScopeUi.Error(GlossaryWriteResult.SourceRemovalFailed))!
+            .SetCancelable(false)!
+            .SetPositiveButton(L.T("重试"), (_, _) =>
+            {
+                var removal = Model.Glossary.FinishMove(pending);
+                if (removal == GlossaryWriteResult.Saved)
+                {
+                    CompleteMove(editorDialog, sourceTermId, sourceProject, destination, targetId, draft);
+                    return;
+                }
+                if (removal == GlossaryWriteResult.SourceRemovalFailed)
+                {
+                    ShowPendingMoveRetryDialog(editorDialog, pending, sourceTermId, sourceProject, destination, targetId, draft);
+                    return;
+                }
+                ShowToast(removal == GlossaryWriteResult.Conflict
+                    ? L.T("原词条或目标词条已变更，未移除原词条。请重新选择词条。")
+                    : GlossaryScopeUi.Error(removal));
+                editorDialog.Dismiss();
+                RefreshAll();
+            })!
+            .SetNegativeButton(L.T("关闭"), (_, _) =>
+            {
+                editorDialog.Dismiss();
+                RefreshAll();
+            })!
+            .Show();
+    }
+
+    private void CompleteMove(
+        AndroidX.AppCompat.App.AlertDialog editorDialog,
+        string sourceTermId,
+        string? sourceProject,
+        string? destination,
+        string targetId,
+        GlossaryTerm draft)
+    {
+        var retargeted = Model.GlossaryReview.Retarget(new(sourceProject, sourceTermId), new(destination, targetId));
+        currentProject = destination;
+        if (currentProject == null)
+            selectedGroupFilter = FilterAll;
+        groupsRenderKey = null;
+        searchQuery = "";
+        if (searchInput != null)
+        {
+            suppressFieldEvents = true;
+            searchInput.Text = "";
+            suppressFieldEvents = false;
+            UpdateSearchClearVisibility();
+        }
+
+        var moved = Model.Glossary.Original(currentProject, targetId) ?? draft;
+        editorDialog.Dismiss();
+        RefreshAll();
+        var msg = L.F("「{0}」已移至{1}", moved.Text, GlossaryScopeUi.ScopeName(Model.Store, currentProject));
+        if (!retargeted) msg += "\n" + L.T("词条已移动，但未能更新候选记录。");
+        ShowToast(msg);
     }
 
     private void ShowConfirmSubDialog(string title, string message, string confirmLabel, Action onConfirmed)
@@ -1514,9 +1591,13 @@ public sealed class GlossaryActivity : AppCompatActivity
         if (moreBtn == null) return;
         activePopup?.Dismiss();
         var menu = new PopupMenu(this, moreBtn);
-        var importItem = menu.Menu.Add(0, 1, 0, isImporting ? L.T("导入中…") : L.T("导入词库"));
-        importItem?.SetEnabled(!isImporting);
-        menu.Menu.Add(0, 2, 1, L.T("导出词库"));
+        menu.Menu.Add(0, 3, 0, L.T("从会议里找词"));
+        if (currentProject == null)
+        {
+            var importItem = menu.Menu.Add(0, 1, 1, isImporting ? L.T("导入中…") : L.T("导入词库"));
+            importItem?.SetEnabled(!isImporting);
+            menu.Menu.Add(0, 2, 2, L.T("导出词库"));
+        }
         menu.MenuItemClick += (_, args) =>
         {
             switch (args.Item?.ItemId)
@@ -1526,6 +1607,10 @@ public sealed class GlossaryActivity : AppCompatActivity
                     break;
                 case 2:
                     ExportGlossary();
+                    break;
+                case 3:
+                    activeDialog?.Dismiss();
+                    activeDialog = GlossaryCandidatesDialog.ShowForLibrary(this, Model, (_, _) => RefreshAll());
                     break;
             }
         };
@@ -1967,6 +2052,7 @@ internal static class GlossaryScopeUi
         GlossaryWriteResult.ProjectDisabled => "项目词条已停用。启用后才能提升为全局。",
         GlossaryWriteResult.GlobalDisabled => "同名全局词条已停用，项目词条已保留。",
         GlossaryWriteResult.GlobalTemplateLimited => "同名全局词条限定了纪要模板，项目词条已保留。",
+        GlossaryWriteResult.GlobalSpellingConflict => "写法已被其他全局词条使用。修改后再提升。",
         GlossaryWriteResult.SourceRemovalFailed => "已写入目标词库，原词条未能移除。请重试。",
         _ => "保存失败，请检查数据目录的写入权限后重试。",
     });

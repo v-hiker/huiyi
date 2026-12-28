@@ -563,6 +563,8 @@ public sealed class AiProvidersActivity : AppCompatActivity
         var keyHint = view.FindViewById<TextView>(Resource.Id.providerKeyHint)!;
         var clearKeyBtn = view.FindViewById<MaterialButton>(Resource.Id.providerClearKeyBtn)!;
         var getKeyBtn = view.FindViewById<MaterialButton>(Resource.Id.providerGetKeyBtn)!;
+        var headersLayout = view.FindViewById<TextInputLayout>(Resource.Id.providerHeadersLayout)!;
+        var headersInput = view.FindViewById<TextInputEditText>(Resource.Id.providerHeadersInput)!;
         var activeLabel = view.FindViewById<TextView>(Resource.Id.providerActiveLabel)!;
         var activeSwitch = view.FindViewById<MaterialSwitch>(Resource.Id.providerActiveSwitch)!;
         var dialogPrivacy = view.FindViewById<TextView>(Resource.Id.providerPrivacyNote)!;
@@ -574,6 +576,8 @@ public sealed class AiProvidersActivity : AppCompatActivity
         modelLayout.Hint = L.T("模型");
         fetchModelsBtn.Text = L.T("获取模型列表");
         keyLayout.Hint = "API Key";
+        headersLayout.Hint = L.T("自定义请求头");
+        headersLayout.HelperText = L.T("每行一条，格式为 名称: 值（可选，用于兼容服务）");
         clearKeyBtn.Text = L.T("清除 Key");
         activeLabel.Text = L.T("设为当前使用");
         dialogPrivacy.Text = L.T("API Key 仅用 Android Keystore 加密保存于本机，绝不写入配置或日志。");
@@ -593,6 +597,7 @@ public sealed class AiProvidersActivity : AppCompatActivity
         modelInput.SetText(existing?.Model ?? initialPreset.Models.FirstOrDefault() ?? "", false);
         // Never prefill plaintext API key into the input field.
         keyInput.Text = "";
+        headersInput.Text = existing?.CustomHeaders ?? "";
 
         var isFirstProvider = Model.Settings.Providers.Count == 0;
         var isAlreadyActive = existing?.Id == currentActiveId;
@@ -822,6 +827,7 @@ public sealed class AiProvidersActivity : AppCompatActivity
                 Preset = preset.Id,
                 Name = preset.Name,
                 BaseUrl = normalizedUrl,
+                CustomHeaders = string.IsNullOrWhiteSpace(headersInput.Text) ? null : headersInput.Text.Trim(),
             };
 
             SetBusyState(true, dialog);
@@ -945,6 +951,7 @@ public sealed class AiProvidersActivity : AppCompatActivity
                 target.Name = resolvedName;
                 target.BaseUrl = normalizedUrl;
                 target.Model = modelName;
+                target.CustomHeaders = string.IsNullOrWhiteSpace(headersInput.Text) ? null : headersInput.Text.Trim();
 
                 if (addingNew) Model.Settings.Providers.Add(target);
 

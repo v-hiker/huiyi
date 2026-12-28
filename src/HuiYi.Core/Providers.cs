@@ -12,11 +12,53 @@ public sealed class AiProvider
     public string Name { get; set; } = "";
     public string BaseUrl { get; set; } = "";
     public string Model { get; set; } = "";
+    /// Optional extra HTTP headers (one "Name: Value" per line), never logged.
+    public string? CustomHeaders { get; set; }
 
     // Worked out from Preset, never saved: its request extras are a function, and writing one threw,
     // so settings.json kept its old content and new services were gone after a restart (issue #7).
     [System.Text.Json.Serialization.JsonIgnore]
     public ProviderPreset Info => ProviderPreset.Find(Preset);
+
+    private static readonly HashSet<string> FramingHeaders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Host", "Content-Length", "Content-Type", "Transfer-Encoding", "Connection",
+    };
+
+    /// Parse user-supplied HTTP headers ("Name: Value" per line). Skips blank/comment lines,
+    /// invalid token names, CR/LF in values, and framing headers that would corrupt the request.
+    public static List<(string Name, string Value)> ParseHeaders(string? raw)
+    {
+        var result = new List<(string Name, string Value)>();
+        if (string.IsNullOrWhiteSpace(raw)) return result;
+        foreach (var line in raw.Split(["\r\n", "\n", "\r"], StringSplitOptions.None))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed[0] == '#') continue;
+            var sep = trimmed.IndexOf(':');
+            if (sep <= 0) continue;
+            var name = trimmed[..sep].Trim();
+            var value = trimmed[(sep + 1)..].Trim();
+            if (name.Length == 0 || FramingHeaders.Contains(name)) continue;
+            if (!IsValidHeaderName(name)) continue;
+            if (value.Contains('\r') || value.Contains('\n')) continue;
+            result.Add((name, value));
+        }
+        return result;
+    }
+
+    private static bool IsValidHeaderName(string name)
+    {
+        foreach (var c in name)
+        {
+            if (c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9'
+                or '!' or '#' or '$' or '%' or '&' or '\'' or '*' or '+' or '-'
+                or '.' or '^' or '_' or '`' or '|' or '~')
+                continue;
+            return false;
+        }
+        return true;
+    }
 }
 
 /// A platform we know: where its OpenAI-compatible API lives, models worth suggesting, and the few

@@ -478,33 +478,36 @@ public sealed partial class SettingsWindow : Window
     private CancellationTokenSource? modelDownloadCts;
     private bool remoteAsrTesting;
     private bool remoteAsrKeyDirty;
+    private bool asrSettingsApplying;
     private const string CustomModelTag = "__custom__";
 
-    private RadioButton? asrLocal, asrRemote;
-    /// Which engine's settings are on show. Kept here, not read from asrRemote: a radio button in a
-    /// group reports being checked before the other one is unchecked, so on 本地识别 asrRemote still
-    /// read checked and the remote settings stayed (the page could not switch back).
-    private bool showingRemoteAsr;
+    private RadioButton? asrLocal, asrRemote, asrSoniox;
+    /// Which engine's settings are on show (0 = Local, 1 = Remote, 2 = Soniox). Kept here, not read
+    /// from the radio buttons: a radio button in a group reports being checked before the other one
+    /// is unchecked.
+    private int showingAsrTab;
     private TextBlock? asrBusyHint;
-    private StackPanel? localAsrPanel, remoteAsrPanel, asrModelList, asrLangPanel, remoteAsrModelRow;
+    private StackPanel? localAsrPanel, remoteAsrPanel, sonioxAsrPanel, asrModelList, asrLangPanel, remoteAsrModelRow;
     private ComboBox? asrThreadsBox;
     private ComboBox? asrLangBox, remoteProviderBox, remoteProtocolBox, remoteModelBox, remoteLangBox, remoteTimeoutBox;
     private TextBox? remoteUrlBox, remoteKeyBox, remoteCustomModelBox;
+    private TextBox? sonioxKeyBox, sonioxModelBox, sonioxLangBox;
     private DockPanel? remoteCustomModelRow, refineWarnRow;
-    private TextBlock? refineHint, remoteKeyHint, remoteStatus;
-    private CheckBox? remoteFallbackOn;
-    private Button? remoteTestBtn, remoteSaveBtn;
+    private TextBlock? refineHint, remoteKeyHint, remoteStatus, sonioxKeyHint, sonioxStatus;
+    private CheckBox? remoteFallbackOn, sonioxContinuousOn;
+    private Button? remoteTestBtn, remoteSaveBtn, sonioxSaveBtn;
 
     private Control BuildRecognition()
     {
         var s = model.Settings;
         var cfg = s.RemoteAsr;
-        showingRemoteAsr = s.UseRemoteAsr;
-        asrLocal = Seg(L.T("本地识别"), "asr", !s.UseRemoteAsr, () => _ = AsrEngineChanged(false));
-        asrRemote = Seg(L.T("远程 ASR"), "asr", s.UseRemoteAsr, () => _ = AsrEngineChanged(true));
-        var engine = SegBar(asrLocal, asrRemote);
+        showingAsrTab = s.UseSonioxAsr ? 2 : s.UseRemoteAsr ? 1 : 0;
+        asrLocal = Seg(L.T("本地识别"), "asr", showingAsrTab == 0, () => _ = AsrEngineChanged(0));
+        asrRemote = Seg(L.T("远程 ASR"), "asr", showingAsrTab == 1, () => _ = AsrEngineChanged(1));
+        asrSoniox = Seg(L.T("Soniox 实时"), "asr", showingAsrTab == 2, () => _ = AsrEngineChanged(2));
+        var engine = SegBar(asrLocal, asrRemote, asrSoniox);
         DockPanel.SetDock(engine, Dock.Right);
-        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8), Children = { engine, new TextBlock { Text = L.T("语音识别模型"), Classes = { "overline" }, Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center } } };
+        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8), Children = { engine, new TextBlock { Text = L.T("语音识别模型"), Classes = { "overline" }, Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap } } };
         asrBusyHint = new TextBlock { Classes = { "helper" }, Foreground = Palette.Solid(0xC0, 0x7A, 0x22), Text = L.T("结束当前会议后可切换或删除模型"), IsVisible = false };
 
         // Local
@@ -585,30 +588,63 @@ public sealed partial class SettingsWindow : Window
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0), Children = { remoteTestBtn, remoteSaveBtn, remoteStatus } },
             },
         };
+        // Soniox
+        sonioxKeyBox = Secret();
+        sonioxKeyHint = Helper();
+        sonioxModelBox = new TextBox { Width = 280, Text = s.SonioxAsrModel };
+        sonioxLangBox = new TextBox { Width = 280, Text = s.SonioxAsrLanguage };
+        sonioxContinuousOn = new CheckBox { Classes = { "switch" }, Content = L.T("持续连接（实验功能）"), IsChecked = s.SonioxContinuousStream, Margin = new Thickness(0, 10, 0, 0) };
+        sonioxSaveBtn = Btn(L.T("保存并应用"), "primary", () => _ = SaveSoniox());
+        sonioxStatus = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Foreground = Palette.Grey, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 0, 0) };
+        sonioxAsrPanel = new StackPanel
+        {
+            Margin = new Thickness(0, 4, 0, 0), IsVisible = false,
+            Children =
+            {
+                Helper(L.T("Soniox 会接收会议音频用于实时转写，并可能按用量收费。")),
+                Helper(L.T("启用 Soniox 前，请先下载本地识别模型。")),
+                Row(L.T("API Key"), sonioxKeyBox, 10),
+                sonioxKeyHint,
+                Row(L.T("模型名称"), sonioxModelBox),
+                Row(L.T("识别语言"), sonioxLangBox),
+                Helper(L.T("默认 auto（自动检测），也可填写语言代码，如 zh 或 en。")),
+                sonioxContinuousOn,
+                Helper(L.T("默认逐段发送语音。开启后边说边显示草稿，并按连接时长计费（含静音）。")),
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0), Children = { sonioxSaveBtn, sonioxStatus } },
+            },
+        };
         UpdateRemoteFieldStates();
+        UpdateSonioxKeyHint();
         RenderModels();
-        return Panel(head, asrBusyHint, localAsrPanel, remoteAsrPanel);
+        return Panel(head, asrBusyHint, localAsrPanel, remoteAsrPanel, sonioxAsrPanel);
     }
 
     private static (string, string)[] Protocols() =>
-        [(RemoteAsrProtocols.DeepSeek, "DeepSeek (/v1/tools/asr)"), (RemoteAsrProtocols.OpenAi, "OpenAI (/audio/transcriptions)")];
+        [(RemoteAsrProtocols.DeepSeek, "DeepSeek (/v1/tools/asr)"), (RemoteAsrProtocols.OpenAi, "OpenAI (/audio/transcriptions)"), (RemoteAsrProtocols.Bailian, "百炼 (/chat/completions)")];
 
     private void RenderModels()
     {
         RenderModelState();
         if (asrModelList == null || closing) return;
+        var s = model.Settings;
         var active = model.ActiveAsrModel;
         var busy = model.IsListening;
+        var canChangeAsr = !busy && downloadingModel == null && !asrSettingsApplying;
         asrBusyHint!.IsVisible = busy;
-        asrLocal!.IsEnabled = asrRemote!.IsEnabled = !busy && downloadingModel == null;
-        var showingRemote = showingRemoteAsr;
-        localAsrPanel!.IsVisible = !showingRemote;
+        asrLocal!.IsEnabled = asrRemote!.IsEnabled = asrSoniox!.IsEnabled = canChangeAsr;
+        var showingRemote = showingAsrTab == 1;
+        var showingSoniox = showingAsrTab == 2;
+        var showingLocal = !showingRemote && !showingSoniox;
+        localAsrPanel!.IsVisible = showingLocal;
         remoteAsrPanel!.IsVisible = showingRemote;
-        remoteSaveBtn!.IsEnabled = !busy && !remoteAsrTesting;
-        remoteTestBtn!.IsEnabled = !remoteAsrTesting;
-        asrLangPanel!.IsVisible = !showingRemote && AsrModels.IsWhisper(active);
-        asrLangBox!.IsEnabled = !busy && downloadingModel == null;
-        asrThreadsBox!.IsEnabled = !busy && downloadingModel == null;
+        sonioxAsrPanel!.IsVisible = showingSoniox;
+        sonioxAsrPanel.IsEnabled = canChangeAsr;
+        remoteSaveBtn!.IsEnabled = canChangeAsr && !remoteAsrTesting;
+        remoteTestBtn!.IsEnabled = !asrSettingsApplying && !remoteAsrTesting;
+        sonioxSaveBtn!.IsEnabled = canChangeAsr;
+        asrLangPanel!.IsVisible = showingLocal && AsrModels.IsWhisper(active);
+        asrLangBox!.IsEnabled = canChangeAsr && !s.UseRemoteAsr && !s.UseSonioxAsr;
+        asrThreadsBox!.IsEnabled = asrLangBox.IsEnabled;
         UpdateRefineHint();
 
         asrModelList.Children.Clear();
@@ -679,27 +715,51 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
-    private async Task AsrEngineChanged(bool wantRemote)
+    private void SelectActiveAsrEngine()
     {
-        if (loading || asrRemote == null) return;
+        if (asrLocal == null || asrRemote == null || asrSoniox == null) return;
+        var was = loading;
+        loading = true;
+        var s = model.Settings;
+        showingAsrTab = s.UseSonioxAsr ? 2 : s.UseRemoteAsr ? 1 : 0;
+        asrLocal.IsChecked = showingAsrTab == 0;
+        asrRemote.IsChecked = showingAsrTab == 1;
+        asrSoniox.IsChecked = showingAsrTab == 2;
+        loading = was;
+    }
+
+    private async Task AsrEngineChanged(int tab)
+    {
+        if (loading || asrRemote == null || asrSoniox == null || asrSettingsApplying) return;
         if (model.IsListening)
         {
             model.Say(L.T("结束当前会议后可切换或删除模型"));
-            var was = loading;
-            loading = true;
-            asrLocal!.IsChecked = !model.Settings.UseRemoteAsr;
-            asrRemote.IsChecked = model.Settings.UseRemoteAsr;
-            loading = was;
-            showingRemoteAsr = model.Settings.UseRemoteAsr;
+            SelectActiveAsrEngine();
             return;
         }
-        showingRemoteAsr = wantRemote;
-        RenderModels();
-        if (!wantRemote && model.Settings.UseRemoteAsr)
+        showingAsrTab = tab;
+        var s = model.Settings;
+        if (tab != 0 || (!s.UseSonioxAsr && !s.UseRemoteAsr))
         {
-            await model.ApplyRemoteAsrSettings(useRemote: false, model.Settings.RemoteAsr);
+            // Choosing a cloud tab opens its form; only Save and Apply changes the active recognizer.
+            if (tab == 2 && sonioxStatus != null) sonioxStatus.Text = "";
             RenderModels();
-            model.Say(L.T("已切换回本机语音识别"));
+            return;
+        }
+        asrSettingsApplying = true;
+        RenderModels();
+        try
+        {
+            var ok = s.UseSonioxAsr
+                ? await model.ApplySonioxAsrSettings(false, s.SonioxAsrModel, s.SonioxAsrLanguage, s.SonioxContinuousStream)
+                : await model.ApplyRemoteAsrSettings(useRemote: false, s.RemoteAsr);
+            SelectActiveAsrEngine();
+            if (ok) model.Say(L.T("已切换回本机语音识别"));
+        }
+        finally
+        {
+            asrSettingsApplying = false;
+            RenderModels();
         }
     }
 
@@ -710,9 +770,9 @@ public sealed partial class SettingsWindow : Window
         if (!int.TryParse(tag, out var threads)) return;
         threads = AppSettings.ClampAsrThreads(threads);
         if (threads == AppSettings.ClampAsrThreads(model.Settings.AsrThreads)) return;
-        if (model.IsListening)
+        if (model.IsListening || model.Settings.UseRemoteAsr || model.Settings.UseSonioxAsr)
         {
-            model.Say(L.T("结束当前会议后可切换或删除模型"));
+            if (model.IsListening) model.Say(L.T("结束当前会议后可切换或删除模型"));
             Fill(asrThreadsBox!, AsrThreadChoices(), AppSettings.ClampAsrThreads(model.Settings.AsrThreads).ToString());
             return;
         }
@@ -812,6 +872,7 @@ public sealed partial class SettingsWindow : Window
     private async Task SaveRemote()
     {
         if (model.IsListening) { model.Say(L.T("结束当前会议后可切换或删除模型")); return; }
+        if (asrSettingsApplying) return;
         var cfg = ReadRemoteForm();
         if (!cfg.HasValidEndpoint())
         {
@@ -826,9 +887,10 @@ public sealed partial class SettingsWindow : Window
             remoteStatus.Text = L.T("请先填写远程 ASR 的 API Key");
             return;
         }
-        remoteSaveBtn!.IsEnabled = false;
+        asrSettingsApplying = true;
         remoteStatus!.Foreground = Palette.Grey;
         remoteStatus.Text = L.T("正在保存并应用…");
+        RenderModels();
         try
         {
             var key = (remoteKeyBox!.Text ?? "").Trim();
@@ -843,7 +905,6 @@ public sealed partial class SettingsWindow : Window
                 remoteAsrKeyDirty = false;
             }
             UpdateRemoteFieldStates();
-            RenderModels();
             if (ok)
             {
                 remoteStatus.Foreground = Palette.OnAir;
@@ -853,7 +914,67 @@ public sealed partial class SettingsWindow : Window
         }
         finally
         {
-            remoteSaveBtn.IsEnabled = !model.IsListening && !remoteAsrTesting;
+            asrSettingsApplying = false;
+            RenderModels();
+        }
+    }
+
+    private void FillSonioxForm()
+    {
+        var s = model.Settings;
+        if (sonioxModelBox != null) sonioxModelBox.Text = s.SonioxAsrModel;
+        if (sonioxLangBox != null) sonioxLangBox.Text = s.SonioxAsrLanguage;
+        if (sonioxContinuousOn != null) sonioxContinuousOn.IsChecked = s.SonioxContinuousStream;
+    }
+
+    private void UpdateSonioxKeyHint()
+    {
+        if (sonioxKeyHint == null) return;
+        var hasKey = !string.IsNullOrWhiteSpace(AIKey.Read(SonioxRecognizer.KeyId));
+        sonioxKeyHint.Text = hasKey
+            ? L.T("已保存加密密钥（留空保持不变）")
+            : L.T("密钥仅加密保存在本机，不会写入设置、日志或导出文件。");
+    }
+
+    private async Task SaveSoniox()
+    {
+        if (model.IsListening || asrSettingsApplying) return;
+        var typedKey = (sonioxKeyBox!.Text ?? "").Trim();
+        if (typedKey.Length == 0 && string.IsNullOrWhiteSpace(AIKey.Read(SonioxRecognizer.KeyId)))
+        {
+            sonioxStatus!.Foreground = Palette.Warn;
+            sonioxStatus.Text = L.T("请先填写 Soniox 的 API Key");
+            sonioxKeyBox.Focus();
+            return;
+        }
+        var asrModel = (sonioxModelBox!.Text ?? "").Trim();
+        var language = (sonioxLangBox!.Text ?? "").Trim();
+        var continuousStream = sonioxContinuousOn!.IsChecked == true;
+        asrSettingsApplying = true;
+        sonioxStatus!.Foreground = Palette.Grey;
+        sonioxStatus.Text = L.T("正在保存并应用…");
+        RenderModels();
+        try
+        {
+            var ok = await model.ApplySonioxAsrSettings(true,
+                asrModel.Length == 0 ? SonioxRecognizer.DefaultModel : asrModel,
+                language.Length == 0 ? "auto" : language, continuousStream,
+                apiKey: typedKey.Length == 0 ? null : typedKey);
+            if (ok)
+            {
+                sonioxKeyBox.Text = "";
+                FillSonioxForm();
+            }
+            UpdateSonioxKeyHint();
+            sonioxStatus.Foreground = ok ? Palette.OnAir : Palette.Warn;
+            sonioxStatus.Text = ok
+                ? L.T("已启用 Soniox 实时识别")
+                : L.T("无法应用 Soniox 设置，请重试。");
+        }
+        finally
+        {
+            asrSettingsApplying = false;
+            RenderModels();
         }
     }
 
@@ -918,7 +1039,7 @@ public sealed partial class SettingsWindow : Window
     private ComboBox? activeBox, presetBox, templateDefaultBox;
     private TextBlock? keyState, presetHint, keyHint, modelHint;
     private Border? editorCard;
-    private TextBox? nameBox, urlBox, keyBox;
+    private TextBox? nameBox, urlBox, keyBox, headersBox;
     private AutoCompleteBox? modelBox;
     private Button? keyLink, fetchBtn, saveProviderBtn;
 
@@ -951,6 +1072,7 @@ public sealed partial class SettingsWindow : Window
         fetchBtn = Btn(L.T("获取模型列表"), "ghost", () => _ = FetchModels());
         DockPanel.SetDock(fetchBtn, Dock.Right);
         modelHint = new TextBlock { Classes = { "helper" }, Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
+        headersBox = new TextBox { Width = 280, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 56, MaxHeight = 100 };
         saveProviderBtn = Btn(L.T("保存并验证"), "primary", () => _ = SaveProvider());
         DockPanel.SetDock(saveProviderBtn, Dock.Right);
         var delete = Btn(L.T("删除这个服务"), "deleteText", () => _ = DeleteProvider());
@@ -963,6 +1085,8 @@ public sealed partial class SettingsWindow : Window
             new DockPanel { Margin = new Thickness(0, 4, 0, 4), Children = { keyLink, keyHint } },
             Row(L.T("模型"), modelBox),
             new DockPanel { Margin = new Thickness(0, 2, 0, 0), Children = { fetchBtn, modelHint } },
+            Row(L.T("自定义请求头"), headersBox),
+            Helper(L.T("每行一条，格式为 名称: 值（可选，用于兼容服务）")),
             new DockPanel { Margin = new Thickness(0, 14, 0, 0), Children = { saveProviderBtn, delete } },
             Helper(L.T("key 加密保存在这台电脑上，不会出现在日志和导出文件里。")));
 
@@ -1023,6 +1147,7 @@ public sealed partial class SettingsWindow : Window
         nameBox!.Text = p.Name;
         urlBox!.Text = p.BaseUrl;
         keyBox!.Text = "";
+        headersBox!.Text = p.CustomHeaders ?? "";
         SetModels(p.Info.Models, p.Model);
         loading = was;
         RenderPresetHints(p.Info, p.Id);
@@ -1119,6 +1244,7 @@ public sealed partial class SettingsWindow : Window
         editing.BaseUrl = url.TrimEnd('/');
         urlBox.Text = editing.BaseUrl;
         editing.Model = (modelBox!.Text ?? "").Trim();
+        editing.CustomHeaders = string.IsNullOrWhiteSpace(headersBox!.Text) ? null : headersBox.Text.Trim();
         if ((keyBox!.Text ?? "").Trim() is { Length: > 0 } key) AIKey.Save(editing.Id, key);
         keyBox.Text = "";
         model.SaveSettings(editing.Id);
@@ -1209,12 +1335,15 @@ public sealed partial class SettingsWindow : Window
         var detect = Panel(Overline(L.T("开会检测提醒")),
             Switch(L.T("检测到会议软件通话时，提醒我开始记录"), s.MeetingDetectPrompt, on => { s.MeetingDetectPrompt = on; Save(); }),
             Helper(L.T("当 Zoom、Teams、腾讯会议、飞书、钉钉等占用麦克风且会译未在录制时，弹出轻量提示，绝不自动偷录。")));
+        var screen = Panel(Overline(L.T("屏幕常亮")),
+            Switch(L.T("开会时保持屏幕常亮"), s.KeepScreenOn, on => { s.KeepScreenOn = on; Save(); }),
+            Helper(L.T("收听会议期间防止自动息屏或休眠，方便持续查看实时字幕和逐字稿；结束会议后恢复系统默认设置。")));
         var audio = Panel(Overline(L.T("本机录音回听")),
             Switch(L.T("会后保留本机压缩录音，支持逐字稿点句回听（默认关闭）"), s.KeepAudio, on => { s.KeepAudio = on; Save(); }),
             Helper(L.T("录音只保存在本机，从不同步。压缩录音每小时约 20 MB，默认保留 30 天，可在下方调整。")),
             Row(L.T("录音自动清理"), Combo([("7", L.T("7 天后自动清理")), ("30", L.T("30 天后自动清理")), ("90", L.T("90 天后自动清理")), ("0", L.T("不自动清理"))],
                 s.AudioRetentionDays.ToString(), tag => { s.AudioRetentionDays = int.TryParse(tag, out var d) ? d : 30; Save(); }, 160), 10));
-        return Pages(end, detect, audio);
+        return Pages(end, detect, screen, audio);
     }
 
     // MARK: 云同步
@@ -1619,7 +1748,8 @@ public sealed partial class SettingsWindow : Window
     {
         if (modelState == null) return;
         var s = model.Settings;
-        modelState.Text = s.UseRemoteAsr ? L.F("当前模型：远程 · {0}", L.T(RemoteAsrPresets.Find(s.RemoteAsr.Provider).NameKey))
+        modelState.Text = s.UseSonioxAsr ? L.F("当前模型：Soniox · {0}", s.SonioxAsrModel)
+            : s.UseRemoteAsr ? L.F("当前模型：远程 · {0}", L.T(RemoteAsrPresets.Find(s.RemoteAsr.Provider).NameKey))
             : model.ModelsReady ? L.F("当前模型：{0}", L.T(AsrModels.InfoOf(model.ActiveAsrModel).NameKey))
             : L.T("识别模型未下载，首次收听前会自动下载");
     }

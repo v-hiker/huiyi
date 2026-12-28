@@ -35,6 +35,10 @@ jobs:
       - name: Render every window off screen
         run: dotnet src/HuiYi.Mac/bin/Release/net8.0/HuiYi.dll --snapshot "$RUNNER_TEMP/shots" --demo
 
+      - name: Prepare the VAD model for recording tests
+        shell: bash
+        run: bash scripts/ci-recording-vad.sh
+
       - name: Run unit tests
         run: dotnet test tests/HuiYi.Tests -c Release --no-build
 

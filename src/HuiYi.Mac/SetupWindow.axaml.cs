@@ -306,6 +306,7 @@ public partial class SetupWindow : Window
     [
         (RemoteAsrProtocols.DeepSeek, "DeepSeek (/v1/tools/asr)"),
         (RemoteAsrProtocols.OpenAi, "OpenAI (/audio/transcriptions)"),
+        (RemoteAsrProtocols.Bailian, "百炼 (/chat/completions)"),
     ];
 
     private void InitSetupRemoteUi()

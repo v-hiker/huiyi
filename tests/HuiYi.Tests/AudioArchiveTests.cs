@@ -7,12 +7,14 @@ public sealed class AudioArchiveTests
 {
     [Theory]
     [InlineData("  项目<周>:会/\\|?*\". ..\t  ", ".m4a", "项目周会")]
-    [InlineData("\u0001\t . . ", ".wav", "audio")]
     [InlineData("CON", ".opus", "CON")]
+    [InlineData("aux.Report", ".m4a", "_aux.Report")]
+    [InlineData("LPT².计划", ".wav", "_LPT².计划")]
+    [InlineData("a<b>c:d\"e/f\\g|h?i*j\u001fk", ".m4a", "abcdefghijk")]
     public void RecordingNameUsesLocalStartAndKeepsArchiveExtension(string title, string extension, string clean)
     {
         var local = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Local);
-        Assert.Equal($"2026-01-02_03-04_{clean}{extension}",
+        Assert.Equal($"{clean}_2026-01-02{extension}",
             RecordingBackup.SuggestedFileName(local.ToUniversalTime(), title, "audio" + extension));
     }
 
@@ -20,8 +22,8 @@ public sealed class AudioArchiveTests
     public void RecordingNameTruncatesWithoutSplittingUnicodeCharacters()
     {
         var local = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Local);
-        var title = new string('会', 99);
-        Assert.Equal($"2026-01-02_03-04_{title}.wav", RecordingBackup.SuggestedFileName(local, title + "🎙️会议", "audio.wav"));
+        var title = new string('A', 99);
+        Assert.Equal($"{title}_2026-01-02.wav", RecordingBackup.SuggestedFileName(local, title + "🎙️会议", "audio.wav"));
     }
 
     [Theory]
@@ -96,10 +98,52 @@ public sealed class AudioArchiveTests
     }
 
     [Fact]
-    public void RecordingNameDropsWindowsInvalidCharactersOnEveryPlatform()
+    public void NewRecordingFollowsGeneratedAndExplicitTitlesWithoutRenamingLegacyRecordings()
     {
-        var name = RecordingBackup.SuggestedFileName(DateTime.Now, "a<b>c:d\"e/f\\g|h?i*j\u001fk", "audio.m4a");
-        Assert.EndsWith("_abcdefghijk.m4a", name);
+        var root = Directory.CreateTempSubdirectory("HuiYi-named-recording-");
+        try
+        {
+            var store = new SessionStore(root.FullName);
+            var session = store.Begin();
+            store.Mutate(session.Id, s => s.Lines.Add(new TranscriptLine { Id = "1", Src = "测试" }));
+            store.End();
+            var folder = store.SessionFolder(session.Id);
+            var localDate = session.StartedAt.ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            var legacy = Path.Combine(folder, "audio.opus");
+            File.WriteAllBytes(legacy, [.. Enumerable.Repeat((byte)43, 100)]);
+            var expected = session.SuggestedFileName(".wav");
+
+            var archive = store.ArchiveRecording(session.Id, [], (staging, _) =>
+            {
+                var wav = Path.Combine(staging, "audio.wav");
+                using var writer = new Pcm16WavWriter(wav);
+                writer.Write(new float[128]);
+                return wav;
+            });
+            Assert.Equal(expected, Path.GetFileName(archive));
+            store.SetHasAudio(session.Id, true);
+
+            store.SetNotes(session.Id, new MeetingNotes { Title = "评审", Final = true });
+            var generated = Path.Combine(folder, $"评审_{localDate}.wav");
+            Assert.False(File.Exists(archive));
+            Assert.True(File.Exists(generated));
+
+            var occupied = Path.Combine(folder, $"评审 1月2日_{localDate}.wav");
+            File.WriteAllText(occupied, "Keep me");
+            store.Rename(session.Id, "评审 1月2日");
+            var renamed = Path.Combine(folder, $"评审 1月2日_{localDate} (2).wav");
+            Assert.False(File.Exists(generated));
+            Assert.Equal("Keep me", File.ReadAllText(occupied));
+            Assert.Equal(new[] { legacy, renamed }, AudioArchive.FindAudioFiles(folder));
+
+            // Retention uses each recording's age, not the playback order.
+            File.SetLastWriteTimeUtc(legacy, DateTime.UtcNow.AddDays(-40));
+            Assert.Equal(1, AudioArchive.PruneExpired(store, 30));
+            Assert.False(File.Exists(legacy));
+            Assert.True(store.Snapshot(session.Id)!.HasAudio);
+            Assert.Equal(renamed, AudioArchive.FindAudioFile(folder));
+        }
+        finally { root.Delete(recursive: true); }
     }
 
 #if !WINDOWS

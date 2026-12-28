@@ -180,10 +180,15 @@ public static class MeetingQa
                 var n = SpeakerLabels.FormatNotes(rawNotes, names, mode);
                 if (!string.IsNullOrWhiteSpace(n.Summary))
                     chunk.AppendLine("Summary: " + n.Summary);
-                foreach (var part in n.Parts().Where(p => p.Items.Count > 0))
+                foreach (var topic in n.Topics)
+                    AppendSections(topic.Sections ?? [], topic.Title + " / ");
+                AppendSections(n.Parts(), "");
+
+                void AppendSections(IEnumerable<NoteSection> sections, string prefix)
                 {
-                    chunk.AppendLine(part.Title + ": " + string.Join("; ", part.Items.Take(6).Select(i =>
-                        i.Text + (string.IsNullOrWhiteSpace(i.Owner) ? "" : $"({i.Owner})"))));
+                    foreach (var part in sections.Where(p => p.Items.Count > 0))
+                        chunk.AppendLine(prefix + part.Title + ": " + string.Join("; ", part.Items.Take(6).Select(i =>
+                            i.Text + (string.IsNullOrWhiteSpace(i.Owner) ? "" : $"({i.Owner})"))));
                 }
             }
 

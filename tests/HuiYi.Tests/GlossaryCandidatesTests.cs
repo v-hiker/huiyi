@@ -16,6 +16,35 @@ public class GlossaryCandidatesTests
         new() { Id = id, Notes = new MeetingNotes { Terms = [.. terms] } };
 
     [Fact]
+    public void ReviewDeduplicatesSourcesAndAliasesWithinEachProjectAndRanksCorrectionsFirst()
+    {
+        var review = new GlossaryReview(Path.Combine(Path.GetTempPath(), "huiyi-review-" + Guid.NewGuid().ToString("N") + ".json"));
+        var sessions = new[]
+        {
+            Meeting("a1", new NoteTerm { Name = " Gateway ", Heard = ["gateway", " Gate way "] },
+                new NoteTerm { Name = "GATEWAY", Note = "入口服务", Heard = ["GATE WAY"] }, new NoteTerm { Name = "API" }),
+            Meeting("a2", new NoteTerm { Name = "gateway", Heard = ["getaway"] }, new NoteTerm { Name = "API" }),
+            Meeting("b1", new NoteTerm { Name = "gateway" }),
+        };
+        var candidates = review.CollectCandidates(sessions, s => new("weekly", s.Id[..1]), MakeGlossary(), new HashSet<string>());
+        Assert.Collection(candidates,
+            candidate =>
+            {
+                Assert.Equal("Gateway", candidate.Name);
+                Assert.Equal("a", candidate.Project);
+                Assert.Equal("入口服务", candidate.Note);
+                Assert.Equal(["Gate way", "getaway"], candidate.Heard);
+                Assert.Equal(["a1", "a2"], candidate.Sources.Select(source => source.Session));
+            },
+            candidate => Assert.Equal("API", candidate.Name),
+            candidate =>
+            {
+                Assert.Equal("b", candidate.Project);
+                Assert.Equal("b1", Assert.Single(candidate.Sources).Session);
+            });
+    }
+
+    [Fact]
     public void ATermSeenInTwoMeetingsIsOneCandidateWithBothSpellingsAndACount()
     {
         var sessions = new[]
@@ -28,6 +57,21 @@ public class GlossaryCandidatesTests
         Assert.Equal("压力测试", c.Note);
         Assert.Equal(["鸭测", "鸭册"], c.Heard);
         Assert.Equal(2, c.Meetings);
+    }
+
+    [Fact]
+    public void LegacyCollectorKeepsCaseSensitiveSpellingsButCombinesTermNames()
+    {
+        var sessions = new[]
+        {
+            Meeting("a", new NoteTerm { Name = "Gateway", Heard = ["Gateway", "gateway", "gate way"] }),
+            Meeting("b", new NoteTerm { Name = "GATEWAY", Heard = ["GATEWAY", "GATE WAY", "gate way"] }),
+        };
+
+        var candidate = Assert.Single(GlossaryCandidates.Collect(sessions, MakeGlossary(), new HashSet<string>()));
+        Assert.Equal("Gateway", candidate.Name);
+        Assert.Equal(["gateway", "gate way", "GATE WAY"], candidate.Heard);
+        Assert.Equal(2, candidate.Meetings);
     }
 
     [Fact]

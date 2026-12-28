@@ -26,6 +26,10 @@ jobs:
       - name: Build Windows solution
         run: dotnet build HuiYi.sln -c Release
 
+      - name: Prepare the VAD model for recording tests
+        shell: bash
+        run: bash scripts/ci-recording-vad.sh
+
       - name: Run unit tests
         run: dotnet test tests/HuiYi.Tests -c Release --no-build
 

@@ -142,6 +142,7 @@ public sealed class LiveFragment : Fragment
     private TextView? liveTabNotes;
     private TextView? liveScratchpadBtn;
     private TextView? liveSnapshotBtn;
+    private TextView? liveFontSizeBtn;
     private TextView? liveNotesStateText;
     private View? liveLinesPane;
     private RecyclerView? liveLinesRecycler;
@@ -342,6 +343,7 @@ public sealed class LiveFragment : Fragment
         liveTabNotes = null;
         liveScratchpadBtn = null;
         liveSnapshotBtn = null;
+        liveFontSizeBtn = null;
         liveNotesStateText = null;
         liveLinesPane = null;
         liveLinesRecycler = null;
@@ -440,6 +442,7 @@ public sealed class LiveFragment : Fragment
         liveTabNotes = root.FindViewById<TextView>(Resource.Id.liveTabNotes);
         liveScratchpadBtn = root.FindViewById<TextView>(Resource.Id.liveScratchpadBtn);
         liveSnapshotBtn = root.FindViewById<TextView>(Resource.Id.liveSnapshotBtn);
+        liveFontSizeBtn = root.FindViewById<TextView>(Resource.Id.liveFontSizeBtn);
         liveNotesStateText = root.FindViewById<TextView>(Resource.Id.liveNotesStateText);
         liveLinesPane = root.FindViewById<View>(Resource.Id.liveLinesPane);
         liveLinesRecycler = root.FindViewById<RecyclerView>(Resource.Id.liveLinesRecycler);
@@ -497,6 +500,12 @@ public sealed class LiveFragment : Fragment
             bg.SetStroke((int)Math.Max(1, dp), new Color(ColorNightBorder));
             liveSnapshotBtn.Background = bg;
         }
+        if (liveFontSizeBtn != null)
+        {
+            var bg = MakeRounded(ColorNightRaised, 9 * dp);
+            bg.SetStroke((int)Math.Max(1, dp), new Color(ColorNightBorder));
+            liveFontSizeBtn.Background = bg;
+        }
         if (liveDraftBar != null)
         {
             var bg = MakeRounded(ColorNightRaised, 12 * dp);
@@ -513,6 +522,7 @@ public sealed class LiveFragment : Fragment
         var ctx = RequireContext();
         linesLayoutManager = new LinearLayoutManager(ctx);
         linesAdapter = new LiveLineAdapter(OnSpeakerClicked, OnGlossaryLineClicked, OnLineStarClicked);
+        linesAdapter.SetTextScale((float)Model.Settings.EffectiveLivePanelReadingScale());
         liveLinesRecycler.SetLayoutManager(linesLayoutManager);
         liveLinesRecycler.SetAdapter(linesAdapter);
         if (liveLinesRecycler.GetItemAnimator() is SimpleItemAnimator animator)
@@ -664,6 +674,9 @@ public sealed class LiveFragment : Fragment
 
         if (liveSnapshotBtn != null)
             liveSnapshotBtn.Click += (_, _) => PickLiveSnapshot();
+
+        if (liveFontSizeBtn != null)
+            liveFontSizeBtn.Click += (_, _) => ShowLiveReadingScaleDialog();
     }
 
     private void SubscribeEvents(bool subscribe)
@@ -672,6 +685,7 @@ public sealed class LiveFragment : Fragment
         {
             L.Changed += OnLanguageChanged;
             Model.StateChanged += OnModelStateChanged;
+            Model.ReadingScaleChanged += OnReadingScaleChanged;
             Model.Subtitle += OnSubtitle;
             Model.LineChanged += OnLineChanged;
             Model.Store.Changed += OnStoreChanged;
@@ -685,6 +699,7 @@ public sealed class LiveFragment : Fragment
         {
             L.Changed -= OnLanguageChanged;
             Model.StateChanged -= OnModelStateChanged;
+            Model.ReadingScaleChanged -= OnReadingScaleChanged;
             Model.Subtitle -= OnSubtitle;
             Model.LineChanged -= OnLineChanged;
             Model.Store.Changed -= OnStoreChanged;
@@ -711,6 +726,37 @@ public sealed class LiveFragment : Fragment
         }
         SyncAll();
     });
+
+    private void OnReadingScaleChanged() => Model.Ui(() =>
+    {
+        if (!isStarted || !IsAdded || View == null) return;
+        ApplyLiveReadingScale();
+        if (Model.IsListening) RenderNotes();
+    });
+
+    private void ApplyLiveReadingScale()
+    {
+        var scale = (float)Model.Settings.EffectiveLivePanelReadingScale();
+        var metaScale = ReadingScaleDialog.MetaScale(scale);
+        linesAdapter?.SetTextScale(scale);
+        liveLinesEmptyHint?.SetTextSize(ComplexUnitType.Sp, 13.5f * scale);
+        liveDraftWho?.SetTextSize(ComplexUnitType.Sp, 11.5f * metaScale);
+        liveDraftSrc?.SetTextSize(ComplexUnitType.Sp, 13.5f * scale);
+        liveDraftDst?.SetTextSize(ComplexUnitType.Sp, 15f * scale);
+        RenderLiveActionButtons();
+    }
+
+    private void ShowLiveReadingScaleDialog()
+    {
+        if (!IsAdded || Context == null) return;
+        activeDialog?.Dismiss();
+        activeDialog = ReadingScaleDialog.Show(
+            RequireContext(),
+            L.T("实时面板文字大小"),
+            L.T("会议记录与实时面板的阅读文字大小各自独立，互不影响。"),
+            Model.Settings.EffectiveLivePanelReadingScale(),
+            scale => Model.SetLivePanelReadingScale(scale));
+    }
 
     private void OnModelToast(string _) => Model.Ui(() =>
     {
@@ -883,10 +929,14 @@ public sealed class LiveFragment : Fragment
             readyModelStatus.Text = ready ? L.T("已就绪") : L.T("尚未下载");
             readyModelStatus.SetTextColor(new Color(ready ? ColorOnAir : ColorWarn));
         }
+        var useRemoteAsr = Model.Settings.UseRemoteAsr;
+        var useSonioxAsr = Model.Settings.UseSonioxAsr;
         if (readyModelDetail != null)
         {
             readyModelDetail.Text = ready
-                ? L.T("本机离线转写 · 实时双语字幕与纪要")
+                ? (useSonioxAsr
+                    ? L.F("当前模型：Soniox · {0}", Model.Settings.SonioxAsrModel)
+                    : L.T("本机离线转写 · 实时双语字幕与纪要"))
                 : L.F("约 {0:0} MB · 可随时在设置中切换或增删模型", Model.Models.TotalBytesFor(active) / 1_000_000.0);
         }
         if (readyModelActionBtn != null)
@@ -897,18 +947,21 @@ public sealed class LiveFragment : Fragment
 
         // Tile 1: Speech Model
         if (readyTileModelLabel != null) readyTileModelLabel.Text = L.T("语音模型");
-        var useRemoteAsr = Model.Settings.UseRemoteAsr;
         if (readyTileModelValue != null)
-            readyTileModelValue.Text = useRemoteAsr
-                ? L.T(RemoteAsrPresets.Find(Model.Settings.RemoteAsr.Provider).NameKey)
-                : ready ? ShortAsrName(active) : L.T("未下载");
+            readyTileModelValue.Text = useSonioxAsr
+                ? "Soniox"
+                : useRemoteAsr
+                    ? L.T(RemoteAsrPresets.Find(Model.Settings.RemoteAsr.Provider).NameKey)
+                    : ready ? ShortAsrName(active) : L.T("未下载");
         if (readyTileModelDot != null)
             readyTileModelDot.Background = MakeCircle(ready ? ColorOnAir : ColorWarn);
         if (readyTileModelState != null)
         {
-            readyTileModelState.Text = useRemoteAsr
-                ? (ready ? L.T("远程 ASR") : L.T("待配置"))
-                : (ready ? L.T("已就绪") : L.T("去下载"));
+            readyTileModelState.Text = useSonioxAsr
+                ? (ready ? L.T("Soniox 实时") : L.T("待配置"))
+                : useRemoteAsr
+                    ? (ready ? L.T("远程 ASR") : L.T("待配置"))
+                    : (ready ? L.T("已就绪") : L.T("去下载"));
             readyTileModelState.SetTextColor(new Color(ready ? ColorOnAir : ColorWarn));
         }
 
@@ -996,7 +1049,7 @@ public sealed class LiveFragment : Fragment
     private void RefreshReadyProjectPicker()
     {
         if (readyProjectRow == null || readyProjectSpinner == null || Context == null) return;
-        var groups = Model.Store.Groups;
+        var groups = SessionGroupOrder.ByName(Model.Store.Groups);
         var visible = !Model.IsListening && groups.Count > 0;
         readyProjectRow.Visibility = visible ? ViewStates.Visible : ViewStates.Gone;
         if (readyProjectLabel != null) readyProjectLabel.Text = L.T("本次会议分组");
@@ -1447,6 +1500,7 @@ public sealed class LiveFragment : Fragment
         if (liveTabLines != null) liveTabLines.Text = L.T("逐字稿");
         if (liveTabNotes != null) liveTabNotes.Text = L.T("纪要");
         RenderLiveActionButtons();
+        ApplyLiveReadingScale();
         if (liveLinesEmptyHint != null) liveLinesEmptyHint.Text = L.T("会议开始后，听到的对话会一句句出现在这里。");
         if (liveDraftWho != null) liveDraftWho.Text = L.T("正在说…");
 
@@ -1716,6 +1770,13 @@ public sealed class LiveFragment : Fragment
             liveSnapshotBtn.ContentDescription = L.T("会议截图");
             liveSnapshotBtn.SetTextColor(new Color(snapCount > 0 ? Color.Rgb(0x8D, 0x99, 0xFF) : ColorNightText));
         }
+        if (liveFontSizeBtn != null)
+        {
+            var pct = ReadingScaleDialog.ScaleToPercent(Model.Settings.EffectiveLivePanelReadingScale());
+            liveFontSizeBtn.Text = "Aa";
+            liveFontSizeBtn.ContentDescription = L.T("实时面板文字大小");
+            liveFontSizeBtn.SetTextColor(new Color(pct != 100 ? Color.Rgb(0x8D, 0x99, 0xFF) : ColorNightText));
+        }
     }
 
     private void PickLiveSnapshot()
@@ -1896,17 +1957,39 @@ public sealed class LiveFragment : Fragment
             localizeHeadings,
             Model.Ai.HasKey,
             Model.Settings.LiveNotes,
-            Model.SpeakerDisplayFor(shownSession));
+            Model.SpeakerDisplayFor(shownSession),
+            textScale: (float)Model.Settings.EffectiveLivePanelReadingScale());
     }
 
     private void OnSpeakerClicked(LiveLineItem item)
     {
-        if (!IsAdded || !item.Renamable || item.Voice is not int voice || item.SpeakerNumber is not int number)
+        if (!IsAdded || item.IsMe || item.Voice is not int voice)
             return;
         if (Model.LiveSessionId is not { } sessionId)
             return;
 
         var ctx = RequireContext();
+        var snap = Model.Store.Snapshot(sessionId);
+        var choices = snap != null ? SessionStore.SpeakerMergeChoices(snap, Model.SpeakerDisplayFor(snap)) : [];
+        var mergeFrom = choices.Length > 1 ? choices.FirstOrDefault(c => c.Voice == voice) : null;
+
+        if (!item.Renamable || item.SpeakerNumber is not int number)
+        {
+            if (mergeFrom != null)
+            {
+                activeDialog?.Dismiss();
+                activeDialog = SpeakerMergeDialog.Show(
+                    ctx,
+                    Model,
+                    sessionId,
+                    mergeFrom,
+                    choices.Where(c => c.Voice != mergeFrom.Voice).ToList(),
+                    live: true,
+                    () => SyncLines(scrollIfNearBottom: false));
+            }
+            return;
+        }
+
         var dp = Resources.DisplayMetrics!.Density;
 
         var body = new LinearLayout(ctx) { Orientation = global::Android.Widget.Orientation.Vertical };
@@ -1919,7 +2002,7 @@ public sealed class LiveFragment : Fragment
         };
         inputLayout.SetBoxCornerRadii(10 * dp, 10 * dp, 10 * dp, 10 * dp);
 
-        var currentName = Model.Store.Snapshot(sessionId) is { } snap ? SpeakerLabels.NameOf(snap, voice) ?? "" : "";
+        var currentName = snap != null ? SpeakerLabels.NameOf(snap, voice) ?? "" : "";
         var input = new TextInputEditText(inputLayout.Context!)
         {
             Text = currentName,
@@ -1974,6 +2057,39 @@ public sealed class LiveFragment : Fragment
                 TopMargin = (int)(2 * dp),
             };
             body.AddView(enrollHint);
+        }
+
+        if (mergeFrom != null)
+        {
+            var mergeBtn = new MaterialButton(ctx)
+            {
+                Text = L.T("并入其他发言人…"),
+                TextSize = 12.5f,
+                InsetTop = 0,
+                InsetBottom = 0,
+                Elevation = 0f,
+                StateListAnimator = null,
+            };
+            mergeBtn.BackgroundTintList = ColorStateList.ValueOf(new Color(AppColors.PrimarySoft(ctx)));
+            mergeBtn.SetTextColor(new Color(AppColors.Primary(ctx)));
+            mergeBtn.CornerRadius = (int)(8 * dp);
+            mergeBtn.LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent)
+            {
+                TopMargin = (int)(12 * dp),
+            };
+            mergeBtn.Click += (_, _) =>
+            {
+                activeDialog?.Dismiss();
+                activeDialog = SpeakerMergeDialog.Show(
+                    ctx,
+                    Model,
+                    sessionId,
+                    mergeFrom,
+                    choices.Where(c => c.Voice != mergeFrom.Voice).ToList(),
+                    live: true,
+                    () => SyncLines(scrollIfNearBottom: false));
+            };
+            body.AddView(mergeBtn);
         }
 
         activeDialog?.Dismiss();
@@ -2113,8 +2229,17 @@ public sealed class LiveFragment : Fragment
         Action<LiveLineItem> onStarClick) : RecyclerView.Adapter
     {
         private List<LiveLineItem> items = [];
+        private float textScale = 1f;
 
         public override int ItemCount => items.Count;
+
+        public void SetTextScale(float scale)
+        {
+            var clamped = (float)AppSettings.ClampReadingScale(scale);
+            if (Math.Abs(textScale - clamped) < 0.001f) return;
+            textScale = clamped;
+            if (items.Count > 0) NotifyItemRangeChanged(0, items.Count);
+        }
 
         public void Submit(List<LiveLineItem> next)
         {
@@ -2136,7 +2261,7 @@ public sealed class LiveFragment : Fragment
         {
             if (holder is LineViewHolder vh && position >= 0 && position < items.Count)
             {
-                vh.Bind(items[position]);
+                vh.Bind(items[position], textScale);
             }
         }
 
@@ -2182,9 +2307,10 @@ public sealed class LiveFragment : Fragment
                 };
             }
 
-            public void Bind(LiveLineItem item)
+            public void Bind(LiveLineItem item, float scale)
             {
                 var dp = ItemView.Resources!.DisplayMetrics!.Density;
+                var metaScale = ReadingScaleDialog.MetaScale(scale);
                 var speakerColor = new Color(item.SpeakerColor);
 
                 var barBg = MakeRounded(item.SpeakerColor, 2 * dp);
@@ -2192,16 +2318,20 @@ public sealed class LiveFragment : Fragment
 
                 var pillWash = Color.Argb(0x28, speakerColor.R, speakerColor.G, speakerColor.B);
                 speakerPill.Background = MakeRounded(pillWash, 9 * dp);
-                speakerPill.Clickable = item.Renamable;
-                speakerPill.Focusable = item.Renamable;
+                var canAct = item.Renamable || (!item.IsMe && item.Voice != null);
+                speakerPill.Clickable = canAct;
+                speakerPill.Focusable = canAct;
 
                 speakerText.Text = item.Who;
                 speakerText.SetTextColor(speakerColor);
+                speakerText.SetTextSize(ComplexUnitType.Sp, 12f * metaScale);
 
                 speakerEditMark.Visibility = item.Renamable ? ViewStates.Visible : ViewStates.Gone;
                 speakerEditMark.SetTextColor(speakerColor);
+                speakerEditMark.SetTextSize(ComplexUnitType.Sp, 10.5f * metaScale);
 
                 timeText.Text = item.Time;
+                timeText.SetTextSize(ComplexUnitType.Sp, 11.5f * metaScale);
                 starBtn.Text = item.Starred ? "★" : "☆";
                 starBtn.SetTextColor(item.Starred ? Color.Rgb(0xF5, 0xBF, 0x4F) : Color.Rgb(0x6E, 0x74, 0x88));
 
@@ -2212,11 +2342,12 @@ public sealed class LiveFragment : Fragment
 
                 var hasDst = !string.IsNullOrEmpty(item.Dst);
                 srcText.SetTextColor(hasDst ? Color.Rgb(0xD8, 0xDC, 0xE8) : Color.Rgb(0xF2, 0xF3, 0xF8));
-                srcText.TextSize = hasDst ? 14.5f : 15f;
+                srcText.SetTextSize(ComplexUnitType.Sp, (hasDst ? 14.5f : 15f) * scale);
 
                 if (hasDst)
                 {
                     dstText.Text = item.Dst;
+                    dstText.SetTextSize(ComplexUnitType.Sp, 15.5f * scale);
                     dstText.Visibility = ViewStates.Visible;
                 }
                 else

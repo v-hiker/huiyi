@@ -17,6 +17,8 @@ public sealed record HeardSegment(string Text, string Lang, double Start, double
 {
     internal bool StartsAfterPause { get; init; }
     internal int? InputEpoch { get; init; }
+    internal bool StartsAfterGap { get; init; }
+    internal object? ListeningRun { get; init; }
 }
 
 /// Audio → Silero VAD → SenseVoice. A sentence ends at a pause (or after 12 s of unbroken speech);
@@ -25,16 +27,18 @@ public sealed record HeardSegment(string Text, string Lang, double Start, double
 /// with its own VAD on its own thread, sharing the recognizer: two people talking at once (the far
 /// side in the video, me in the room) are two lines, never one garbled one. Events fire on the
 /// channels' threads.
-public sealed class ListenEngine : IDisposable
+public sealed partial class ListenEngine : IDisposable
 {
     public event Action<string, string>? Partial;   // text, lang ("" clears)
-    internal event Action<string, string, int>? PartialWithEpoch;
+    internal event Action<string, string, int, int?, string?>? PartialWithEpoch;
     public event Action<HeardSegment>? Final;
     public event Action<string>? Failed;
-    /// Every chunk heard, 16 kHz mono, per channel, on that channel's thread (for keeping the recording).
+    /// Every chunk dequeued by recognition, 16 kHz mono, per channel, on its recognition thread.
+    /// The live queue may drop chunks; the recording is written separately before this queue.
     public event Action<int, float[]>? Audio;
 
-    public bool IsRunning { get; private set; }
+    private volatile bool isRunning;
+    public bool IsRunning => isRunning;
     public bool IsPaused => (Volatile.Read(ref inputPhase) & 1) != 0;
     /// Where another person starts talking inside a stretch of speech (sample offsets; empty: one
     /// voice, or speakers aren't told apart). Each part becomes its own line: in a quick exchange
@@ -52,25 +56,56 @@ public sealed class ListenEngine : IDisposable
     private const int PartialSeconds = 6;
 
     private readonly ISpeechRecognizer recognizer;
+    private readonly ISpeechRecognizer? echoRecognizer;
+    internal bool UsesSoniox => recognizer is SonioxRecognizer;
     private readonly ModelStore models;
     private readonly TimeSpan partialEvery;
     private readonly float vadThreshold;
     private readonly float maxSpeech;
     private List<Channel> channels = [];
     private TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private CancellationTokenSource cancellation = new();
+    private CancellationTokenSource? cancellation;
+    private TaskCompletionSource? sourceStarted;
+    private LiveRecordingQueue? recording;
+    private Task stopCleanup = Task.CompletedTask;
     private readonly object partialGate = new();
     private readonly object inputGate = new();
     // Odd while paused. The pause and its following resume share one new draft epoch.
     private int inputPhase;
     internal int InputEpoch => (Volatile.Read(ref inputPhase) + 1) >> 1;
     private const int QueueCapacity = 2000;
-    private static readonly float[] PauseFlushMarker = [];
+    // Null samples mark a pause. An offset jump marks recognition loss, not synthetic audio.
+    private readonly record struct InputBlock(float[]? Samples, long StartSample);
     /// Completes after queued audio and the trailing sentence have been decoded.
     public Task Completion => completion.Task;
     /// File EOF closes input without dropping queued speech.
-    public void CompleteInput() { foreach (var c in channels) c.CompleteInput(); }
-    public void CancelInput() { cancellation.Cancel(); CompleteInput(); }
+    public void CompleteInput()
+    {
+        lock (inputGate) CloseInput();
+    }
+
+    public void CancelInput()
+    {
+        lock (inputGate)
+        {
+            if (!IsRunning) return;
+            cancellation!.Cancel();
+            foreach (var c in channels) c.Soniox?.Stream?.Abort();
+            CloseInput();
+        }
+    }
+
+    private void CloseInput()
+    {
+        foreach (var c in channels)
+        {
+            Volatile.Write(ref c.InputEnded, true);
+            c.Soniox?.Stream?.Close();
+            c.CompleteRecognition();
+        }
+        recording?.CompleteInput();
+        recording = null;
+    }
 
     /// Pauses or resumes audio ingestion across all active channels without dropping the session.
     /// Pausing enqueues a flush marker so any in-progress utterance finishes cleanly and audio/VAD
@@ -81,118 +116,266 @@ public sealed class ListenEngine : IDisposable
         {
             if (!IsRunning || IsPaused == paused) return;
             Interlocked.Increment(ref inputPhase);
-            if (!paused) return;
+            if (!paused)
+            {
+                foreach (var c in channels) OpenSoniox(c);
+                return;
+            }
             foreach (var c in channels)
             {
+                c.Soniox?.Stream?.Close();
                 // A full audio backlog must not swallow the pause boundary.
-                try { c.Queue.TryAdd(PauseFlushMarker); }
+                try { c.Queue.TryAdd(new InputBlock(null, c.CapturedSamples)); }
                 catch (InvalidOperationException) { }
             }
         }
     }
 
-    private sealed class Channel(int index, IAudioSource source)
+    private sealed class Channel(int index, IAudioSource source, object? listeningRun, Func<SpeechVocabulary>? vocabulary)
     {
         public readonly int Index = index;
         public readonly IAudioSource Source = source;
-        public readonly BlockingCollection<float[]> Queue = new(new ConcurrentQueue<float[]>());
+        public readonly object? ListeningRun = listeningRun;
+        public readonly Func<SpeechVocabulary>? Vocabulary = vocabulary;
+        public readonly BlockingCollection<InputBlock> Queue = new(new ConcurrentQueue<InputBlock>());
         public readonly SemaphoreSlim? FileQueueSlots = source.CanWait ? new(QueueCapacity, QueueCapacity) : null;
         private readonly CancellationTokenSource closeInput = new();
         public CancellationToken InputClosed => closeInput.Token;
-        public void CompleteInput() { Queue.CompleteAdding(); closeInput.Cancel(); }
+        public void CompleteRecognition() { Queue.CompleteAdding(); closeInput.Cancel(); }
+        public SonioxPath? Soniox;
+        public Task? StreamWork;
+        public string? PartialTranslationSource;
         public int WorkerEpoch;
         public bool StartsAfterPause;
+        public bool StartsAfterGap;
+        public bool InputEnded;
+        public long CapturedSamples;
         public int PartialEpoch;
-        /// The last 30 s heard, as a ring; the microphone channel reads the PC's to tell its echo.
-        public readonly float[] History = new float[HistorySeconds * Recognizer.SampleRate];
+        public readonly RecognitionHistory History = new(HistorySeconds * Recognizer.SampleRate);
         public long Fed;
         public long QueuedSamples;
-        public long DroppedChunks;
+        private long droppedChunks;
+        private int dropLogScheduled;
         public Thread? Worker;
         public Action<float[]>? Feed;
+        public Action<string>? SourceFailed;
         public string Partial = "", PartialLang = "";
+
+        public void DropChunk()
+        {
+            var count = Interlocked.Increment(ref droppedChunks);
+            if ((count == 1 || count % 50 == 0) && Interlocked.Exchange(ref dropLogScheduled, 1) == 0)
+                _ = Task.Run(LogDrops);
+        }
+
+        private long ReportableDrops()
+        {
+            var count = Interlocked.Read(ref droppedChunks);
+            return count < 50 ? count : count / 50 * 50;
+        }
+
+        private void LogDrops()
+        {
+            // Coalesce pending reports; the capture callback never has to write to disk.
+            long count;
+            do
+            {
+                count = ReportableDrops();
+                Log.Debug($"listen: [{Index}] queue full, dropped {count} chunk(s)");
+                Volatile.Write(ref dropLogScheduled, 0);
+            }
+            while (count < ReportableDrops() && Interlocked.Exchange(ref dropLogScheduled, 1) == 0);
+        }
     }
 
-    public ListenEngine(ISpeechRecognizer recognizer, ModelStore models, TimeSpan? partialEvery = null, float vadThreshold = 0.5f, float maxSpeech = MaxSpeech)
+    public ListenEngine(ISpeechRecognizer recognizer, ModelStore models, TimeSpan? partialEvery = null, float vadThreshold = 0.5f, float maxSpeech = MaxSpeech,
+        ISpeechRecognizer? echoRecognizer = null)
     {
         this.recognizer = recognizer;
+        this.echoRecognizer = recognizer == null ? null
+            : !recognizer.Capabilities.HasFlag(SpeechCapabilities.Metered) ? recognizer
+            : echoRecognizer is not null && !echoRecognizer.Capabilities.HasFlag(SpeechCapabilities.Metered) ? echoRecognizer : null;
         this.models = models;
-        this.partialEvery = partialEvery ?? DefaultPartialEvery;
+        this.partialEvery = recognizer != null && recognizer.Capabilities.HasFlag(SpeechCapabilities.RepeatedDecoding)
+            ? partialEvery ?? DefaultPartialEvery : TimeSpan.Zero;
         this.vadThreshold = Math.Clamp(vadThreshold, 0.1f, 0.9f);
         this.maxSpeech = Math.Clamp(maxSpeech, 4f, 25f);
     }
 
-    public void Start(IAudioSource audio)
+    public void Start(IAudioSource audio) => Start(audio, null, null, null, false, null);
+
+    internal void Start(IAudioSource audio, LiveRecordingQueue? recording, object? listeningRun = null) =>
+        Start(audio, recording, listeningRun, null, false, null);
+
+    internal void Start(IAudioSource audio, Func<SpeechVocabulary>? vocabulary, bool continuousSoniox = false,
+        Func<IReadOnlyList<string>>? recentTranscript = null) =>
+        Start(audio, null, null, vocabulary, continuousSoniox, recentTranscript);
+
+    internal void Start(IAudioSource audio, LiveRecordingQueue? recording, object? listeningRun,
+        Func<SpeechVocabulary>? vocabulary, bool continuousSoniox,
+        Func<IReadOnlyList<string>>? recentTranscript = null)
     {
-        if (IsRunning) Stop();
-        IsRunning = true;
-        var epochAtStart = Interlocked.Add(ref inputPhase, 2) >> 1;
-        completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        cancellation = new();
-        var token = cancellation.Token;
-        var both = audio as BothEnds;
-        var list = new List<Channel> { new(0, both?.Pc ?? audio) };
-        if (both?.Mic != null) list.Add(new Channel(1, both.Mic));
-        // A meeting ended mid-sentence left its channel holding the live line: a new meeting's
-        // channels are new, and that one would never let go (no subtitles in the second meeting).
-        lock (partialGate)
+        var installed = false;
+        var sourcesReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
         {
-            showing = null;
-            pcSaid = "";
-        }
-        channels = list;
-        var running = list.Count;
-        var done = completion;
-        foreach (var c in list)
-        {
-            c.WorkerEpoch = epochAtStart;
-            c.Worker = new Thread(() =>
+            var both = audio as BothEnds;
+            var list = new List<Channel> { new(0, both?.Pc ?? audio, listeningRun, vocabulary) };
+            if (both?.Mic is { } mic) list.Add(new Channel(1, mic, listeningRun, vocabulary));
+            var running = list.Count;
+            var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var cancel = new CancellationTokenSource();
+            var token = cancel.Token;
+            var soniox = continuousSoniox ? recognizer as SonioxRecognizer : null;
+            lock (inputGate)
             {
-                try { Run(c, token, c.Source.CanWait); }
-                finally
+                if (IsRunning || IsStopping)
                 {
-                    c.CompleteInput();
-                    if (Interlocked.Decrement(ref running) == 0) done.TrySetResult();
+                    cancel.Dispose();
+                    throw new InvalidOperationException("The previous listening run has not stopped.");
                 }
-            }) { IsBackground = true, Name = "listen-" + c.Index, Priority = ThreadPriority.AboveNormal };
-            c.Worker.Start();
-            var mute = c.Index == 1 ? both?.MuteMic : both?.MutePc;
-            c.Feed = samples =>
-            {
-                var phase = Volatile.Read(ref inputPhase);
-                if ((phase & 1) != 0) return;
-                // Silence mic during push-to-talk (becomes a 我 line) and silence loopback/mic during
-                // local speak-back monitor playback so translated audio isn't re-captured as a speaker.
-                if (mute?.Invoke() == true) samples = new float[samples.Length];
-                Feed(c, samples, phase);
-            };
-            c.Source.Samples += c.Feed;
-            c.Source.Failed += OnFailed;
-        }
-        foreach (var c in list)
-        {
-            if (c.Index == 1)
-            {
-                // A missing or broken microphone must not stop the meeting: the PC's side carries on.
-                c.Source.Failed -= OnFailed;
-                c.Source.Failed += m => Log.Debug($"listen: microphone left out ({m})");
+                var epoch = Interlocked.Add(ref inputPhase, 2) >> 1;
+                // A previous run may have ended mid-sentence with its channel still showing.
+                lock (partialGate)
+                {
+                    showing = null;
+                    pcSaid = "";
+                }
+                channels = list;
+                completion = done;
+                cancellation = cancel;
+                sourceStarted = sourcesReady;
+                this.recording = recording;
+                UsesSonioxContinuousStream = soniox != null && list.Any(c => !c.Source.CanWait);
+                sonioxWarned = false;
+                isRunning = true;
+                installed = true;
+                foreach (var c in list)
+                {
+                    c.WorkerEpoch = epoch;
+                    if (soniox != null && !c.Source.CanWait)
+                        c.Soniox = new(soniox, recentTranscript) { VadIsQuiet = true };
+                }
             }
-            c.Source.Start();
+
+            var workersStarted = 0;
+            try
+            {
+                foreach (var c in list)
+                {
+                    c.Worker = new Thread(() =>
+                    {
+                        try { Run(c, token, c.Source.CanWait); }
+                        finally
+                        {
+                            lock (inputGate)
+                            {
+                                Volatile.Write(ref c.InputEnded, true);
+                                c.Soniox?.Stream?.Close();
+                                c.CompleteRecognition();
+                            }
+                            if (Interlocked.Decrement(ref running) == 0) done.TrySetResult();
+                        }
+                    }) { IsBackground = true, Name = "listen-" + c.Index, Priority = ThreadPriority.AboveNormal };
+                    c.Worker.Start();
+                    workersStarted++;
+                }
+            }
+            finally
+            {
+                if (Interlocked.Add(ref running, workersStarted - list.Count) == 0) done.TrySetResult();
+            }
+
+            foreach (var c in list)
+            {
+                var mute = c.Index == 1 ? both?.MuteMic : both?.MutePc;
+                c.Feed = samples =>
+                {
+                    var phase = Volatile.Read(ref inputPhase);
+                    if ((phase & 1) != 0 || token.IsCancellationRequested) return;
+                    // Do not record push-to-talk or our own monitored playback.
+                    if (mute?.Invoke() == true) samples = new float[samples.Length];
+                    Feed(c, samples, phase, token);
+                };
+                c.Source.Samples += c.Feed;
+
+                var optional = c.Index == 1;
+                var starting = true;
+                string? startError = null;
+                var startGate = new object();
+                c.SourceFailed = message =>
+                {
+                    lock (inputGate)
+                    {
+                        if (Volatile.Read(ref c.InputEnded)) return;
+                        if (c.Soniox is { } path)
+                        {
+                            path.SourceUnavailable = true;
+                            path.Stream?.Close();
+                        }
+                    }
+                    if (optional)
+                    {
+                        Log.Debug($"listen: microphone left out ({message})");
+                        return;
+                    }
+                    if (listeningRun != null)
+                    {
+                        lock (startGate)
+                        {
+                            if (starting) { startError ??= message; return; }
+                        }
+                    }
+                    if (IsRunning && !Volatile.Read(ref c.InputEnded) && !token.IsCancellationRequested) OnFailed(message);
+                };
+                c.Source.Failed += c.SourceFailed;
+                try { c.Source.Start(); }
+                finally { lock (startGate) starting = false; }
+                if (startError != null) throw new IOException(startError);
+                lock (inputGate) OpenSoniox(c);
+            }
         }
+        catch
+        {
+            if (installed)
+            {
+                CancelInput();
+                Stop();
+            }
+            else DisposeSource(audio);
+            throw;
+        }
+        finally { sourcesReady.TrySetResult(); }
     }
 
     private void OnFailed(string message) => Failed?.Invoke(message);
 
-    private void Feed(Channel c, float[] samples, int phase)
+    private void Feed(Channel c, float[] samples, int phase, CancellationToken token)
     {
         // A stalled decoder must never back up live audio. A file source can wait, but never
         // while holding the gate that queues a pause marker.
         var slots = c.FileQueueSlots;
         try { slots?.Wait(c.InputClosed); }
         catch (OperationCanceledException) { return; }
+        samples = SanitizeChunk(samples);
         lock (inputGate)
         {
-            if (!IsRunning || phase != inputPhase || c.Queue.IsAddingCompleted)
+            if (!IsRunning || phase != inputPhase || c.InputEnded || token.IsCancellationRequested)
+            {
+                slots?.Release();
+                return;
+            }
+            var start = c.CapturedSamples;
+            recording?.Enqueue(c.Index, samples);
+            if (c.Soniox is { } path && samples.Length > 0 && !c.Queue.IsAddingCompleted)
+            {
+                if (path.SourceUnavailable) path.SourceUnavailable = false;
+                OpenSoniox(c);
+                if (!path.Disabled) path.Stream?.Feed(start, samples);
+            }
+            c.CapturedSamples += samples.Length;
+            // Even an exited recognition worker must not cut the recording short.
+            if (c.Queue.IsAddingCompleted)
             {
                 slots?.Release();
                 return;
@@ -200,35 +383,80 @@ public sealed class ListenEngine : IDisposable
             if (slots != null || c.Queue.Count < QueueCapacity)
             {
                 Interlocked.Add(ref c.QueuedSamples, samples.Length);
-                try { if (c.Queue.TryAdd(samples)) return; }
-                catch (InvalidOperationException) { }
-                Interlocked.Add(ref c.QueuedSamples, -samples.Length);
-                slots?.Release();
+                c.Queue.Add(new InputBlock(samples, start));
                 return;
             }
         }
-        var dropped = Interlocked.Increment(ref c.DroppedChunks);
-        if (dropped == 1 || dropped % 50 == 0)
-            Log.Debug($"listen: [{c.Index}] queue full, dropped {dropped} chunk(s)");
+        c.DropChunk();
     }
+
+    public bool IsStopping => !StopCompletion.IsCompleted;
+    internal Task StopCompletion => Volatile.Read(ref stopCleanup);
 
     public void Stop()
     {
+        if (UsesSoniox)
+        {
+            StopAsync().GetAwaiter().GetResult();
+            return;
+        }
+        BeginStop();
+    }
+
+    internal async Task StopAsync()
+    {
+        if (!BeginStop()) return;
+        await StopCompletion.ConfigureAwait(false);
+    }
+
+    private bool BeginStop()
+    {
         lock (inputGate)
         {
-            if (!IsRunning) return;
-            IsRunning = false;
+            if (!IsRunning) return false;
+            isRunning = false;
             if (IsPaused) Interlocked.Increment(ref inputPhase);
+            CloseInput(); // Seal the recording before waiting for any devices or workers.
+            var old = channels;
+            var done = Completion;
+            var started = sourceStarted!.Task;
+            var cancel = cancellation!;
+            var sonioxMode = UsesSoniox;
+            Volatile.Write(ref stopCleanup, Task.Run(async () =>
+            {
+                var releaseDevices = Task.Run(async () =>
+                {
+                    await started.ConfigureAwait(false);
+                    foreach (var c in old)
+                    {
+                        if (c.Feed != null) c.Source.Samples -= c.Feed;
+                        if (c.SourceFailed != null) c.Source.Failed -= c.SourceFailed;
+                        DisposeSource(c.Source);
+                    }
+                });
+                // Give a normal tail time to finish (longer for Soniox cloud requests), then cancel backlog.
+                var grace = sonioxMode ? TimeSpan.FromSeconds(10) : TimeSpan.FromMilliseconds(250);
+                if (await Task.WhenAny(done, Task.Delay(grace)).ConfigureAwait(false) != done) cancel.Cancel();
+                await Task.WhenAll(done, releaseDevices).ConfigureAwait(false);
+                foreach (var c in old)
+                    if (c.StreamWork is { } stream) await stream.ConfigureAwait(false);
+                cancel.Dispose();
+            }));
+            return true;
         }
-        foreach (var c in channels)
-        {
-            if (c.Feed != null) c.Source.Samples -= c.Feed;
-            c.Source.Failed -= OnFailed;
-            c.CompleteInput();
-            c.Source.Dispose();
-        }
-        // Each channel finishes its last sentence; the recognizer must outlive them.
-        foreach (var c in channels) c.Worker?.Join(10000);
+    }
+
+    internal void DrainTailBriefly()
+    {
+        // A Final handler can request stop; it cannot wait for its own worker.
+        if (channels.Any(c => c.Worker == Thread.CurrentThread)) return;
+        Completion.Wait(200);
+    }
+
+    private static void DisposeSource(IAudioSource source)
+    {
+        try { source.Dispose(); }
+        catch (Exception error) { Log.Debug($"listen: source close failed ({error.GetType().Name})"); }
     }
 
     /// Text kept and text heard after it: a space between them unless they are written without one.
@@ -392,7 +620,7 @@ public sealed class ListenEngine : IDisposable
     /// shows, unless it is only the PC's words coming back through the microphone. Each partial taking
     /// the line as it came, the two versions of one sentence (speakers and their echo) took turns on
     /// screen, a different sentence every moment.
-    private void SetPartial(Channel c, string text, string lang)
+    private void SetPartial(Channel c, string text, string lang, string? translationSource = null)
     {
         lock (partialGate)
         {
@@ -406,6 +634,7 @@ public sealed class ListenEngine : IDisposable
             }
             c.Partial = text;
             c.PartialLang = lang;
+            c.PartialTranslationSource = translationSource;
             c.PartialEpoch = epoch;
             // What the PC said lately, not only its line now: the microphone hears the speakers a moment
             // late, still on words the PC's line has already handed to the transcript.
@@ -425,7 +654,8 @@ public sealed class ListenEngine : IDisposable
             {
                 var shownText = showing?.Partial ?? "";
                 var shownLang = showing?.PartialLang ?? "";
-                PartialWithEpoch?.Invoke(shownText, shownLang, epoch);
+                PartialWithEpoch?.Invoke(shownText, shownLang, epoch, UsesSonioxContinuousStream ? showing?.Index : null,
+                    showing?.PartialTranslationSource);
                 if (!IsPaused && epoch == InputEpoch) Partial?.Invoke(shownText, shownLang);
             }
         }
@@ -468,19 +698,20 @@ public sealed class ListenEngine : IDisposable
         catch (Exception e)
         {
             Log.Debug($"listen: VAD failed {e.Message}");
-            Failed?.Invoke(L.T("语音检测模型加载失败"));
+            if (IsRunning) Failed?.Invoke(L.T("语音检测模型加载失败"));
             return;
         }
 
         var rate = Recognizer.SampleRate;
         var history = c.History;
         long fed = 0;
-        long pauseBoundary = 0;
+        long intervalStart = 0;
         long speechStart = -1;
         // Silero's own 12 s limit does not hold when there is never a pause (a reverberant room, a
         // video over music): a stretch running past it is handed on here, and what the VAD later
         // hands over up to `consumed` is left out.
         long consumed = 0, runStart = -1;
+        var streamDraft = c.Soniox != null ? new SonioxDraftState() : null;
         var lastPartial = Stopwatch.StartNew();
         var partialShown = false;
         string lastPartialText = "";
@@ -493,55 +724,61 @@ public sealed class ListenEngine : IDisposable
         Recognized? lastHeard = null;
         long lastFrom = 0;
 
+        void StartInterval(long nextSample)
+        {
+            // Pad the last VAD window, but never send padding or samples across the gap to ASR.
+            var remainder = (int)((fed - intervalStart) % config.SileroVad.WindowSize);
+            if (remainder != 0) vad.AcceptWaveform(new float[config.SileroVad.WindowSize - remainder]);
+            vad.Flush();
+            while (!vad.IsEmpty())
+            {
+                var seg = vad.Front();
+                var (start, samples) = TrimPauseFlush(seg.Samples, intervalStart + seg.Start, consumed, fed);
+                vad.Pop();
+                if (samples.Length == 0) continue;
+                Finish(c, samples, start, cut: false, token);
+                consumed = start + samples.Length;
+            }
+            vad.Reset();
+            if (nextSample > fed)
+            {
+                c.StartsAfterGap = true;
+                if (partialShown) SetPartial(c, "", "");
+            }
+            intervalStart = consumed = fed = nextSample;
+            speechStart = runStart = -1;
+            lastPartialText = kept = "";
+            keptTo = -1;
+            lastHeard = null;
+            partialShown = false;
+        }
+
         try
         {
-            foreach (var rawChunk in c.Queue.GetConsumingEnumerable(token))
+            foreach (var block in c.Queue.GetConsumingEnumerable(token))
             {
-                if (ReferenceEquals(rawChunk, PauseFlushMarker))
+                if (block.Samples is not { } chunk)
                 {
-                    // Silero only flushes complete windows. Complete the last one for VAD only;
-                    // padding must not reach the recognizer, recording, or audio clock.
-                    var remainder = (int)((fed - pauseBoundary) % config.SileroVad.WindowSize);
-                    if (remainder != 0) vad.AcceptWaveform(new float[config.SileroVad.WindowSize - remainder]);
-                    vad.Flush();
-                    while (!vad.IsEmpty())
-                    {
-                        var seg = vad.Front();
-                        var (start, samples) = TrimPauseFlush(seg.Samples, pauseBoundary + seg.Start, consumed, fed);
-                        vad.Pop();
-                        if (samples.Length == 0) continue;
-                        Finish(c, samples, start, cut: false);
-                        consumed = start + samples.Length;
-                    }
-                    // Resume with a fresh VAD window at the actual pause boundary.
-                    vad.Reset();
-                    pauseBoundary = fed;
+                    StartInterval(block.StartSample);
                     c.WorkerEpoch++;
                     c.StartsAfterPause = true;
                     lock (partialGate)
                     {
                         // Do not clear a live line another channel has already shown after resuming.
-                        if (c.WorkerEpoch == InputEpoch && shownEpoch != c.WorkerEpoch && showing != null)
+                        if (c.WorkerEpoch == InputEpoch && shownEpoch != c.WorkerEpoch && showing != null && IsRunning)
                         {
                             showing = null;
                             Partial?.Invoke("", "");
                         }
                     }
-                    speechStart = -1;
-                    runStart = -1;
-                    lastPartialText = "";
-                    keptTo = -1;
-                    kept = "";
-                    lastHeard = null;
-                    partialShown = false;
                     continue;
                 }
 
                 c.FileQueueSlots?.Release();
-                Interlocked.Add(ref c.QueuedSamples, -rawChunk.Length);
-                var chunk = SanitizeChunk(rawChunk);
+                Interlocked.Add(ref c.QueuedSamples, -chunk.Length);
+                if (block.StartSample > fed) StartInterval(block.StartSample);
                 Audio?.Invoke(c.Index, chunk);
-                for (var i = 0; i < chunk.Length; i++) history[(fed + i) % history.Length] = chunk[i];
+                history.Append(fed, chunk);
                 fed += chunk.Length;
                 Interlocked.Exchange(ref c.Fed, fed);
                 vad.AcceptWaveform(chunk);
@@ -550,7 +787,7 @@ public sealed class ListenEngine : IDisposable
                 {
                     var seg = vad.Front();
                     var samples = seg.Samples;
-                    long start = pauseBoundary + seg.Start;
+                    long start = intervalStart + seg.Start;
                     vad.Pop();
                     if (start + samples.Length <= consumed + rate / 5) continue;
                     if (start < consumed)
@@ -559,7 +796,8 @@ public sealed class ListenEngine : IDisposable
                         start = consumed;
                     }
                     var cut = samples.Length >= (vadMaxSpeech - 0.5f) * rate;
-                    var said = Finish(c, samples, start, cut);
+                    var nextStart = c.Soniox != null && !vad.IsEmpty() ? intervalStart + vad.Front().Start : (long?)null;
+                    var said = Finish(c, samples, start, cut, token, nextStart: nextStart);
                     consumed = Math.Max(consumed, start + samples.Length);
                     // The live line continues from where this piece ended.
                     speechStart = vad.IsSpeechDetected() ? start + samples.Length : -1;
@@ -572,28 +810,33 @@ public sealed class ListenEngine : IDisposable
                     partialShown = false;
                 }
 
-                if (vad.IsSpeechDetected())
+                var speaking = vad.IsSpeechDetected();
+                if (c.Soniox is { } path)
+                    lock (inputGate) path.VadIsQuiet = !speaking;
+                if (streamDraft != null) RefreshSonioxDraft(c, streamDraft, speaking);
+
+                if (speaking)
                 {
-                    if (runStart < 0) runStart = Math.Max(Math.Max(consumed, pauseBoundary), fed - (long)(0.6 * rate));
+                    if (runStart < 0) runStart = Math.Max(Math.Max(consumed, intervalStart), fed - (long)(0.6 * rate));
                     if (fed - runStart >= (long)(maxSpeech * rate))
                     {
-                        var full = Slice(history, runStart, fed);
+                        if (history.Read(runStart, fed) is not { } full) continue;
                         long cutAt;
-                        if (!recognizer.IsRemote && !AsrModels.IsWhisper(recognizer.Model))
+                        if (!recognizer.IsRemote && CanRedecodeWithTimestamps)
                         {
-                            var whole = recognizer.Recognize(full);
+                            var whole = Decode(full, token);
                             if (FindSmartCut(whole, full.Length, rate) is { } smart)
                             {
                                 var head = full[..smart.CutSamples];
                                 var headRec = TrimRecognizedHead(whole, smart.Chars, smart.CutSamples / (double)rate);
-                                Finish(c, head, runStart, cut: !smart.IsSentence, predecoded: headRec);
+                                Finish(c, head, runStart, cut: !smart.IsSentence, token, predecoded: headRec);
                                 cutAt = runStart + smart.CutSamples;
                             }
                             else
                             {
                                 var cutSamples = FindEnergyValley(full, rate);
                                 var head = cutSamples < full.Length ? full[..cutSamples] : full;
-                                Finish(c, head, runStart, cut: true);
+                                Finish(c, head, runStart, cut: true, token);
                                 cutAt = runStart + head.Length;
                             }
                         }
@@ -601,7 +844,7 @@ public sealed class ListenEngine : IDisposable
                         {
                             var cutSamples = FindEnergyValley(full, rate);
                             var head = cutSamples < full.Length ? full[..cutSamples] : full;
-                            Finish(c, head, runStart, cut: true);
+                            Finish(c, head, runStart, cut: true, token);
                             cutAt = runStart + head.Length;
                         }
                         consumed = Math.Max(consumed, cutAt);
@@ -617,7 +860,7 @@ public sealed class ListenEngine : IDisposable
                 if (!offline && partialEvery > TimeSpan.Zero && !IsPaused && c.WorkerEpoch == InputEpoch && vad.IsSpeechDetected())
                 {
                     // Silero needs ~0.3 s of speech to say so: start the live line a little earlier.
-                    if (speechStart < 0) speechStart = Math.Max(pauseBoundary, fed - (long)(0.6 * rate));
+                    if (speechStart < 0) speechStart = Math.Max(intervalStart, fed - (long)(0.6 * rate));
                     // Both ends talking at once share the recognizer: refresh half as often.
                     var every = channels.Count > 1 && channels.Any(o => o != c && o.PartialEpoch == c.WorkerEpoch && o.Partial.Length > 0) ? partialEvery * 2 : partialEvery;
                     // The microphone hearing only the PC's words from the speakers: its live line is
@@ -643,8 +886,8 @@ public sealed class ListenEngine : IDisposable
                                 Log.Debug($"listen: [{c.Index}] live line slid: {(fed - from) / (double)rate:0.0} s since {(keptTo > 0 ? "a clause end" : "it began")}, tokens {(lastHeard?.Tokens?.Length ?? -1)}");
                                 from = fed - PartialSeconds * rate;
                             }
-                            var slice = Slice(history, from, fed);
-                            var r = recognizer.Recognize(slice);
+                            if (history.Read(from, fed) is not { } slice) continue;
+                            var r = Decode(slice, token);
                             if (IsPaused || c.WorkerEpoch != InputEpoch) continue;
                             lastHeard = r;
                             lastFrom = from;
@@ -665,7 +908,8 @@ public sealed class ListenEngine : IDisposable
                                 // Back off 40 ms before the next token's onset so its initial consonant is not clipped.
                                 var cutAt = Math.Max(speechStart + rate, from + (long)(end.Seconds * rate) - rate / 25);
                                 var rest = HeardText.Clean(r.Text[end.Chars..]);
-                                Finish(c, Slice(history, speechStart, cutAt), speechStart, cut: !sentence);
+                                if (history.Read(speechStart, cutAt) is { } cutSlice)
+                                    Finish(c, cutSlice, speechStart, cut: !sentence, token);
                                 consumed = Math.Max(consumed, cutAt);
                                 runStart = speechStart = cutAt;
                                 keptTo = -1;
@@ -702,7 +946,7 @@ public sealed class ListenEngine : IDisposable
             {
                 var seg = vad.Front();
                 var samples = seg.Samples;
-                long start = pauseBoundary + seg.Start;
+                long start = intervalStart + seg.Start;
                 vad.Pop();
                 if (start + samples.Length <= consumed + rate / 5) continue;
                 if (start < consumed)
@@ -710,15 +954,23 @@ public sealed class ListenEngine : IDisposable
                     samples = samples[(int)(consumed - start)..];
                     start = consumed;
                 }
-                Finish(c, samples, start, false);
+                Finish(c, samples, start, false, token);
                 consumed = Math.Max(consumed, start + samples.Length);
             }
         }
         catch (OperationCanceledException) { }
         catch (Exception e)
         {
-            Log.Debug($"listen: worker {c.Index} failed {e}");
-            Failed?.Invoke(L.T("识别出错：") + e.Message);
+            if (UsesSoniox)
+            {
+                Log.Debug($"listen: soniox worker {c.Index} failed ({e.GetType().Name})");
+                if (IsRunning && !token.IsCancellationRequested) OnFailed(L.T("识别出错：") + L.T("Soniox 实时"));
+            }
+            else
+            {
+                Log.Debug($"listen: worker {c.Index} failed {e}");
+                if (IsRunning && !token.IsCancellationRequested) OnFailed(L.T("识别出错：") + e.Message);
+            }
         }
         finally
         {
@@ -745,20 +997,19 @@ public sealed class ListenEngine : IDisposable
         return clean;
     }
 
-    private static float[] Slice(float[] history, long from, long to)
+    private Recognized Decode(float[] samples, CancellationToken token)
     {
-        from = Math.Max(from, to - history.Length);
-        var n = (int)Math.Max(0, to - from);
-        var outp = new float[n];
-        for (var i = 0; i < n; i++) outp[i] = history[(from + i) % history.Length];
-        return outp;
+        token.ThrowIfCancellationRequested();
+        var result = recognizer.Recognize(samples);
+        token.ThrowIfCancellationRequested();
+        return result;
     }
 
     /// The microphone hearing the speakers: the PC played the same words a moment before, so it is
     /// the far side again, not someone in the room.
-    private bool IsEcho(Channel c, long start, int length, string heard)
+    private bool IsEcho(Channel c, long start, int length, string heard, CancellationToken token)
     {
-        if (c.Index == 0 || channels.Count < 2) return false;
+        if (c.Index == 0 || channels.Count < 2 || echoRecognizer == null) return false;
         var pc = channels[0];
         var rate = Recognizer.SampleRate;
         var from = Math.Max(0, start - (long)(EchoCheck.MaxLag * rate));
@@ -766,27 +1017,40 @@ public sealed class ListenEngine : IDisposable
         // The PC's channel may be behind on its own thread (it decodes too): wait for it, up to 2 s.
         // A finished line on the microphone can wait; a half-heard echo would pass as new words.
         for (var i = 0; i < 40 && IsRunning && !pc.Queue.IsCompleted && Interlocked.Read(ref pc.Fed) < to; i++) Thread.Sleep(50);
-        to = Math.Min(to, Interlocked.Read(ref pc.Fed));
-        if (to - from > pc.History.Length || to - from < rate / 2) return false;
-        var played = Slice(pc.History, from, to);
-        if (!EchoCheck.Playing(played)) return false;
-        var said = HeardText.Clean(recognizer.Recognize(played).Text);
+        var played = pc.History.Read(from, to, minimum: rate / 2);
+        if (played == null || !EchoCheck.Playing(played)) return false;
+        var said = HeardText.Clean(echoRecognizer.Recognize(played, token, c.Vocabulary?.Invoke()).Text);
         var overlap = EchoCheck.Overlap(heard, said);
         Log.Debug($"listen: microphone {length / (double)rate:F1} s, {overlap:P0} of its words also played on the PC");
         return EchoCheck.IsEcho(heard, said);
     }
 
+    private bool CanRedecodeWithTimestamps => recognizer.Capabilities.HasFlag(
+        SpeechCapabilities.RepeatedDecoding | SpeechCapabilities.WordTimestamps);
+
     /// Recognizes a stretch of speech, cut where the speaker changes, and hands on each part with
     /// words in it. True when anything was said.
-    private bool Finish(Channel c, float[] samples, long start, bool cut, Recognized? predecoded = null)
+    private bool Finish(Channel c, float[] samples, long start, bool cut, CancellationToken token,
+        Recognized? predecoded = null, long? nextStart = null)
     {
         var rate = Recognizer.SampleRate;
         var watch = Stopwatch.StartNew();
-        var whole = predecoded ?? recognizer.Recognize(samples);
+        var vocabulary = c.Vocabulary?.Invoke();
+        var whole = predecoded;
+        if (whole == null && c.Soniox is { } path)
+        {
+            whole = RecognizeSoniox(c, start, start + samples.Length, nextStart, cut, vocabulary, token, out var useLocal);
+            if (whole == null)
+            {
+                SetSonioxDraft(c, "", "");
+                if (useLocal) whole = path.Recognizer.RecognizeLocally(samples, token, vocabulary);
+            }
+        }
+        whole ??= recognizer.Recognize(samples, token, vocabulary);
         IReadOnlyList<int> points = [];
         // Autoregressive Whisper lacks word timestamps and re-decoding sub-splits multiplies latency
         // (and makes 2 s fragments misdetect languages); speaker tagging per utterance and post-meeting redo still apply.
-        if (Turns != null && !AsrModels.IsWhisper(recognizer.Model) && samples.Length >= 2 * TurnFinder.MinSentence * rate)
+        if (Turns != null && CanRedecodeWithTimestamps && samples.Length >= 2 * TurnFinder.MinSentence * rate)
         {
             try { points = Turns(samples, whole); }
             catch (Exception e) { Log.Debug($"listen: turn split failed {e.Message}"); }
@@ -799,7 +1063,7 @@ public sealed class ListenEngine : IDisposable
         {
             var piece = points.Count == 0 ? samples : samples[edges[k]..edges[k + 1]];
             // One part: the whole decode serves; parts are decoded on their own.
-            var r = points.Count == 0 ? whole : recognizer.Recognize(piece);
+            var r = points.Count == 0 ? whole : recognizer.Recognize(piece, token, vocabulary);
             var text = HeardText.Clean(r.Text);
             var last = k + 2 == edges.Count;
             Log.Debug($"listen: final [{c.Index}] {piece.Length / (double)rate:F1} s audio, {text.Length} chars, {r.Lang}" +
@@ -808,17 +1072,20 @@ public sealed class ListenEngine : IDisposable
             if (!text.Any(char.IsLetter)) continue;
             // Each part on its own: one stretch on the microphone can be the speakers' echo and then
             // me answering over it.
-            if (IsEcho(c, start + edges[k], piece.Length, text))
+            if (IsEcho(c, start + edges[k], piece.Length, text, token))
             {
                 Log.Debug($"listen: {piece.Length / (double)rate:F1} s on the microphone is the speakers' echo, left out");
                 continue;
             }
+            token.ThrowIfCancellationRequested();
             said = true;
             Final?.Invoke(new HeardSegment(text, r.Lang, (start + edges[k]) / (double)rate, (start + edges[k + 1]) / (double)rate,
                 cut && last, piece, NewSpeaker: k > 0, Channel: c.Index, Fixes: LineFix.Kept(r.Fixes, text))
-                { StartsAfterPause = c.StartsAfterPause, InputEpoch = c.WorkerEpoch });
-            c.StartsAfterPause = false;
+                { StartsAfterPause = c.StartsAfterPause, StartsAfterGap = c.StartsAfterGap, InputEpoch = c.WorkerEpoch,
+                    ListeningRun = c.ListeningRun });
+            c.StartsAfterPause = c.StartsAfterGap = false;
         }
+        if (c.Soniox != null) SetSonioxDraft(c, "", "");
         return said;
     }
 

@@ -17,7 +17,7 @@ internal static class Help
           search TEXT [--limit N]
           todos [ID] [--all]
           groups | templates
-          export ID --format md|docx|txt|srt|vtt|json -o PATH
+          export ID --format md|docx|html|html-images|txt|srt|vtt|json -o PATH
           audio ID
 
         Through the app (started in the background when it is not running, except by status, stop and follow):
@@ -52,7 +52,7 @@ internal static class Help
         ["todos"] = "todos [ID] [--all]\n  To-dos with meeting id and index; open ones unless --all.",
         ["groups"] = "groups\n  Groups: id, name, meeting count.",
         ["templates"] = "templates\n  Note templates: id, name.",
-        ["export"] = "export ID --format md|docx|txt|srt|vtt|json -o PATH\n  Writes the file you name, nothing else.",
+        ["export"] = "export ID --format md|docx|html|html-images|txt|srt|vtt|json -o PATH\n  Writes the file you name, nothing else.",
         ["audio"] = "audio ID\n  Local recording paths.",
         ["status"] = "status\n  Whether the app runs, whether it listens, the live meeting.",
         ["start"] = "start [--resume ID]\n  Start (or resume) listening; prints the meeting id.",

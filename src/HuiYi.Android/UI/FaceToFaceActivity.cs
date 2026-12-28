@@ -104,6 +104,7 @@ public sealed class FaceToFaceActivity : AppCompatActivity
     private bool held;
     private bool warmingUp;
     private bool turnIsMine;
+    private bool isResumed;
     private AnimatorSet? pulseAnim;
     private View? pulsedHalo;
 
@@ -148,7 +149,6 @@ public sealed class FaceToFaceActivity : AppCompatActivity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
-        Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
         splitMode = GetSharedPreferences(PrefsName, FileCreationMode.Private)?.GetBoolean(KeySplitMode, false) ?? false;
 
         SetContentView(Resource.Layout.activity_face_to_face);
@@ -182,28 +182,52 @@ public sealed class FaceToFaceActivity : AppCompatActivity
     protected override void OnStart()
     {
         base.OnStart();
+        Model.StateChanged += OnModelStateChanged;
         Model.SpeakChanged += RenderStatus;
         Model.Spoke += OnSpoke;
         RenderStatus();
     }
 
+    protected override void OnResume()
+    {
+        base.OnResume();
+        isResumed = true;
+        SyncKeepScreenOn();
+    }
+
     protected override void OnStop()
     {
+        Model.StateChanged -= OnModelStateChanged;
         Model.SpeakChanged -= RenderStatus;
         Model.Spoke -= OnSpoke;
+        Window?.ClearFlags(WindowManagerFlags.KeepScreenOn);
         base.OnStop();
     }
 
     protected override void OnPause()
     {
+        isResumed = false;
         EndHold();
+        Window?.ClearFlags(WindowManagerFlags.KeepScreenOn);
         base.OnPause();
     }
 
     protected override void OnDestroy()
     {
+        Window?.ClearFlags(WindowManagerFlags.KeepScreenOn);
         StopPulse();
         base.OnDestroy();
+    }
+
+    private void OnModelStateChanged() => Model.Ui(SyncKeepScreenOn);
+
+    private void SyncKeepScreenOn()
+    {
+        if (IsDestroyed || IsFinishing || Window == null) return;
+        if (isResumed && Model.Settings.KeepScreenOn)
+            Window.AddFlags(WindowManagerFlags.KeepScreenOn);
+        else
+            Window.ClearFlags(WindowManagerFlags.KeepScreenOn);
     }
 
     private int Dp(float value) => (int)Math.Round(value * Resources!.DisplayMetrics!.Density);
@@ -630,6 +654,7 @@ public sealed class FaceToFaceActivity : AppCompatActivity
     private void RenderStatus()
     {
         if (chatStatus == null || IsFinishing || IsDestroyed) return;
+        SyncKeepScreenOn();
         var state = Model.Speak?.Status ?? SpeakEngine.State.Idle;
         switch (state)
         {

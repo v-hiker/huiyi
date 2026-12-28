@@ -182,6 +182,30 @@ internal static class Native
         }
     }
 
+    private const uint ES_CONTINUOUS = 0x80000000;
+    private const uint ES_SYSTEM_REQUIRED = 0x00000001;
+    private const uint ES_DISPLAY_REQUIRED = 0x00000002;
+    private static bool screenAwake;
+
+    [DllImport("kernel32.dll")] private static extern uint SetThreadExecutionState(uint esFlags);
+
+    /// Prevents display sleep while a meeting is active; must be called on the UI thread because
+    /// SetThreadExecutionState is per-thread.
+    public static void SetKeepScreenOn(bool on)
+    {
+        if (screenAwake == on) return;
+        try
+        {
+            var flags = on ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED : ES_CONTINUOUS;
+            if (SetThreadExecutionState(flags) != 0)
+            {
+                screenAwake = on;
+                Log.Debug($"screen: keep-on {(on ? "enabled" : "cleared")}");
+            }
+        }
+        catch (Exception e) { Log.Debug($"screen: keep-on failed ({e.GetType().Name})"); }
+    }
+
     public static void Open(string target)
     {
         try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }

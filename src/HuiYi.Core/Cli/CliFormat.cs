@@ -62,13 +62,14 @@ public static class CliFormat
         return sb.ToString();
     }
 
-    /// A meeting's notes as `txt`, `md` or `json`. A meeting without notes yields an empty string (an empty notes object for json).
+    /// A meeting's notes as `txt`, `md` or `json`. No body yields empty text; JSON keeps the proofreading terms.
     public static string Notes(Session s, string format)
     {
-        var notes = s.Notes is { IsEmpty: false } n
+        var normalizedFormat = format.ToLowerInvariant();
+        var notes = s.Notes is { IsEmpty: false } n && (normalizedFormat == "json" || TranscriptExport.HasNotesBody(n))
             ? SpeakerLabels.FormatNotes(n, SpeakerLabels.Names(s), SpeakerLabels.DisplayModeOf(s, SpeakerDisplayMode.Name))
             : null;
-        switch (format.ToLowerInvariant())
+        switch (normalizedFormat)
         {
             case "json": return Json(notes ?? new MeetingNotes());
             case "md": return notes == null ? "" : NotesText(s, notes, markdown: true);
@@ -91,9 +92,28 @@ public static class CliFormat
             foreach (var t in n.Topics)
             {
                 var head = $"{At(t.Start)} {t.Title}";
-                sb.Append("- ").Append(markdown ? $"**{head}**" : head).Append('\n');
+                var sections = t.Sections ?? [];
+                if (markdown && sections.Count > 0) sb.Append("\n### ").Append(head).Append('\n');
+                else sb.Append("- ").Append(markdown ? $"**{head}**" : head).Append('\n');
                 if (!string.IsNullOrEmpty(t.Summary)) sb.Append("  ").Append(t.Summary).Append('\n');
-                foreach (var p in t.Points) sb.Append("  - ").Append(p).Append('\n');
+                for (var i = 0; i < t.Points.Count; i++)
+                {
+                    sb.Append("  - ").Append(t.Points[i]);
+                    if (t.PointTime(i) is { } time) sb.Append('（').Append(At(time)).Append('）');
+                    sb.Append('\n');
+                }
+                if (t.Fishbone is { } fishbone)
+                {
+                    sb.Append("  - 原因分析：").Append(fishbone.Question).Append('\n');
+                    foreach (var branch in fishbone.Branches)
+                        sb.Append("    - ").Append(branch.Label).Append('：').Append(branch.Detail).Append('\n');
+                }
+                foreach (var part in sections.Where(p => p.Items.Count > 0))
+                {
+                    sb.Append(markdown ? $"\n#### {part.Title}" : $"  【{part.Title}】").Append('\n');
+                    foreach (var i in part.Items)
+                        sb.Append(markdown ? "" : "  ").Append(ItemLine(i, part.Style == "todo", markdown)).Append('\n');
+                }
             }
             sb.Append('\n');
         }
@@ -101,12 +121,6 @@ public static class CliFormat
         {
             sb.Append(H(part.Title)).Append('\n');
             foreach (var i in part.Items) sb.Append(ItemLine(i, part.Style == "todo", markdown)).Append('\n');
-            sb.Append('\n');
-        }
-        if (n.Terms.Count > 0)
-        {
-            sb.Append(H("人名与术语")).Append('\n');
-            foreach (var t in NoteTerm.Ordered(n.Terms)) sb.Append("- ").Append(t.Name).Append(' ').Append(t.Note).Append('\n');
             sb.Append('\n');
         }
         return sb.ToString().TrimEnd('\n') + "\n";

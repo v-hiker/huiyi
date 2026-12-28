@@ -29,15 +29,6 @@ public sealed record Recognized(string Text, string Lang, string[]? Tokens = nul
     }
 }
 
-/// Common speech-to-text contract implemented by on-device `Recognizer` and cloud `RemoteAsrRecognizer`.
-public interface ISpeechRecognizer : IDisposable
-{
-    AsrModel Model { get; }
-    bool IsRemote { get; }
-    Func<string, (string Text, IReadOnlyList<TermFix> Fixes)>? Fix { get; set; }
-    Recognized Recognize(float[] samples);
-}
-
 /// Offline speech recognition through sherpa-onnx: SenseVoice by default (fast non-autoregressive,
 /// zh/en/ja/ko/yue), or Whisper Small (99 languages, autoregressive 30 s window). Thread-safe (one
 /// decode at a time); listening and speak-back share it.
@@ -100,13 +91,18 @@ public sealed class Recognizer : ISpeechRecognizer
     /// interpreted words, the after-meeting check — comes out with its spellings.
     public Func<string, (string Text, IReadOnlyList<TermFix> Fixes)>? Fix { get; set; }
 
-    public Recognized Recognize(float[] samples)
+    public Recognized Recognize(float[] samples) => Recognize(samples, CancellationToken.None);
+
+    public Recognized Recognize(float[] samples, CancellationToken token, SpeechVocabulary? vocabulary = null)
     {
+        token.ThrowIfCancellationRequested();
+        var fix = vocabulary?.Fix ?? Fix;
         // Digital silence (a muted microphone, a gap filled on the PC's side) or a sliver of audio:
         // nothing to hear, and the decoder divides by zero on it.
         if (samples.Length < SampleRate / 10 || !samples.Any(v => Math.Abs(v) > 1e-5f)) return new Recognized("", "");
         lock (gate)
         {
+            token.ThrowIfCancellationRequested();
             if (disposed) return new Recognized("", "");
             using var stream = recognizer.CreateStream();
             stream.AcceptWaveform(SampleRate, samples);
@@ -123,10 +119,10 @@ public sealed class Recognizer : ISpeechRecognizer
                 text = HeardText.ToSimplified(text);
             }
             IReadOnlyList<TermFix>? fixes = null;
-            if (Fix != null && text.Length > 0)
+            if (fix != null && text.Length > 0)
             {
-                try { (text, fixes) = Fix(text); }
-                catch (Exception e) { Log.Debug($"glossary: fix failed {e.Message}"); }
+                try { (text, fixes) = fix(text); }
+                catch (Exception e) { Log.Debug($"glossary: fix failed ({e.GetType().Name})"); }
             }
             return new Recognized(text, lang,
                 r.Tokens, r.Timestamps, fixes is { Count: > 0 } ? fixes : null);

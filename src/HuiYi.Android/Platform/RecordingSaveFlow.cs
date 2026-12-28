@@ -1,4 +1,3 @@
-using System.Globalization;
 using Android.App;
 using Android.Content;
 using Android.Provider;
@@ -57,33 +56,6 @@ internal sealed class RecordingSaveFlow
         LaunchNext();
     }
 
-    /// The file name offered in the picker, as the desktop app suggests it: the meeting's local start
-    /// time, its title without characters file systems refuse (cut to 100 characters without splitting
-    /// one), and the recording's own extension.
-    public static string SuggestedFileName(DateTime startedAt, string title, string source)
-    {
-        var clean = new string((title ?? "").Where(c => !char.IsControl(c) && !InvalidNameChars.Contains(c)).ToArray())
-            .Trim().TrimEnd('.', ' ');
-        const int maxTitleLength = 100;
-        if (clean.Length > maxTitleLength)
-        {
-            var elements = StringInfo.GetTextElementEnumerator(clean);
-            var end = 0;
-            while (elements.MoveNext())
-            {
-                var next = elements.ElementIndex + elements.GetTextElement().Length;
-                if (next > maxTitleLength) break;
-                end = next;
-            }
-            clean = clean[..end].TrimEnd('.', ' ');
-        }
-        var stamp = startedAt.ToLocalTime().ToString("yyyy-MM-dd_HH-mm", CultureInfo.InvariantCulture);
-        return $"{stamp}_{(clean.Length > 0 ? clean : "audio")}{Path.GetExtension(source)}";
-    }
-
-    /// Characters that Windows, FAT-formatted cards and most document providers refuse in a file name.
-    private static readonly HashSet<char> InvalidNameChars = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
-
     /// The type the picker is told. Android's own map comes first (e.g. audio/x-wav): a provider that does
     /// not tie the type to the extension renames a duplicate as "name.wav (1)" instead of "name (1).wav".
     private static string MimeFor(string source)
@@ -122,7 +94,7 @@ internal sealed class RecordingSaveFlow
         var intent = new Intent(Intent.ActionCreateDocument);
         intent.AddCategory(Intent.CategoryOpenable);
         intent.SetType(MimeFor(source));
-        intent.PutExtra(Intent.ExtraTitle, SuggestedFileName(current.StartedAt, current.Title, source));
+        intent.PutExtra(Intent.ExtraTitle, RecordingBackup.SuggestedFileName(current.StartedAt, current.Title, source));
         try
         {
             launcher.Launch(intent);
@@ -192,7 +164,7 @@ internal sealed class RecordingSaveFlow
 
         if (!current.BeforeDelete && !activity.IsFinishing && !activity.IsDestroyed)
         {
-            var shown = DisplayName(resolver, target) ?? SuggestedFileName(current.StartedAt, current.Title, source);
+            var shown = DisplayName(resolver, target) ?? RecordingBackup.SuggestedFileName(current.StartedAt, current.Title, source);
             Toast.MakeText(activity, L.F("已保存：{0}", shown), ToastLength.Short)?.Show();
         }
         current.Next++;

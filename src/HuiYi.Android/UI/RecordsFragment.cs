@@ -127,8 +127,14 @@ public sealed class RecordsFragment : Fragment
     /// Selection mode: entered by long-pressing a meeting or from "选择并合并会议…". Checked meetings can be
     /// merged, moved to a group or archived together (a phone's stand-in for Ctrl/Shift-click on the desktop).
     private bool mergeMode;
+    private bool mergingMeetings;
     private readonly HashSet<string> mergeCheckedIds = new(StringComparer.Ordinal);
-    private List<SessionCardItem> currentItems = [];
+    private List<IRecordsListItem> currentItems = [];
+    private readonly Dictionary<string, bool> expandedGroups = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, bool> searchExpandedGroups = new(StringComparer.Ordinal);
+    private string lastTreeQuery = "";
+    private int lastTreeScope = ScopeActive;
+    private string? autoExpandedLiveId;
 
     public override void OnCreate(Bundle? savedInstanceState)
     {
@@ -313,7 +319,12 @@ public sealed class RecordsFragment : Fragment
     {
         if (recycler == null) return;
         layoutManager = new LinearLayoutManager(RequireContext());
-        adapter = new SessionCardAdapter(OnSessionCardClicked, OnSessionMoreClicked, OnSessionCardLongClicked);
+        adapter = new SessionCardAdapter(
+            OnSessionCardClicked,
+            OnSessionMoreClicked,
+            OnSessionCardLongClicked,
+            OnGroupHeaderClicked,
+            OnGroupHeaderMoreClicked);
         recycler.SetLayoutManager(layoutManager);
         recycler.SetAdapter(adapter);
         if (recycler.GetItemAnimator() is SimpleItemAnimator animator)
@@ -763,7 +774,7 @@ public sealed class RecordsFragment : Fragment
         sectionLabel.SetTextColor(new Color(ColorMuted));
         list.AddView(sectionLabel);
 
-        var groups = Model.Store.Groups;
+        var groups = SessionGroupOrder.ByName(Model.Store.Groups);
         if (groups.Count == 0)
         {
             var hint = new TextView(ctx)
@@ -902,7 +913,7 @@ public sealed class RecordsFragment : Fragment
         var liveId = Model.Store.LiveId ?? Model.LiveSessionId;
         var query = searchQuery;
 
-        var filtered = new List<SessionCardItem>();
+        var filtered = new List<(string GroupId, DateTime StartedAt, SessionCardItem Card)>();
         foreach (var raw in allSessions)
         {
             var session = Model.Store.Snapshot(raw.Id) ?? raw;
@@ -912,13 +923,7 @@ public sealed class RecordsFragment : Fragment
             var groupId = Model.Store.GroupOf(session.Id);
             if (!MatchesGroup(groupId)) continue;
 
-            var localizedTitle = LocalizedDisplayTitle(session);
-            if (query.Length > 0
-                && !SessionSearch.Matches(session, query)
-                && !localizedTitle.Contains(query, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
+            if (!SessionSearch.Matches(session, query)) continue;
 
             var isLive = session.Id == liveId;
             var groupName = groupId != null && groupNames.TryGetValue(groupId, out var name) ? name : null;
@@ -934,9 +939,9 @@ public sealed class RecordsFragment : Fragment
 
             var showCheck = mergeMode && !isLive;
             var isChecked = showCheck && mergeCheckedIds.Contains(session.Id);
-            filtered.Add(new SessionCardItem(
+            var card = new SessionCardItem(
                 session.Id,
-                localizedTitle,
+                session.DisplayTitle,
                 meta,
                 preview,
                 groupName,
@@ -944,12 +949,82 @@ public sealed class RecordsFragment : Fragment
                 archived,
                 L.Language,
                 showCheck,
-                isChecked));
+                isChecked);
+            filtered.Add((groupId ?? "", session.StartedAt, card));
+        }
+
+        if (liveId == null)
+        {
+            autoExpandedLiveId = null;
+        }
+        else if (liveId != autoExpandedLiveId)
+        {
+            expandedGroups[Model.Store.GroupOf(liveId) ?? ""] = true;
+            autoExpandedLiveId = liveId;
+        }
+
+        List<IRecordsListItem> displayItems;
+        var useGroupedTree = selectedGroupId == GroupFilterAll && Model.Store.Groups.Count > 0 && filtered.Count > 0;
+        if (useGroupedTree)
+        {
+            var byGroup = filtered
+                .GroupBy(x => x.GroupId, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+
+            var orderedGroups = Model.Store.Groups
+                .Prepend(new SessionGroup("", L.T("未分组")))
+                .Select(group => (
+                    Group: group,
+                    Rows: byGroup.TryGetValue(group.Id, out var list) ? list : []))
+                .OrderBy(entry => entry.Group.Id.Length != 0)
+                .ThenByDescending(entry => entry.Rows.Count > 0 ? entry.Rows[0].StartedAt : (DateTime?)null)
+                .ToList();
+
+            var sameSearch = query.Length > 0 && query == lastTreeQuery && archiveScope == lastTreeScope;
+            if (query.Length > 0 && !sameSearch)
+            {
+                searchExpandedGroups.Clear();
+                foreach (var entry in orderedGroups)
+                    searchExpandedGroups[entry.Group.Id] = entry.Rows.Count > 0;
+            }
+            else if (query.Length == 0)
+            {
+                searchExpandedGroups.Clear();
+            }
+            lastTreeQuery = query;
+            lastTreeScope = archiveScope;
+
+            displayItems = new List<IRecordsListItem>(orderedGroups.Count + filtered.Count);
+            foreach (var (group, rows) in orderedGroups)
+            {
+                var isExpanded = query.Length > 0
+                    ? rows.Count > 0 && searchExpandedGroups.GetValueOrDefault(group.Id, true)
+                    : expandedGroups.GetValueOrDefault(group.Id, false);
+                displayItems.Add(new GroupHeaderItem(
+                    group.Id,
+                    group.Name,
+                    rows.Count,
+                    isExpanded,
+                    group.Id.Length > 0,
+                    L.Language));
+                if (isExpanded)
+                {
+                    foreach (var row in rows)
+                        displayItems.Add(row.Card);
+                }
+            }
+        }
+        else
+        {
+            lastTreeQuery = query;
+            lastTreeScope = archiveScope;
+            if (query.Length == 0) searchExpandedGroups.Clear();
+            displayItems = filtered.Select(x => (IRecordsListItem)x.Card).ToList();
         }
 
         UpdateMergeBar();
-        currentItems = filtered;
-        adapter.Submit(filtered);
+        currentItems = displayItems;
+        adapter.Submit(displayItems);
 
         if (headerCountText != null)
         {
@@ -958,6 +1033,53 @@ public sealed class RecordsFragment : Fragment
         }
 
         UpdateEmptyState(filtered.Count == 0, query);
+    }
+
+    private void OnGroupHeaderClicked(GroupHeaderItem header)
+    {
+        if (!IsAlive()) return;
+        if (searchQuery.Length > 0)
+        {
+            if (header.Count == 0) return;
+            searchExpandedGroups[header.GroupId] = !header.IsExpanded;
+        }
+        else
+        {
+            expandedGroups[header.GroupId] = !header.IsExpanded;
+        }
+        RefreshSessionList();
+    }
+
+    private void OnGroupHeaderMoreClicked(View anchor, GroupHeaderItem header)
+    {
+        if (!IsAlive() || !header.IsCustom) return;
+        var group = Model.Store.Groups.FirstOrDefault(g => g.Id == header.GroupId);
+        if (group == null)
+        {
+            ShowToast(L.T("会议或分组已变更，请重新选择。"));
+            RefreshAll();
+            return;
+        }
+        activePopup?.Dismiss();
+        var menu = new PopupMenu(RequireContext(), anchor);
+        menu.Menu.Add(0, 1, 0, L.T("重命名分组"));
+        menu.Menu.Add(0, 2, 1, L.T("删除分组"));
+        menu.MenuItemClick += (_, args) =>
+        {
+            var latestGroup = Model.Store.Groups.FirstOrDefault(g => g.Id == group.Id);
+            if (latestGroup == null)
+            {
+                ShowToast(L.T("会议或分组已变更，请重新选择。"));
+                RefreshAll();
+                return;
+            }
+            if (args.Item?.ItemId == 1)
+                ShowGroupNameDialog(editGroup: latestGroup, moveSessionIds: null);
+            else if (args.Item?.ItemId == 2)
+                OnDeleteGroupClicked(latestGroup);
+        };
+        activePopup = menu;
+        menu.Show();
     }
 
     private bool MatchesScope(bool archived) => archiveScope switch
@@ -1132,20 +1254,29 @@ public sealed class RecordsFragment : Fragment
         RefreshSessionList();
     }
 
-    private void ShowMergeConfirmDialog()
+    private async void ShowMergeConfirmDialog()
     {
-        if (!IsAlive()) return;
+        if (!IsAlive() || mergingMeetings) return;
         var liveId = Model.Store.LiveId ?? Model.LiveSessionId;
         var ids = mergeCheckedIds.Where(id => id != liveId && Model.Store.Get(id) != null).ToList();
         if (ids.Count < 2) return;
 
+        mergingMeetings = true;
         SessionMergePreview preview;
-        try { preview = Model.Store.ComputeMergePreview(ids); }
+        try
+        {
+            if (Model.Meeting is { } meeting) await meeting.WaitPostProcessAsync();
+            await Model.Store.WaitRecordingSavesAsync();
+            if (!IsAlive()) return;
+            preview = Model.Store.ComputeMergePreview(ids);
+        }
         catch
         {
-            ShowToast(L.T("合并失败，请检查所选会议状态后重试。"));
+            if (IsAlive()) ShowToast(L.T("合并失败，请检查所选会议状态后重试。"));
+            mergingMeetings = false;
             return;
         }
+        mergingMeetings = false;
 
         var ctx = RequireContext();
         var dp = Resources.DisplayMetrics!.Density;
@@ -1216,12 +1347,39 @@ public sealed class RecordsFragment : Fragment
         autoNotesCheck.SetTextColor(new Color(hasAi ? ColorInk : ColorMuted));
         body.AddView(autoNotesCheck);
 
+        var keepSourcesCheck = new CheckBox(ctx)
+        {
+            Text = L.T("合并后保留原会议和录音"),
+            Checked = false,
+            TextSize = 12.5f,
+        };
+        keepSourcesCheck.SetTextColor(new Color(ColorInk));
+        body.AddView(keepSourcesCheck);
+
+        var audioMessageKey = preview.AudioGapLimitExceeded
+            ? "会议之间的空档累计超过 2 小时，新记录不含录音。"
+            : preview.Sources.Any(source => !source.HasLocalAudio)
+                ? "有会议缺少本地录音，新记录不含录音。"
+                : "将按真实时间拼接本地录音。拼接失败则取消合并，保留原会议和录音。";
         var warnTv = new TextView(ctx)
         {
-            Text = L.T("提示：合并后原有多条片段将被删除且不可撤销；原局部纪要会清空，合并完成后可重新生成完整纪要。"),
             TextSize = 12f,
         };
         warnTv.SetTextColor(new Color(ColorWarn));
+        warnTv.SetLineSpacing(0f, 1.3f);
+        warnTv.SetPadding(0, Dp(6), 0, 0);
+        void UpdateWarnText()
+        {
+            warnTv.Text = L.T(audioMessageKey)
+                + "\n"
+                + L.T(keepSourcesCheck.Checked
+                    ? "合并成功后，原会议和录音仍保留。"
+                    : "合并成功后将删除原会议和录音，无法撤销。")
+                + "\n"
+                + L.T("新记录不包含原纪要，可以重新生成。");
+        }
+        UpdateWarnText();
+        keepSourcesCheck.CheckedChange += (_, _) => UpdateWarnText();
         body.AddView(warnTv);
 
         activeDialog?.Dismiss();
@@ -1229,28 +1387,54 @@ public sealed class RecordsFragment : Fragment
             .SetTitle(L.F("合并 {0} 场会议记录", preview.Sources.Count))!
             .SetView(scroll)!
             .SetNegativeButton(L.T("取消"), (_, _) => { })!
-            .SetPositiveButton(L.T("确认合并"), (_, _) =>
+            .SetPositiveButton(L.T("确认合并"), async (_, _) =>
             {
+                if (mergingMeetings) return;
+                mergingMeetings = true;
+                var chosen = string.IsNullOrWhiteSpace(titleInput.Text) ? preview.SuggestedTitle : titleInput.Text.Trim();
+                var keepSources = keepSourcesCheck.Checked;
+                var shouldGenerateNotes = autoNotesCheck.Checked;
+
+                var progressBar = new LinearProgressIndicator(ctx) { Indeterminate = true };
+                progressBar.SetPadding(Dp(20), Dp(16), Dp(20), Dp(16));
+                var progressDlg = new MaterialAlertDialogBuilder(ctx)
+                    .SetTitle(L.F("合并 {0} 场会议记录", preview.Sources.Count))!
+                    .SetView(progressBar)!
+                    .SetCancelable(false)!
+                    .Create();
+                progressDlg?.SetCanceledOnTouchOutside(false);
+                progressDlg?.Show();
+
                 try
                 {
-                    var chosen = string.IsNullOrWhiteSpace(titleInput.Text) ? preview.SuggestedTitle : titleInput.Text.Trim();
-                    var merged = Model.Store.MergeSessions(ids, chosen);
+                    var merger = new AndroidMeetingAudioMerger();
+                    var (merged, audio) = await Task.Run(() => Model.Store.MergeSessions(ids, chosen, merger, keepSources));
+                    if (!IsAlive()) return;
                     SetMergeMode(false);
+                    var mergedGroup = Model.Store.GroupOf(merged.Id) ?? "";
+                    expandedGroups[mergedGroup] = true;
                     RefreshAll();
-                    if (autoNotesCheck.Checked && Model.Ai.HasKey && merged.Lines.Count > 0)
+                    var generateNotes = shouldGenerateNotes && Model.Ai.HasKey && merged.Lines.Count > 0;
+                    if (generateNotes)
                     {
                         Model.Notes.Generate(merged.Id);
-                        ShowToast(L.F("已合并 {0} 场会议，正在生成完整 AI 纪要…", ids.Count));
-                        StartActivity(SessionDetailActivity.CreateIntent(RequireContext(), merged.Id, ""));
                     }
-                    else
-                    {
-                        ShowToast(L.F("已合并 {0} 场会议，可点击「生成纪要」整理完整纪要", ids.Count));
-                    }
+                    ShowToast(audio is MergeAudioStatus.Missing or MergeAudioStatus.GapLimitExceeded
+                        ? L.T("会议已合并，但新记录没有录音。")
+                        : generateNotes
+                            ? L.F("已合并 {0} 场会议，正在生成完整 AI 纪要…", ids.Count)
+                            : L.F("已合并 {0} 场会议，可点击「生成纪要」整理完整纪要", ids.Count));
+                    StartActivity(SessionDetailActivity.CreateIntent(RequireContext(), merged.Id, ""));
                 }
-                catch
+                catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
-                    ShowToast(L.T("合并失败，请检查所选会议状态后重试。"));
+                    Log.Debug($"merge: failed ({ex.GetType().Name})");
+                    if (IsAlive()) ShowToast(L.T("合并失败，请检查所选会议状态后重试。"));
+                }
+                finally
+                {
+                    try { progressDlg?.Dismiss(); } catch { }
+                    mergingMeetings = false;
                 }
             })!
             .Create();
@@ -1357,7 +1541,7 @@ public sealed class RecordsFragment : Fragment
     {
         if (!IsAlive() || ids.Count == 0) return;
 
-        var groups = Model.Store.Groups;
+        var groups = SessionGroupOrder.ByName(Model.Store.Groups);
         var currentGroups = ids.Select(Model.Store.GroupOf).Distinct().ToList();
         var allSame = currentGroups.Count == 1;
         var currentGroupId = allSame ? currentGroups[0] : null;
@@ -1413,7 +1597,7 @@ public sealed class RecordsFragment : Fragment
             return;
         }
 
-        var title = L.F("删除「{0}」？", LocalizedDisplayTitle(session));
+        var title = L.F("删除「{0}」？", session.DisplayTitle);
         var recordings = AudioArchive.FindAudioFiles(Model.Store.SessionFolder(session.Id)).ToArray();
         activeDialog?.Dismiss();
         if (recordings.Length == 0)
@@ -1430,7 +1614,7 @@ public sealed class RecordsFragment : Fragment
         }
 
         var startedAt = session.StartedAt;
-        var meetingTitle = LocalizedDisplayTitle(session);
+        var meetingTitle = session.DisplayTitle;
         var dialog = new MaterialAlertDialogBuilder(RequireContext())
             .SetTitle(title)!
             .SetMessage(L.F("逐字稿和纪要会被删除。这场会议有 {0} 个本地录音文件，可以先另存，或连同会议一起删除。", recordings.Length))!
@@ -1885,6 +2069,29 @@ public sealed class RecordsFragment : Fragment
         string? preopenedTitle = null,
         string? bilibiliLinkText = null)
     {
+        if (Model.Settings.UseSonioxAsr)
+        {
+            activeDialog?.Dismiss();
+            activeDialog = SonioxFileUi.Confirm(
+                RequireContext(),
+                onConfirmed: () => StartMediaImportTask(uri, preopenedAfd, preopenedFd, preopenedTitle, bilibiliLinkText),
+                onCancelled: () =>
+                {
+                    DisposeAfdQuietly(preopenedAfd);
+                    DisposeFdQuietly(preopenedFd);
+                });
+            return;
+        }
+        StartMediaImportTask(uri, preopenedAfd, preopenedFd, preopenedTitle, bilibiliLinkText);
+    }
+
+    private void StartMediaImportTask(
+        Uri? uri,
+        AssetFileDescriptor? preopenedAfd,
+        ParcelFileDescriptor? preopenedFd,
+        string? preopenedTitle,
+        string? bilibiliLinkText)
+    {
         var appCtx = RequireContext().ApplicationContext!;
         var previewTitle = !string.IsNullOrWhiteSpace(bilibiliLinkText)
             ? L.T("导入 B 站视频")
@@ -1930,98 +2137,180 @@ public sealed class RecordsFragment : Fragment
                     var afdToOpen = Interlocked.Exchange(ref ownedAfd, null);
                     var fdToOpen = Interlocked.Exchange(ref ownedFd, null);
 
-                    string title;
+                    Session recognized;
                     double duration;
-                    double activeSec;
-                    double lastActiveSec;
 
-                    if (!string.IsNullOrWhiteSpace(bilibiliLinkText))
+                    if (model.Settings.UseSonioxAsr)
                     {
-                        state.Update(L.T("正在解析 B 站视频…"), indeterminate: true, progress: 0, model);
-                        fgsProgress.Report(-1);
+                        var key = AIKey.Read(SonioxRecognizer.KeyId);
+                        if (string.IsNullOrWhiteSpace(key))
+                            throw new SonioxFileException(SonioxFileFailure.Configuration);
 
-                        var downloadProgress = new InlineProgress<double>(value =>
+                        var templateId = model.TemplateFor(null).Id;
+                        var vocabulary = model.Settings.GlossaryOn
+                            ? new SpeechVocabulary(
+                                model.Glossary.ActiveTerms(templateId, null),
+                                text => model.Glossary.FixWithDetails(text, templateId, null))
+                            : null;
+
+                        var sonioxProgress = new InlineProgress<SonioxFileProgress>(p =>
                         {
-                            var clamped = Math.Clamp(value, 0.0, 1.0);
-                            state.Update(L.T("正在下载 B 站音频…"), indeterminate: false, progress: clamped, model);
-                            fgsProgress.Report(clamped);
+                            state.Update(SonioxFileUi.Stage(p), indeterminate: true, progress: 0, model);
+                            fgsProgress.Report(-1);
                         });
 
-                        var downloaded = await BilibiliAudio.DownloadAudioAsync(
-                            bilibiliLinkText,
-                            cacheDir,
-                            downloadProgress,
-                            ct);
-                        tempDownloadedAudio = downloaded.FilePath;
-                        state.SetTitle(downloaded.Title, model);
-                        state.Update(L.T("正在解码音频…"), indeterminate: true, progress: 0, model);
-                        fgsProgress.Report(-1);
+                        var resolvedTitle = previewTitle;
+                        async Task<int> PrepareSonioxAudio(string wav, CancellationToken token)
+                        {
+                            if (!string.IsNullOrWhiteSpace(bilibiliLinkText))
+                            {
+                                state.Update(L.T("正在解析 B 站视频…"), indeterminate: true, progress: 0, model);
+                                fgsProgress.Report(-1);
 
-                        (title, duration, activeSec, lastActiveSec) = AndroidMediaDecoder.DecodeToWav(
-                            downloaded.FilePath,
-                            downloaded.Title,
-                            tempWav,
-                            ct);
-                        try { File.Delete(downloaded.FilePath); } catch { }
-                        tempDownloadedAudio = null;
+                                var downloadProgress = new InlineProgress<double>(value =>
+                                {
+                                    var clamped = Math.Clamp(value, 0.0, 1.0);
+                                    state.Update(L.T("正在下载 B 站音频…"), indeterminate: false, progress: clamped, model);
+                                    fgsProgress.Report(clamped);
+                                });
+
+                                var downloaded = await BilibiliAudio.DownloadAudioAsync(
+                                    bilibiliLinkText,
+                                    cacheDir,
+                                    downloadProgress,
+                                    token);
+                                tempDownloadedAudio = downloaded.FilePath;
+                                resolvedTitle = downloaded.Title;
+                                state.SetTitle(resolvedTitle, model);
+                                sonioxProgress.Report(new(SonioxFileStage.Preparing));
+
+                                var samples = AndroidMediaDecoder.ExtractSonioxWave(downloaded.FilePath, wav, token);
+                                try { File.Delete(downloaded.FilePath); } catch { }
+                                tempDownloadedAudio = null;
+                                return samples;
+                            }
+
+                            sonioxProgress.Report(new(SonioxFileStage.Preparing));
+                            var (decodedTitle, sampleCount) = afdToOpen != null
+                                ? AndroidMediaDecoder.ExtractSonioxWave(afdToOpen, previewTitle, wav, token)
+                                : fdToOpen != null
+                                    ? AndroidMediaDecoder.ExtractSonioxWave(fdToOpen, previewTitle, wav, token)
+                                    : uri != null
+                                        ? AndroidMediaDecoder.ExtractSonioxWave(appCtx, uri, wav, token)
+                                        : throw new MediaImportException(MediaFailure.NoAudioTrack);
+                            if (afdToOpen != null) DisposeFdQuietly(fdToOpen);
+                            resolvedTitle = decodedTitle;
+                            state.SetTitle(resolvedTitle, model);
+                            return sampleCount;
+                        }
+
+                        recognized = await SonioxFileTranscription.RunAsync(
+                            previewTitle,
+                            PrepareSonioxAudio,
+                            new SonioxAsyncClient(key),
+                            () => true,
+                            model.Settings.SonioxAsrLanguage,
+                            vocabulary,
+                            sonioxProgress,
+                            ct,
+                            saveAudioWavPath: tempWav);
+                        if (!string.IsNullOrWhiteSpace(resolvedTitle))
+                            recognized.Title = resolvedTitle;
+                        duration = recognized.Duration.TotalSeconds;
                     }
                     else
                     {
-                        state.Update(L.T("正在准备识别模型…"), indeterminate: true, progress: 0, model);
-                        fgsProgress.Report(-1);
+                        string title;
+                        double activeSec;
+                        double lastActiveSec;
 
-                        // Stage 1: Decode the full audio track to a local 16 kHz mono WAV at full native speed
-                        // and immediately close MediaCodec + source file descriptors before SenseVoice begins.
-                        (title, duration, activeSec, lastActiveSec) = afdToOpen != null
-                            ? AndroidMediaDecoder.DecodeToWav(afdToOpen, previewTitle, tempWav, ct)
-                            : fdToOpen != null
-                                ? AndroidMediaDecoder.DecodeToWav(fdToOpen, previewTitle, tempWav, ct)
-                                : uri != null
-                                    ? AndroidMediaDecoder.DecodeToWav(appCtx, uri, tempWav, ct)
-                                    : throw new InvalidOperationException(L.T("文件没有可识别的音轨"));
-                        if (afdToOpen != null) DisposeFdQuietly(fdToOpen);
-                        state.SetTitle(title, model);
-
-                        if (MediaImport.LooksPartiallyCached(duration, activeSec, lastActiveSec))
+                        if (!string.IsNullOrWhiteSpace(bilibiliLinkText))
                         {
-                            var shouldContinue = await ConfirmContinuePartiallyCachedAsync(model, duration, lastActiveSec, ct);
-                            if (!shouldContinue)
+                            state.Update(L.T("正在解析 B 站视频…"), indeterminate: true, progress: 0, model);
+                            fgsProgress.Report(-1);
+
+                            var downloadProgress = new InlineProgress<double>(value =>
                             {
-                                state.RequestCancel();
-                                throw new System.OperationCanceledException(ct);
+                                var clamped = Math.Clamp(value, 0.0, 1.0);
+                                state.Update(L.T("正在下载 B 站音频…"), indeterminate: false, progress: clamped, model);
+                                fgsProgress.Report(clamped);
+                            });
+
+                            var downloaded = await BilibiliAudio.DownloadAudioAsync(
+                                bilibiliLinkText,
+                                cacheDir,
+                                downloadProgress,
+                                ct);
+                            tempDownloadedAudio = downloaded.FilePath;
+                            state.SetTitle(downloaded.Title, model);
+                            state.Update(L.T("正在解码音频…"), indeterminate: true, progress: 0, model);
+                            fgsProgress.Report(-1);
+
+                            (title, duration, activeSec, lastActiveSec) = AndroidMediaDecoder.DecodeToWav(
+                                downloaded.FilePath,
+                                downloaded.Title,
+                                tempWav,
+                                ct);
+                            try { File.Delete(downloaded.FilePath); } catch { }
+                            tempDownloadedAudio = null;
+                        }
+                        else
+                        {
+                            state.Update(L.T("正在准备识别模型…"), indeterminate: true, progress: 0, model);
+                            fgsProgress.Report(-1);
+
+                            // Stage 1: Decode the full audio track to a local 16 kHz mono WAV at full native speed
+                            // and immediately close MediaCodec + source file descriptors before SenseVoice begins.
+                            (title, duration, activeSec, lastActiveSec) = afdToOpen != null
+                                ? AndroidMediaDecoder.DecodeToWav(afdToOpen, previewTitle, tempWav, ct)
+                                : fdToOpen != null
+                                    ? AndroidMediaDecoder.DecodeToWav(fdToOpen, previewTitle, tempWav, ct)
+                                    : uri != null
+                                        ? AndroidMediaDecoder.DecodeToWav(appCtx, uri, tempWav, ct)
+                                        : throw new InvalidOperationException(L.T("文件没有可识别的音轨"));
+                            if (afdToOpen != null) DisposeFdQuietly(fdToOpen);
+                            state.SetTitle(title, model);
+
+                            if (MediaImport.LooksPartiallyCached(duration, activeSec, lastActiveSec))
+                            {
+                                var shouldContinue = await ConfirmContinuePartiallyCachedAsync(model, duration, lastActiveSec, ct);
+                                if (!shouldContinue)
+                                {
+                                    state.RequestCancel();
+                                    throw new System.OperationCanceledException(ct);
+                                }
                             }
                         }
-                    }
 
-                    if (!await model.EnsureEnginesAsync() || model.Recognizer == null)
-                        throw new InvalidOperationException(L.T("识别模型加载失败"));
-                    ct.ThrowIfCancellationRequested();
+                        if (!await model.EnsureEnginesAsync() || model.Recognizer == null)
+                            throw new InvalidOperationException(L.T("识别模型加载失败"));
+                        ct.ThrowIfCancellationRequested();
 
-                    state.Update(L.T("正在识别音轨…"), indeterminate: false, progress: 0, model);
-                    fgsProgress.Report(0);
+                        state.Update(L.T("正在识别音轨…"), indeterminate: false, progress: 0, model);
+                        fgsProgress.Report(0);
 
-                    var combinedProgress = new InlineProgress<double>(value =>
-                    {
-                        var clamped = Math.Clamp(value, 0.0, 1.0);
-                        state.Update(L.T("正在识别音轨…"), indeterminate: false, progress: clamped, model);
-                        fgsProgress.Report(clamped);
-                    });
+                        var combinedProgress = new InlineProgress<double>(value =>
+                        {
+                            var clamped = Math.Clamp(value, 0.0, 1.0);
+                            state.Update(L.T("正在识别音轨…"), indeterminate: false, progress: clamped, model);
+                            fgsProgress.Report(clamped);
+                        });
 
-                    // Stage 2: Feed the already-decoded local WAV deterministically into MediaImport.
-                    // Pass saveAudioWavPath: null because tempWav is already our complete local audio file.
-                    Session recognized;
-                    using (var source = new Pcm16WavSource(tempWav))
-                    {
-                        recognized = await MediaImport.Recognize(
-                            title,
-                            duration,
-                            source,
-                            model.Recognizer,
-                            model.Models,
-                            model.Settings.SpeakerVoices,
-                            combinedProgress,
-                            ct,
-                            saveAudioWavPath: null);
+                        // Stage 2: Feed the already-decoded local WAV deterministically into MediaImport.
+                        // Pass saveAudioWavPath: null because tempWav is already our complete local audio file.
+                        using (var source = new Pcm16WavSource(tempWav))
+                        {
+                            recognized = await MediaImport.Recognize(
+                                title,
+                                duration,
+                                source,
+                                model.Recognizer,
+                                model.Models,
+                                model.Settings.SpeakerVoices,
+                                combinedProgress,
+                                ct,
+                                saveAudioWavPath: null);
+                        }
                     }
 
                     recognized.TemplateId = model.Settings.DefaultTemplateId;
@@ -2030,31 +2319,25 @@ public sealed class RecordsFragment : Fragment
                     var importedId = model.Store.Import(recognized);
                     if (File.Exists(tempWav) && new FileInfo(tempWav).Length > 44)
                     {
-                        var dst = Path.Combine(model.Store.SessionFolder(importedId), "audio.wav");
                         try
                         {
-                            Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
-                            try
+                            var archived = model.Store.ArchiveRecording(importedId, [tempWav], (folder, _) =>
                             {
-                                File.Move(tempWav, dst, overwrite: true);
-                            }
-                            catch (IOException)
-                            {
-                                // Fallback across filesystems when atomic rename is unsupported.
-                                File.Copy(tempWav, dst, overwrite: true);
-                                try { File.Delete(tempWav); } catch { }
-                            }
-                            model.Store.SetHasAudio(importedId, true);
+                                var wave = Path.Combine(folder, "audio.wav");
+                                try { File.Move(tempWav, wave); }
+                                catch (IOException) { File.Copy(tempWav, wave); } // Across filesystems.
+                                return wave;
+                            });
+                            if (archived != null) model.Store.SetHasAudio(importedId, true);
                         }
                         catch (Exception ex)
                         {
-                            // Archiving failure never blocks an already-imported meeting; remove any partial file and keep paths out of logs.
-                            try { if (File.Exists(dst)) File.Delete(dst); } catch { }
+                            // Archiving failure never blocks an already-imported meeting.
                             Log.Debug($"import: audio archive skipped ({ex.GetType().Name})");
                         }
                     }
                     Log.Debug($"import: media completed ({duration:F1}s, {recognized.Lines.Count} lines)");
-                    CompleteMediaImportSuccess(model, state, importedId, LocalizedDisplayTitle(recognized));
+                    CompleteMediaImportSuccess(model, state, importedId, recognized.DisplayTitle);
                 }
                 catch (System.OperationCanceledException)
                 {
@@ -2143,6 +2426,9 @@ public sealed class RecordsFragment : Fragment
 
     private static string ResolveSafeImportErrorMessage(Exception ex)
     {
+        if (ex is SonioxFileException soniox)
+            return SonioxFileUi.Failure(soniox);
+
         if (ex is BilibiliAudioException bili)
             return bili.Message;
 
@@ -2420,9 +2706,11 @@ public sealed class RecordsFragment : Fragment
             UpdateSearchClearVisibility();
         }
 
+        var importedGroup = Model.Store.GroupOf(importedId) ?? "";
+        expandedGroups[importedGroup] = true;
         RefreshAll();
 
-        var index = currentItems.FindIndex(item => item.Id == importedId);
+        var index = currentItems.FindIndex(item => item is SessionCardItem card && card.Id == importedId);
         if (index >= 0)
             layoutManager?.ScrollToPositionWithOffset(index, 0);
     }
@@ -2486,7 +2774,7 @@ public sealed class RecordsFragment : Fragment
             var imported = Model.Store.Snapshot(importedId);
             RevealImportedSession(importedId);
 
-            ShowToast(L.F("已导入「{0}」", imported != null ? LocalizedDisplayTitle(imported) : fileName));
+            ShowToast(L.F("已导入「{0}」", imported != null ? imported.DisplayTitle : fileName));
         }
         catch (InvalidDataException)
         {
@@ -2639,18 +2927,23 @@ public sealed class RecordsFragment : Fragment
         return localStart.ToString("g", culture);
     }
 
-    private static string LocalizedDisplayTitle(Session session)
+    // MARK: Inner Types
+
+    private interface IRecordsListItem
     {
-        if ((session.Renamed ?? !session.Title.StartsWith("会议 ")) || L.Language == "zh-CN")
-            return session.DisplayTitle;
-        var date = session.StartedAt.ToLocalTime();
-        var culture = CultureInfo.GetCultureInfo(L.Language);
-        return !string.IsNullOrEmpty(session.Notes?.Title)
-            ? date.ToString("m", culture) + " " + session.Notes.Title
-            : L.F("会议 {0}", date.ToString("g", culture));
+        string ItemKey { get; }
     }
 
-    // MARK: Inner Types
+    private sealed record GroupHeaderItem(
+        string GroupId,
+        string Name,
+        int Count,
+        bool IsExpanded,
+        bool IsCustom,
+        string Language) : IRecordsListItem
+    {
+        public string ItemKey => "group:" + GroupId;
+    }
 
     private sealed record SessionCardItem(
         string Id,
@@ -2662,8 +2955,10 @@ public sealed class RecordsFragment : Fragment
         bool IsArchived,
         string Language,
         bool ShowCheck = false,
-        bool IsChecked = false)
+        bool IsChecked = false) : IRecordsListItem
     {
+        public string ItemKey => "session:" + Id;
+
         public bool Equals(SessionCardItem? other)
         {
             if (other is null) return false;
@@ -2699,13 +2994,21 @@ public sealed class RecordsFragment : Fragment
     private sealed class SessionCardAdapter(
         Action<SessionCardItem> onCardClick,
         Action<View, SessionCardItem> onMoreClick,
-        Action<SessionCardItem> onCardLongClick) : RecyclerView.Adapter
+        Action<SessionCardItem> onCardLongClick,
+        Action<GroupHeaderItem> onGroupClick,
+        Action<View, GroupHeaderItem> onGroupMoreClick) : RecyclerView.Adapter
     {
-        private List<SessionCardItem> items = [];
+        private const int ViewTypeGroup = 0;
+        private const int ViewTypeSession = 1;
+
+        private List<IRecordsListItem> items = [];
 
         public override int ItemCount => items.Count;
 
-        public void Submit(List<SessionCardItem> next)
+        public override int GetItemViewType(int position) =>
+            items[position] is GroupHeaderItem ? ViewTypeGroup : ViewTypeSession;
+
+        public void Submit(List<IRecordsListItem> next)
         {
             var diff = DiffUtil.CalculateDiff(new CardDiffCallback(items, next));
             items = next;
@@ -2714,19 +3017,161 @@ public sealed class RecordsFragment : Fragment
 
         public override RecyclerView.ViewHolder OnCreateViewHolder(ViewGroup parent, int viewType)
         {
+            if (viewType == ViewTypeGroup)
+            {
+                return GroupHeaderViewHolder.Create(
+                    parent,
+                    pos => { if (pos >= 0 && pos < items.Count && items[pos] is GroupHeaderItem h) onGroupClick(h); },
+                    (anchor, pos) => { if (pos >= 0 && pos < items.Count && items[pos] is GroupHeaderItem h) onGroupMoreClick(anchor, h); });
+            }
+
             var view = LayoutInflater.From(parent.Context)!.Inflate(Resource.Layout.item_session_card, parent, false)!;
             return new CardViewHolder(
                 view,
-                pos => { if (pos >= 0 && pos < items.Count) onCardClick(items[pos]); },
-                (anchor, pos) => { if (pos >= 0 && pos < items.Count) onMoreClick(anchor, items[pos]); },
-                pos => { if (pos >= 0 && pos < items.Count) onCardLongClick(items[pos]); });
+                pos => { if (pos >= 0 && pos < items.Count && items[pos] is SessionCardItem c) onCardClick(c); },
+                (anchor, pos) => { if (pos >= 0 && pos < items.Count && items[pos] is SessionCardItem c) onMoreClick(anchor, c); },
+                pos => { if (pos >= 0 && pos < items.Count && items[pos] is SessionCardItem c) onCardLongClick(c); });
         }
 
         public override void OnBindViewHolder(RecyclerView.ViewHolder holder, int position)
         {
-            if (holder is CardViewHolder vh && position >= 0 && position < items.Count)
+            if (position < 0 || position >= items.Count) return;
+            if (holder is GroupHeaderViewHolder gh && items[position] is GroupHeaderItem header)
             {
-                vh.Bind(items[position]);
+                gh.Bind(header);
+            }
+            else if (holder is CardViewHolder vh && items[position] is SessionCardItem card)
+            {
+                vh.Bind(card);
+            }
+        }
+
+        private sealed class GroupHeaderViewHolder : RecyclerView.ViewHolder
+        {
+            private readonly ImageView chevron;
+            private readonly ImageView folderIcon;
+            private readonly TextView nameText;
+            private readonly TextView countBadge;
+            private readonly ImageButton moreBtn;
+
+            private GroupHeaderViewHolder(
+                View itemView,
+                ImageView chevron,
+                ImageView folderIcon,
+                TextView nameText,
+                TextView countBadge,
+                ImageButton moreBtn,
+                Action<int> onClick,
+                Action<View, int> onMoreClick)
+                : base(itemView)
+            {
+                this.chevron = chevron;
+                this.folderIcon = folderIcon;
+                this.nameText = nameText;
+                this.countBadge = countBadge;
+                this.moreBtn = moreBtn;
+
+                itemView.Click += (_, _) =>
+                {
+                    var pos = BindingAdapterPosition;
+                    if (pos != RecyclerView.NoPosition) onClick(pos);
+                };
+                moreBtn.Click += (_, _) =>
+                {
+                    var pos = BindingAdapterPosition;
+                    if (pos != RecyclerView.NoPosition) onMoreClick(moreBtn, pos);
+                };
+            }
+
+            public static GroupHeaderViewHolder Create(ViewGroup parent, Action<int> onClick, Action<View, int> onMoreClick)
+            {
+                var ctx = parent.Context!;
+                var dp = ctx.Resources!.DisplayMetrics!.Density;
+                int Dp(float v) => (int)Math.Round(v * dp);
+
+                var row = new LinearLayout(ctx)
+                {
+                    Orientation = Orientation.Horizontal,
+                    Clickable = true,
+                    Focusable = true,
+                    LayoutParameters = new RecyclerView.LayoutParams(
+                        ViewGroup.LayoutParams.MatchParent,
+                        ViewGroup.LayoutParams.WrapContent)
+                    {
+                        TopMargin = Dp(4),
+                        BottomMargin = Dp(6),
+                    },
+                };
+                row.SetGravity(GravityFlags.CenterVertical);
+                row.SetPadding(Dp(12), Dp(10), Dp(8), Dp(10));
+                var bg = LiveNotesViewBuilder.MakeRounded(AppColors.Surface(ctx), 12 * dp);
+                bg.SetStroke(Math.Max(1, Dp(1)), new Color(ColorLine));
+                row.Background = bg;
+
+                var chevron = new ImageView(ctx)
+                {
+                    LayoutParameters = new LinearLayout.LayoutParams(Dp(16), Dp(16)) { RightMargin = Dp(6) },
+                };
+                chevron.SetColorFilter(new Color(ColorMuted));
+                row.AddView(chevron);
+
+                var folder = new ImageView(ctx)
+                {
+                    LayoutParameters = new LinearLayout.LayoutParams(Dp(17), Dp(17)) { RightMargin = Dp(8) },
+                };
+                folder.SetImageResource(Resource.Drawable.ic_records_folder);
+                folder.SetColorFilter(new Color(ColorPrimary));
+                row.AddView(folder);
+
+                var nameTv = new TextView(ctx)
+                {
+                    TextSize = 14f,
+                    Ellipsize = TextUtils.TruncateAt.End,
+                    LayoutParameters = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f),
+                };
+                nameTv.SetSingleLine(true);
+                nameTv.SetTypeface(Typeface.DefaultBold, TypefaceStyle.Bold);
+                nameTv.SetTextColor(new Color(ColorInk));
+                row.AddView(nameTv);
+
+                var countTv = new TextView(ctx)
+                {
+                    TextSize = 11.5f,
+                    LayoutParameters = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WrapContent,
+                        ViewGroup.LayoutParams.WrapContent)
+                    {
+                        LeftMargin = Dp(8),
+                        RightMargin = Dp(4),
+                    },
+                };
+                countTv.SetPadding(Dp(8), Dp(2), Dp(8), Dp(2));
+                countTv.SetTextColor(new Color(ColorMuted));
+                countTv.Background = LiveNotesViewBuilder.MakeRounded(ColorGround, 10 * dp);
+                row.AddView(countTv);
+
+                var more = new ImageButton(ctx)
+                {
+                    LayoutParameters = new LinearLayout.LayoutParams(Dp(32), Dp(32)),
+                };
+                more.SetBackgroundColor(Color.Transparent);
+                more.SetImageResource(Resource.Drawable.ic_more_vert);
+                more.SetColorFilter(new Color(ColorMuted));
+                more.SetPadding(Dp(6), Dp(6), Dp(6), Dp(6));
+                more.SetScaleType(ImageView.ScaleType.FitCenter);
+                row.AddView(more);
+
+                return new GroupHeaderViewHolder(row, chevron, folder, nameTv, countTv, more, onClick, onMoreClick);
+            }
+
+            public void Bind(GroupHeaderItem item)
+            {
+                chevron.SetImageResource(item.IsExpanded ? Resource.Drawable.ic_chevron_down : Resource.Drawable.ic_chevron_right);
+                folderIcon.SetColorFilter(new Color(item.IsCustom ? ColorPrimary : ColorMuted));
+                nameText.Text = item.Name;
+                countBadge.Text = item.Count.ToString(CultureInfo.InvariantCulture);
+                moreBtn.Visibility = item.IsCustom ? ViewStates.Visible : ViewStates.Gone;
+                moreBtn.ContentDescription = L.T("重命名分组");
             }
         }
 
@@ -2836,17 +3281,17 @@ public sealed class RecordsFragment : Fragment
             }
         }
 
-        private sealed class CardDiffCallback(List<SessionCardItem> oldList, List<SessionCardItem> newList)
+        private sealed class CardDiffCallback(List<IRecordsListItem> oldList, List<IRecordsListItem> newList)
             : DiffUtil.Callback
         {
             public override int OldListSize => oldList.Count;
             public override int NewListSize => newList.Count;
 
             public override bool AreItemsTheSame(int oldItemPosition, int newItemPosition) =>
-                oldList[oldItemPosition].Id == newList[newItemPosition].Id;
+                oldList[oldItemPosition].ItemKey == newList[newItemPosition].ItemKey;
 
             public override bool AreContentsTheSame(int oldItemPosition, int newItemPosition) =>
-                oldList[oldItemPosition].Equals(newList[newItemPosition]);
+                Equals(oldList[oldItemPosition], newList[newItemPosition]);
         }
     }
 

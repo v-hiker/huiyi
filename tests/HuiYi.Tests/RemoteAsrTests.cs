@@ -167,5 +167,96 @@ public sealed class RemoteAsrTests
         Assert.Contains(openai.Models, m => m.Id == "gpt-4o-transcribe");
         Assert.Contains(openai.Models, m => m.Id == "gpt-transcribe");
         Assert.Contains(openai.Models, m => m.Id == "whisper-1");
+
+        var bailian = RemoteAsrPresets.Find(RemoteAsrPresets.Bailian);
+        Assert.Equal(RemoteAsrProtocols.Bailian, bailian.Protocol);
+        Assert.Contains(bailian.Models, m => m.Id == "qwen3-asr-flash");
+    }
+
+    [Fact]
+    public void Bailian_ResolveEndpointAndParseChatResponseWork()
+    {
+        Assert.Equal(
+            "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+            RemoteAsrRecognizer.ResolveEndpoint("https://dashscope.aliyuncs.com", RemoteAsrProtocols.Bailian));
+        Assert.Equal(
+            "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+            RemoteAsrRecognizer.ResolveEndpoint("https://dashscope.aliyuncs.com/compatible-mode/v1/", RemoteAsrProtocols.Bailian));
+        Assert.Equal(
+            "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
+            RemoteAsrRecognizer.ResolveEndpoint("https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions", RemoteAsrProtocols.Bailian));
+
+        var sample = """
+            {
+              "choices": [
+                {
+                  "message": {
+                    "role": "assistant",
+                    "content": "你好世界。",
+                    "annotations": [
+                      { "type": "audio_info", "language": "zh", "emotion": "neutral" }
+                    ]
+                  }
+                }
+              ]
+            }
+            """;
+        var (text, lang) = RemoteAsrRecognizer.ParseBailianChatResponse(sample);
+        Assert.Equal("你好世界。", text);
+        Assert.Equal("zh", lang);
+    }
+
+    [Fact]
+    public async Task Bailian_RecognizeSendsInputAudioJsonWithoutMaxTokens()
+    {
+        using var listener = TestHttpListener.Start(out var prefix);
+        var root = prefix.TrimEnd('/');
+        string? seenPath = null;
+        string? seenAuth = null;
+        string? seenBody = null;
+
+        var serveTask = Task.Run(async () =>
+        {
+            var ctx = await listener.GetContextAsync();
+            seenPath = ctx.Request.Url?.AbsolutePath;
+            seenAuth = ctx.Request.Headers["Authorization"];
+            using (var sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8))
+                seenBody = await sr.ReadToEndAsync();
+            var json = """{"choices":[{"message":{"role":"assistant","content":"测试百炼识别。","annotations":[{"type":"audio_info","language":"zh"}]}}]}""";
+            var bytes = Encoding.UTF8.GetBytes(json);
+            ctx.Response.StatusCode = 200;
+            ctx.Response.ContentType = "application/json";
+            await ctx.Response.OutputStream.WriteAsync(bytes);
+            ctx.Response.Close();
+        });
+
+        var cfg = new RemoteAsrSettings
+        {
+            Provider = RemoteAsrPresets.Bailian,
+            Protocol = RemoteAsrProtocols.Bailian,
+            BaseUrl = root + "/compatible-mode/v1",
+            Model = "qwen3-asr-flash",
+            Language = "zh",
+            FallbackToLocal = false,
+        };
+        var speech = Enumerable.Range(0, Recognizer.SampleRate / 2)
+            .Select(i => 0.1f * MathF.Sin(2f * MathF.PI * 300f * i / Recognizer.SampleRate))
+            .ToArray();
+
+        using var http = new HttpClient();
+        using var rec = new RemoteAsrRecognizer(cfg, keyReader: () => "sk-bailian-test", httpClient: http);
+        var res = rec.Recognize(speech);
+
+        await serveTask;
+
+        Assert.Equal("测试百炼识别。", res.Text);
+        Assert.Equal("zh-CN", res.Lang);
+        Assert.Equal("/compatible-mode/v1/chat/completions", seenPath);
+        Assert.Equal("Bearer sk-bailian-test", seenAuth);
+        Assert.NotNull(seenBody);
+        Assert.Contains("input_audio", seenBody);
+        Assert.Contains("data:audio/wav;base64,", seenBody);
+        Assert.Contains("\"language\":\"zh\"", seenBody);
+        Assert.DoesNotContain("max_tokens", seenBody);
     }
 }

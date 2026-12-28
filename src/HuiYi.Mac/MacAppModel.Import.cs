@@ -18,30 +18,58 @@ public sealed partial class MacAppModel
     /// on the caller's context, as each step starts; `progress` goes from 0 to 1 while recognizing. The temporary files are
     /// removed whatever happens. Errors may mention private file paths, so callers log only the exception type.
     public async Task<string> ImportMedia(string input, bool remote, bool keepAudio, Action<ImportStage>? stage,
-        IProgress<double> progress, CancellationToken ct)
+        IProgress<double> progress, CancellationToken ct, Func<Task<bool>>? sonioxConsent = null,
+        IProgress<SonioxFileProgress>? sonioxProgress = null)
     {
         string? directory = null;
         var tempWav = keepAudio ? System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"HuiYi-import-audio-{Guid.NewGuid():N}.wav") : null;
+        string? title = null;
+        async Task<string> ResolveInput()
+        {
+            if (!remote) return input;
+            stage?.Invoke(ImportStage.Downloading);
+            directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "HuiYi-import-" + Guid.NewGuid().ToString("N"));
+            var downloaded = await MacVideoDownload.Download(input, directory, ct);
+            title = downloaded.Title;
+            return downloaded.Path;
+        }
+
         try
         {
-            stage?.Invoke(ImportStage.PreparingModels);
-            if (!await EnsureEngines()) throw new ModelsNotReadyException();
-            ct.ThrowIfCancellationRequested();
-            var path = input;
-            string? title = null;
-            if (remote)
+            var templateId = Settings.DefaultTemplateId;
+            Session session;
+            // Only the import window can authorize this paid upload; non-interactive callers keep their existing route.
+            if (Settings.UseSonioxAsr && sonioxConsent != null)
             {
-                stage?.Invoke(ImportStage.Downloading);
-                directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "HuiYi-import-" + Guid.NewGuid().ToString("N"));
-                var downloaded = await MacVideoDownload.Download(input, directory, ct);
-                path = downloaded.Path;
-                title = downloaded.Title;
+                var key = AIKey.Read(SonioxRecognizer.KeyId);
+                if (string.IsNullOrWhiteSpace(key)) throw new SonioxFileException(SonioxFileFailure.Configuration);
+                ct.ThrowIfCancellationRequested();
+                if (!await sonioxConsent()) throw new OperationCanceledException(ct);
+                ct.ThrowIfCancellationRequested();
+                var template = TemplateFor(null).Id;
+                var vocabulary = Settings.GlossaryOn ? new SpeechVocabulary(Glossary.ActiveTerms(template, null),
+                    text => Glossary.FixWithDetails(text, template, null)) : null;
+                async Task<int> PrepareAudio(string wav, CancellationToken token)
+                {
+                    var path = await ResolveInput();
+                    sonioxProgress?.Report(new(SonioxFileStage.Preparing));
+                    return await Task.Run(() => MacMediaImport.ExtractSonioxWave(path, wav, token), token);
+                }
+                session = await SonioxFileTranscription.RunAsync(remote ? "" : Path.GetFileNameWithoutExtension(input), PrepareAudio,
+                    new SonioxAsyncClient(key), () => true, Settings.SonioxAsrLanguage, vocabulary, sonioxProgress, ct, tempWav);
             }
-            stage?.Invoke(ImportStage.Recognizing);
-            var session = await Task.Run(() => MacMediaImport.Recognize(path, Recognizer!, Models,
-                Settings.SpeakerVoices, progress, ct, tempWav), ct);
+            else
+            {
+                stage?.Invoke(ImportStage.PreparingModels);
+                if (!await EnsureEngines()) throw new ModelsNotReadyException();
+                ct.ThrowIfCancellationRequested();
+                var path = await ResolveInput();
+                stage?.Invoke(ImportStage.Recognizing);
+                session = await Task.Run(() => MacMediaImport.Recognize(path, Recognizer!, Models,
+                    Settings.SpeakerVoices, progress, ct, tempWav), ct);
+            }
             if (title != null) session.Title = title;
-            session.TemplateId = Settings.DefaultTemplateId;
+            session.TemplateId = templateId;
             ct.ThrowIfCancellationRequested();
             var id = await Task.Run(() => Store.Import(session));
             Log.Debug($"import: {session.Lines.Count} lines");
@@ -65,8 +93,7 @@ public sealed partial class MacAppModel
     {
         try
         {
-            var folder = Store.SessionFolder(id);
-            var archived = await Task.Run(() => MacAudioArchive.CompressToLocalArchive(folder, [wav]));
+            var archived = await Task.Run(() => Store.ArchiveRecording(id, [wav], MacAudioArchive.CompressToLocalArchive));
             if (!string.IsNullOrEmpty(archived)) Store.SetHasAudio(id, true);
         }
         catch (Exception e)

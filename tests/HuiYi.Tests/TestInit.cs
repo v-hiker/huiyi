@@ -9,6 +9,8 @@ internal static class TestInit
     [ModuleInitializer]
     internal static void Init()
     {
+        // Test traffic must not write to the running app's debug log.
+        Log.Disabled = true;
 #if WINDOWS
         WindowsPlatform.EnsureRegistered();
 #else
@@ -16,6 +18,16 @@ internal static class TestInit
         // real app's keys. This store does, as DPAPI does on Windows.
         AIKey.Backend ??= new FolderKeyStore();
 #endif
+        // The test host must never create recordings, keys or logs in the installed app's folders.
+        var root = Directory.CreateTempSubdirectory("huiyi-test-host-").FullName;
+        Paths.Roaming = Path.Combine(root, "roaming");
+        Paths.Local = Path.Combine(root, "local");
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try { Directory.Delete(root, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        };
     }
 }
 

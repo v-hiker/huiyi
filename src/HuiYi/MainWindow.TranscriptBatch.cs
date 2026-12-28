@@ -21,11 +21,14 @@ public partial class MainWindow
         else EnterLineBatchMode();
     }
 
+    private IReadOnlyList<LineVM> DisplayedLines => ReferenceEquals(LinesList?.ItemsSource, visibleLines) ? visibleLines : lines;
+
     private void EnterLineBatchMode(string? preselectLineId = null)
     {
-        if (lines.Count == 0) return;
+        var shown = DisplayedLines;
+        if (shown.Count == 0) return;
         lineBatchMode = true;
-        if (!string.IsNullOrEmpty(preselectLineId) && lines.Any(l => l.Id == preselectLineId))
+        if (!string.IsNullOrEmpty(preselectLineId) && shown.Any(l => l.Id == preselectLineId))
         {
             selectedLineIds.Add(preselectLineId);
             lineBatchAnchorId = preselectLineId;
@@ -48,7 +51,8 @@ public partial class MainWindow
     {
         if (LinesNormalBar == null || LinesBatchBar == null) return;
 
-        if (lines.Count == 0 && lineBatchMode)
+        var shown = DisplayedLines;
+        if (shown.Count == 0 && lineBatchMode)
         {
             lineBatchMode = false;
             selectedLineIds.Clear();
@@ -57,7 +61,7 @@ public partial class MainWindow
 
         if (selectedLineIds.Count > 0 || lineBatchAnchorId != null)
         {
-            var validIds = lines.Select(l => l.Id).ToHashSet(StringComparer.Ordinal);
+            var validIds = shown.Select(l => l.Id).ToHashSet(StringComparer.Ordinal);
             selectedLineIds.IntersectWith(validIds);
             if (lineBatchAnchorId != null && !validIds.Contains(lineBatchAnchorId))
                 lineBatchAnchorId = null;
@@ -74,12 +78,12 @@ public partial class MainWindow
 
         var count = selectedLineIds.Count;
         UiText.Set(LineBatchCountText, "Text", () => L.F("已选 {0} 句", count));
-        var allSelected = lines.Count > 0 && count == lines.Count;
+        var allSelected = shown.Count > 0 && shown.All(vm => selectedLineIds.Contains(vm.Id));
         UiText.Set(LineSelectAllBtn, "Content", () => allSelected ? L.T("取消全选") : L.T("全选"));
         UiText.Set(LineDeleteSelectedBtn, "Content", () => count > 0 ? L.F("删除所选 ({0})", count) : L.T("删除所选"));
         LineDeleteSelectedBtn.IsEnabled = count > 0;
 
-        LineMultiSelectBtn.IsEnabled = lines.Count > 0;
+        LineMultiSelectBtn.IsEnabled = shown.Count > 0;
         TrimAfterBtn.IsEnabled = !trimmingAudio && (lines.Count > 0 || currentAudioPath != null);
     }
 
@@ -108,19 +112,20 @@ public partial class MainWindow
 
     private void ToggleLineBatchSelection(LineVM vm, ModifierKeys modifiers)
     {
+        var shown = DisplayedLines;
         if (modifiers.HasFlag(ModifierKeys.Shift) && lineBatchAnchorId != null)
         {
             var start = -1;
             var end = -1;
-            for (var i = 0; i < lines.Count; i++)
+            for (var i = 0; i < shown.Count; i++)
             {
-                if (lines[i].Id == lineBatchAnchorId) start = i;
-                if (lines[i].Id == vm.Id) end = i;
+                if (shown[i].Id == lineBatchAnchorId) start = i;
+                if (shown[i].Id == vm.Id) end = i;
             }
             if (start >= 0 && end >= 0)
             {
                 for (var i = Math.Min(start, end); i <= Math.Max(start, end); i++)
-                    selectedLineIds.Add(lines[i].Id);
+                    selectedLineIds.Add(shown[i].Id);
                 SyncLineBatchVisuals();
                 return;
             }
@@ -133,12 +138,13 @@ public partial class MainWindow
 
     private void LineSelectAll_Click(object sender, RoutedEventArgs e)
     {
-        if (lines.Count == 0) return;
-        if (selectedLineIds.Count == lines.Count)
+        var shown = DisplayedLines;
+        if (shown.Count == 0) return;
+        if (shown.All(vm => selectedLineIds.Contains(vm.Id)))
             selectedLineIds.Clear();
         else
-            foreach (var vm in lines) selectedLineIds.Add(vm.Id);
-        lineBatchAnchorId = lines.LastOrDefault()?.Id;
+            foreach (var vm in shown) selectedLineIds.Add(vm.Id);
+        lineBatchAnchorId = shown.LastOrDefault()?.Id;
         SyncLineBatchVisuals();
     }
 

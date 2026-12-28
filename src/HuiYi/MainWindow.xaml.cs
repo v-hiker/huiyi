@@ -847,6 +847,7 @@ public partial class MainWindow : Window
         {
             foreach (var box in SelectableText.Descendants(LinesList)) box.Highlight(highlightQuery);
         }));
+        SyncLineBatchVisuals();
     }
 
     private void RenderSpeakerDisplayBox(Session s)

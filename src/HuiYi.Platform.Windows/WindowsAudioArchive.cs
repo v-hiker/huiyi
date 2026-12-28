@@ -149,7 +149,7 @@ public static class WindowsAudioArchive
 
             if (encodedM4a)
             {
-                finalTarget = Path.Combine(sessionFolder, "audio.m4a");
+                finalTarget = TrimTargetPath(sessionFolder, primary, ".m4a");
                 File.Move(tempM4a, finalTarget, overwrite: true);
                 DeleteOtherAudioFiles(sessionFolder, finalTarget);
                 return new(true, finalTarget, RemovedAll: false);
@@ -157,7 +157,7 @@ public static class WindowsAudioArchive
 
             if (encodedWav)
             {
-                finalTarget = Path.Combine(sessionFolder, "audio.wav");
+                finalTarget = TrimTargetPath(sessionFolder, primary, ".wav");
                 File.Move(tempWav, finalTarget, overwrite: true);
                 DeleteOtherAudioFiles(sessionFolder, finalTarget);
                 return new(true, finalTarget, RemovedAll: false);
@@ -179,6 +179,16 @@ public static class WindowsAudioArchive
             try { if (File.Exists(tempWav)) File.Delete(tempWav); } catch { }
             try { if (File.Exists(tempM4a)) File.Delete(tempM4a); } catch { }
         }
+    }
+
+    private static string TrimTargetPath(string sessionFolder, string primary, string extension)
+    {
+        if (string.Equals(Path.GetExtension(primary), extension, StringComparison.OrdinalIgnoreCase))
+            return primary;
+        var fileName = Path.GetFileName(primary);
+        if (MeetingFileName.HasDateSuffix(fileName))
+            return Path.ChangeExtension(primary, extension);
+        return Path.Combine(sessionFolder, "audio" + extension);
     }
 
     private static void DeleteOtherAudioFiles(string sessionFolder, string keepPath)

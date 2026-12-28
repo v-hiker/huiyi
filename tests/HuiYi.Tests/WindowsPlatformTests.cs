@@ -231,6 +231,41 @@ public sealed class WindowsPlatformTests : IDisposable
         }
     }
 
+    [Fact]
+    public void TrimAfter_PreservesTitledRecordingFilename()
+    {
+        var sessionDir = Path.Combine(tempDir, "session-trim-titled");
+        Directory.CreateDirectory(sessionDir);
+        var wavSrc = Path.Combine(tempDir, "src-titled-3s.wav");
+        using (var w = new Pcm16WavWriter(wavSrc, 16000))
+        {
+            w.Write(Enumerable.Range(0, 16000 * 3).Select(i => MathF.Sin(i * 0.05f) * 0.25f).ToArray());
+        }
+
+        var titledWav = Path.Combine(sessionDir, "项目评审_2026-12-28.wav");
+        File.Copy(wavSrc, titledWav, overwrite: true);
+        var wavRes = WindowsAudioArchive.TrimAfter(sessionDir, 1.5);
+        Assert.True(wavRes.Success, wavRes.ErrorMessage);
+        Assert.False(wavRes.RemovedAll);
+        Assert.Equal(titledWav, wavRes.AudioPath);
+        Assert.Equal(titledWav, AudioArchive.FindAudioFile(sessionDir));
+        Assert.Equal(44 + 24000 * 2, new FileInfo(titledWav).Length);
+
+        var archived = WindowsAudioArchive.CompressToLocalArchive(sessionDir, [wavSrc]);
+        Assert.NotNull(archived);
+        var titledM4a = Path.Combine(sessionDir, "项目评审_2026-12-28" + Path.GetExtension(archived));
+        if (!string.Equals(archived, titledM4a, StringComparison.OrdinalIgnoreCase))
+            File.Move(archived!, titledM4a, overwrite: true);
+        File.Delete(titledWav);
+
+        var res = WindowsAudioArchive.TrimAfter(sessionDir, 1.2);
+        Assert.True(res.Success, res.ErrorMessage);
+        Assert.False(res.RemovedAll);
+        Assert.NotNull(res.AudioPath);
+        Assert.StartsWith("项目评审_2026-12-28", Path.GetFileNameWithoutExtension(res.AudioPath!));
+        Assert.Equal(res.AudioPath, AudioArchive.FindAudioFile(sessionDir));
+    }
+
     private static bool HasAudioOutputDevice()
     {
         try

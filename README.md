@@ -155,7 +155,7 @@ Templates no longer generate the built-in fishbone cause analysis. You can still
 ## Bring Your Own AI (or Use 100% Free / Local Ollama)
 
 - **Zero API Key Required**: Offline ASR, speaker diarization, 5 free built-in translators (Google, Bing, Yandex, Tencent, Volcano — automatic fallback), glossary correction, and transcript/subtitle exports work out of the box.
-- **15+ OpenAI-Compatible Presets**: OpenAI, OpenRouter, DeepSeek, Groq, SiliconFlow, Qwen, Doubao, Kimi, GLM, MiniMax, local **Ollama** (`http://localhost:11434`), or any OpenAI-compatible endpoint.
+- **15+ OpenAI-Compatible Presets**: OpenAI, OpenRouter, TrustedRouter, MartLLM, DeepSeek, Groq, SiliconFlow, Qwen, Doubao, Kimi, GLM, MiniMax, local **Ollama** (`http://localhost:11434`), or any OpenAI-compatible endpoint.
 
 ---
 

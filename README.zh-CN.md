@@ -187,7 +187,7 @@ Windows、macOS 和 Android 打开会议记录时，分组默认折叠，「未�
 
 ### 用你自己的大模型
 
-纪要和整句翻译需要一个大模型。选平台、填 API key 就能用，Base URL 会自动填好，模型列表一键获取：DeepSeek、阿里云百炼（通义千问）、火山方舟（豆包）、蚂蚁百灵、Kimi、智谱、MiniMax、腾讯混元、百度千帆、硅基流动、UCloud、OpenAI、OpenRouter、本地 Ollama，或者任何兼容 OpenAI 接口的服务。不接大模型也能用：字幕、翻译、会议记录都照常工作，只是没有 AI 纪要。
+纪要和整句翻译需要一个大模型。选平台、填 API key 就能用，Base URL 会自动填好，模型列表一键获取：DeepSeek、阿里云百炼（通义千问）、火山方舟（豆包）、蚂蚁百灵、Kimi、智谱、MiniMax、腾讯混元、百度千帆、硅基流动、UCloud、OpenAI、OpenRouter、TrustedRouter、MartLLM、本地 Ollama，或者任何兼容 OpenAI 接口的服务。不接大模型也能用：字幕、翻译、会议记录都照常工作，只是没有 AI 纪要。
 
 使用本地模型时，在「设置 › AI 服务」添加服务，平台选择「本地 Ollama」。Base URL 可以填 `http://localhost:11434`、局域网地址（例如 `http://192.168.1.20:11434`），或完整的兼容接口地址。根地址会自动补全 `/v1`，已有路径保持填写值。API key 可留空，点击「获取模型列表」选择已下载的模型，再点「保存并验证」。
 

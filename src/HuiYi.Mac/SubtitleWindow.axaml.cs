@@ -207,19 +207,37 @@ public partial class SubtitleWindow : FloatingWindow
         App.Instance.ApplyOverlayOpacity();
     }
 
+    private double defaultWidth = 900;
+
     public void ShowLive()
     {
+        var area = WorkArea;
+        var scale = Scale;
         if (!placed)
         {
-            var area = WorkArea;
-            var scale = Scale;
-            Width = Math.Min(1000, area.Width / scale * 0.66);
+            defaultWidth = Math.Min(1000, area.Width / scale * 0.66);
+            Width = defaultWidth;
             Position = new PixelPoint(area.X + (int)((area.Width - Width * scale) / 2), area.Bottom - (int)(200 * scale));
             placed = true;
+        }
+        else if (double.IsNaN(Width) || Width < MinWidth || Bounds.Width < 10 || Bounds.Height < 10)
+        {
+            // On macOS, a reused SizeToContent + non-activating NSPanel can collapse to 0x0 after Hide().
+            defaultWidth = Math.Min(1000, area.Width / scale * 0.66);
+            Width = defaultWidth;
+            SizeToContent = SizeToContent.Height;
+            InvalidateMeasure();
         }
         ApplyOpacity();
         Fit();
         ShowNoFocusWindow();
+        if (Bounds.Width < 10 || Bounds.Height < 10)
+        {
+            Width = defaultWidth;
+            SizeToContent = SizeToContent.Height;
+            InvalidateMeasure();
+            UpdateLayout();
+        }
         RenderPause();
         Dispatcher.UIThread.Post(KeepOnScreen, DispatcherPriority.Loaded);
     }

@@ -1618,8 +1618,13 @@ public partial class SettingsWindow : Window
 
     private void FillAsrLanguages()
     {
-        var items = Languages.WhisperSource.Select(l => (l.Code, l.Code == "auto" ? L.T(l.Name) : l.Name)).ToArray();
-        Fill(AsrLangBox, items, model.Settings.AsrLanguage);
+        // SenseVoice 只支持 auto/zh/en/ja/ko/yue，语言列表跟当前本地模型走；Whisper 用完整多语列表。
+        var source = AsrModels.IsWhisper(model.ActiveAsrModel)
+            ? Languages.WhisperSource
+            : Languages.Source.Prepend(new Lang("自动检测", "auto")).ToArray();
+        var items = source.Select(l => (l.Code, l.Code == "auto" ? L.T(l.Name) : l.Name)).ToArray();
+        var current = items.Any(i => i.Code == model.Settings.AsrLanguage) ? model.Settings.AsrLanguage : "auto";
+        Fill(AsrLangBox, items, current);
     }
 
     private void FillAsrThreads() => Fill(AsrThreadsBox,
@@ -1694,8 +1699,13 @@ public partial class SettingsWindow : Window
         SonioxAsrPanel.IsEnabled = canChangeAsr;
         RemoteAsrSaveBtn.IsEnabled = canChangeAsr && !remoteAsrTesting;
         RemoteAsrTestBtn.IsEnabled = !asrSettingsApplying && !remoteAsrTesting;
-        AsrLangPanel.Visibility = showingLocal && AsrModels.IsWhisper(active) ? Visibility.Visible : Visibility.Collapsed;
+        // SenseVoice 也可以指定识别语言（auto/zh/en/ja/ko/yue），语言面板对本地模型显示。
+        AsrLangPanel.Visibility = showingLocal ? Visibility.Visible : Visibility.Collapsed;
         AsrLangBox.IsEnabled = canChangeAsr && !s.UseRemoteAsr && !s.UseSonioxAsr;
+        var wasLoading = loading;
+        loading = true;
+        FillAsrLanguages();
+        loading = wasLoading;
         UpdateLocalRemoteRefineHint();
         AsrThreadsBox.IsEnabled = AsrLangBox.IsEnabled;
 

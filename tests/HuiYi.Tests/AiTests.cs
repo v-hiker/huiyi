@@ -152,6 +152,7 @@ public sealed class AiTests : IDisposable
     [InlineData("siliconflow", "enable_thinking")]
     [InlineData("trustedrouter", null)]
     [InlineData("martllm", null)]
+    [InlineData("ollama", "reasoning_effort")]
     [InlineData("custom", null)]
     public async Task SendsOnlyThePlatformsOwnThinkingSwitch(string preset, string? param)
     {
@@ -166,7 +167,7 @@ public sealed class AiTests : IDisposable
         Assert.Equal("system text", body["messages"]![0]!["content"]!.GetValue<string>());
         Assert.False(body.ContainsKey("max_tokens"));
         Assert.False(body.ContainsKey("max_completion_tokens"));
-        foreach (var other in new[] { "thinking", "enable_thinking" })
+        foreach (var other in new[] { "thinking", "enable_thinking", "reasoning_effort" })
             Assert.Equal(other == param, body.ContainsKey(other));
     }
 

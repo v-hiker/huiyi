@@ -785,6 +785,7 @@ public sealed class NotesEngine
             var prompt = estimate <= NotesBatch.MaxPromptChars
                 ? NotesPrompt.Build(based, lines, from, lang, final, names, template, session.StartedAt, userNotes: mergedUserNotes) + glossary : null;
             MeetingNotes? next = null;
+            var notesTimeout = ai.Current?.Info.NotesTimeout ?? NotesTimeout;
             if (prompt == null || prompt.Length > NotesBatch.MaxPromptChars)
             {
                 var currentKey = $"{id}|{template.Id}|{lang}|{ai.Current?.Id}|{ai.Current?.Model}|{fingerprint}|{glossary.GetHashCode()}|{userNotesExtra.GetHashCode()}";
@@ -798,9 +799,9 @@ public sealed class NotesEngine
                     // No token limit: notes are used however long they come. A limit cut long replies off
                     // mid-JSON, and a cut-off reply is no notes at all (issue #4).
                     p => ai.Chat(p + glossary + userNotesExtra, $"Update the notes. Write them in {lang}. Keep the entire JSON under 4500 characters.",
-                        AiClient.Priority.Notes, json: true, maxTokens: null, timeout: NotesTimeout),
+                        AiClient.Priority.Notes, json: true, maxTokens: null, timeout: notesTimeout),
                     finalChat: p => ai.Chat(p + glossary + userNotesExtra, $"Update the notes. Write them in {lang}.",
-                        AiClient.Priority.Notes, json: true, maxTokens: null, timeout: NotesTimeout),
+                        AiClient.Priority.Notes, json: true, maxTokens: null, timeout: notesTimeout),
                     previous: previous,
                     cache: batchCache);
                 batchCache.Clear();
@@ -814,7 +815,7 @@ public sealed class NotesEngine
                 for (var attempt = 1; attempt <= (final ? 2 : 1); attempt++)
                 {
                     var raw = await ai.Chat(prompt + retryHint, $"Update the notes. Write them in {lang}.", AiClient.Priority.Notes,
-                        json: true, maxTokens: null, timeout: NotesTimeout);
+                        json: true, maxTokens: null, timeout: notesTimeout);
                     var parsed = NotesPrompt.Parse(raw, times, template, out NotesPrompt.DiscussionIssue? parseIssue);
                     var keepIssue = parsed != null ? NotesPrompt.CheckDiscussion(discussion, parsed, previous.Covered) : null;
                     if (parseIssue != null || keepIssue != null)

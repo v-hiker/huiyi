@@ -47,6 +47,23 @@ public class LanguageTests
     public void RecognizerTagWins() => Assert.Equal("yue", Languages.FromRecognizer("<|yue|>", "我哋下個禮拜再睇"));
 }
 
+public class SenseVoiceLanguageTests
+{
+    [Theory]
+    [InlineData(null, "auto")]
+    [InlineData("auto", "auto")]
+    [InlineData("zh-CN", "zh")]
+    [InlineData("zh-TW", "zh")]
+    [InlineData("zh", "zh")]
+    [InlineData("yue", "yue")]
+    [InlineData("en-US", "en")]
+    [InlineData("ja", "ja")]
+    [InlineData("ko", "ko")]
+    [InlineData("ru", "auto")]
+    public void MapsOurLanguageCodesToSenseVoice(string? code, string expected) =>
+        Assert.Equal(expected, HuiYi.Speech.Recognizer.SenseVoiceLanguageCode(code));
+}
+
 public class NotesTests
 {
     [Fact]

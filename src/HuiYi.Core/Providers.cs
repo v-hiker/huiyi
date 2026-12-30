@@ -74,7 +74,8 @@ public sealed record ProviderPreset(
     double Spacing = 0.25,
     bool KeyOptional = false,
     string? Hint = null,
-    string? DefaultApiPath = null)
+    string? DefaultApiPath = null,
+    TimeSpan? NotesTimeout = null)
 {
     /// Ling's gateway answers fact-like prompts with a search essay; its replies are checked for that.
     public bool ChecksHijack => Id == "ling";
@@ -93,6 +94,7 @@ public sealed record ProviderPreset(
 
     private static JsonObject ThinkingOff() => new() { ["thinking"] = new JsonObject { ["type"] = "disabled" } };
     private static JsonObject EnableThinkingOff() => new() { ["enable_thinking"] = false };
+    private static JsonObject ReasoningEffortNone() => new() { ["reasoning_effort"] = "none" };
 
     // Addresses checked against each platform (all answer /models, 401 without a key); models taken
     // from the platforms' current lists (UCloud's aggregated list mirrors the vendors' names).
@@ -144,8 +146,9 @@ public sealed record ProviderPreset(
             "https://martllm.com/dashboard/keys",
             Hint: "填好 key 后点「获取模型列表」"),
         new("ollama", "本地 Ollama", "http://localhost:11434/v1", [], "https://ollama.com/download",
-            KeyOptional: true, DefaultApiPath: "/v1",
-            Hint: "支持本机或局域网 Ollama。填写 http://localhost:11434 或自己的服务 URL，自动补全 /v1；点「获取模型列表」选择已下载的模型。"),
+            ReasoningEffortNone, KeyOptional: true, DefaultApiPath: "/v1",
+            Hint: "支持本机或局域网 Ollama。填写 http://localhost:11434 或自己的服务 URL，自动补全 /v1；建议将模型 num_ctx 设为至少 16384 以生成长会议纪要。",
+            NotesTimeout: TimeSpan.FromSeconds(600)),
         new("custom", "自定义（OpenAI 兼容）", "", [], "",
             Hint: "任何兼容 OpenAI Chat Completions 的服务：填 Base URL、key 和模型名"),
     ];

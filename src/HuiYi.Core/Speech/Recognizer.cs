@@ -66,7 +66,12 @@ public sealed class Recognizer : ISpeechRecognizer
         else
         {
             config.ModelConfig.SenseVoice.Model = models.SenseVoiceModel;
-            config.ModelConfig.SenseVoice.Language = "auto";
+            // Follow the user's chosen language here too, as Whisper does; "auto" stays auto.
+            // SenseVoice only knows auto/zh/en/ja/ko/yue, so a stale code left over from Whisper
+            // (e.g. "ru") falls back to auto instead of sticking as a forced result label.
+            var svLanguage = SenseVoiceLanguageCode(forcedLanguage);
+            if (svLanguage == "auto") forcedLanguage = null;
+            config.ModelConfig.SenseVoice.Language = svLanguage;
             config.ModelConfig.SenseVoice.UseInverseTextNormalization = 1;
             config.ModelConfig.Tokens = models.SenseVoiceTokens;
         }
@@ -85,6 +90,18 @@ public sealed class Recognizer : ISpeechRecognizer
         if (lower.StartsWith("zh")) return "zh";
         var dash = lower.IndexOf('-');
         return dash > 0 ? lower[..dash] : lower;
+    }
+
+    /// SenseVoice's language values are "auto", "zh", "en", "ja", "ko" and "yue"; anything else falls back to auto.
+    internal static string SenseVoiceLanguageCode(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code) || code.Equals("auto", StringComparison.OrdinalIgnoreCase)) return "auto";
+        var lower = code.Trim().ToLowerInvariant();
+        if (lower.StartsWith("zh")) return "zh";
+        if (lower.StartsWith("yue")) return "yue";
+        var dash = lower.IndexOf('-');
+        var iso = dash > 0 ? lower[..dash] : lower;
+        return iso is "en" or "ja" or "ko" ? iso : "auto";
     }
 
     /// The user's glossary (Glossary.Fix): every text recognized — the meeting, imported media, my

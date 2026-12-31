@@ -13,8 +13,8 @@
 
     <ApplicationId>io.github.lingyichen.huiyi</ApplicationId>
     <ApplicationTitle>会译</ApplicationTitle>
-    <ApplicationVersion>813</ApplicationVersion>
-    <ApplicationDisplayVersion>0.8.13</ApplicationDisplayVersion>
+    <ApplicationVersion>814</ApplicationVersion>
+    <ApplicationDisplayVersion>0.8.14</ApplicationDisplayVersion>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1602,6 +1602,11 @@ public sealed class SettingsFragment : Fragment
                 {
                     remoteExpanded = !remoteExpanded;
                     RenderDialog();
+                    if (remoteExpanded)
+                    {
+                        activeDialog?.Window?.ClearFlags(WindowManagerFlags.NotFocusable | WindowManagerFlags.AltFocusableIm);
+                        activeDialog?.Window?.SetSoftInputMode(SoftInput.AdjustResize);
+                    }
                 };
                 rRow.AddView(toggleBtn);
                 remoteCard.AddView(rRow);
@@ -2325,6 +2330,10 @@ public sealed class SettingsFragment : Fragment
         dialog.DismissEvent += (_, _) => downloadCts?.Cancel();
         activeDialog = dialog;
         dialog.Show();
+        // AlertDialog sets FLAG_NOT_FOCUSABLE / FLAG_ALT_FOCUSABLE_IM when shown without an EditText,
+        // blocking the soft keyboard after the user later expands Remote ASR / Soniox key inputs (Issue #103).
+        dialog.Window?.ClearFlags(WindowManagerFlags.NotFocusable | WindowManagerFlags.AltFocusableIm);
+        dialog.Window?.SetSoftInputMode(SoftInput.AdjustResize);
     }
 
     private void OnBatteryClicked()
